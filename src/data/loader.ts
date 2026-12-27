@@ -17,12 +17,14 @@ import { readSnapshot } from "./snapshot";
 const ANSWER_WITHIN = 110_000;
 const REFRESH_EVERY = 5 * 60_000;
 const RETRY_ON_RETURN_AFTER = 60_000;
+const GIVE_UP_ON_RETURN_AFTER = 10_000;
 const SNAPSHOT_AFTER = 5_000;
 const OLD_AFTER = 10 * 60_000;
 // Pauses between checks, so about 5, 20 and 60 seconds after an old answer.
 const CHECK_AGAIN_AFTER = [5_000, 15_000, 40_000];
 const RELOAD_AT_MOST_EVERY = 10 * 60_000;
 const RELOAD_KEY = "sessions-reload-at";
+const GIVEN_UP = Symbol();
 
 interface Content {
 	body: string;
@@ -39,6 +41,7 @@ interface Answer {
 let appliedEtag = "";
 let lastAttempt = 0;
 let running: Promise<void> | null = null;
+let unanswered: { limit: AbortController; since: number } | null = null;
 let snapshotLimit = new AbortController();
 let snapshotShown: boolean | undefined;
 let failure: DataProblem | null = null;
@@ -74,18 +77,25 @@ function ageOf(headers: Headers, at: number): number {
 
 async function fetchSessions(
 	onAnswer: () => void,
-): Promise<Answer | DataProblem> {
+): Promise<Answer | DataProblem | typeof GIVEN_UP> {
 	const limit = new AbortController();
+	unanswered = { limit, since: Date.now() };
 	const tag = appliedEtag;
 	const answer = await download(
 		"/api/sessions",
 		limit,
 		// Sent by the app, because then every browser passes the 304 on as it came.
 		tag === "" ? {} : { "If-None-Match": tag },
-		onAnswer,
+		() => {
+			unanswered = null;
+			onAnswer();
+		},
 		ANSWER_WITHIN,
 	).catch(() => null);
-	if (answer === null) return limit.signal.aborted ? "failed" : "offline";
+	if (answer === null) {
+		if (limit.signal.reason === GIVEN_UP) return GIVEN_UP;
+		return limit.signal.aborted ? "failed" : "offline";
+	}
 	const { response, answeredAt, body } = answer;
 	const { headers } = response;
 	const dataAt = new Date(answeredAt - ageOf(headers, answeredAt));
@@ -203,8 +213,9 @@ async function showSnapshot(limit: AbortController): Promise<boolean> {
 async function check(
 	[pause, ...later]: number[],
 	onAnswer: () => void,
-): Promise<DataProblem | null> {
+): Promise<DataProblem | typeof GIVEN_UP | null> {
 	const answer = await fetchSessions(onAnswer);
+	if (answer === GIVEN_UP) return answer;
 	if (typeof answer === "string") {
 		failure = answer;
 		return answer;
@@ -229,10 +240,21 @@ async function refresh(): Promise<void> {
 		snapshot ??= showSnapshot(limit);
 		return snapshot;
 	};
-	const timer = setTimeout(() => {
-		if (schedule.value === null) askForSnapshot();
-	}, SNAPSHOT_AFTER);
-	const problem = await check(CHECK_AGAIN_AFTER, () => clearTimeout(timer));
+	const ask = async (): Promise<DataProblem | null> => {
+		const timer = setTimeout(() => {
+			if (schedule.value === null) askForSnapshot();
+		}, SNAPSHOT_AFTER);
+		const stopWaiting = () => clearTimeout(timer);
+		const problem = await check(CHECK_AGAIN_AFTER, stopWaiting);
+		if (problem !== GIVEN_UP) return problem;
+		stopWaiting();
+		// A snapshot that failed on the lost connection can succeed on the new one.
+		snapshot?.then(() => {
+			snapshot = undefined;
+		});
+		return ask();
+	};
+	const problem = await ask();
 	const arrived = schedule.value === null && (await askForSnapshot());
 	// A snapshot that arrives after the failure proves that there is a connection.
 	if (arrived && failure === "offline") failure = "failed";
@@ -244,6 +266,12 @@ export function refreshData(): Promise<void> {
 		running = null;
 	});
 	return running;
+}
+
+function onOnline(): void {
+	// The request can hang on the connection that was lost. The refresh it belongs to then starts a new one.
+	unanswered?.limit.abort(GIVEN_UP);
+	refreshData();
 }
 
 function mayReload(): boolean {
@@ -263,9 +291,15 @@ function onVisibilityChange(): void {
 	const { problem } = dataStatus.value;
 	if (problem === "challenged" && showsOldData(Date.now()) && mayReload()) {
 		location.reload();
-	} else if (Date.now() - lastAttempt > RETRY_ON_RETURN_AFTER) {
-		refreshData();
+		return;
 	}
+	if (
+		unanswered !== null &&
+		Date.now() - unanswered.since > GIVE_UP_ON_RETURN_AFTER
+	) {
+		unanswered.limit.abort(GIVEN_UP);
+	}
+	if (Date.now() - lastAttempt > RETRY_ON_RETURN_AFTER) refreshData();
 }
 
 async function start(): Promise<void> {
@@ -276,7 +310,7 @@ async function start(): Promise<void> {
 		if (document.visibilityState === "visible") refreshData();
 	}, REFRESH_EVERY);
 	document.addEventListener("visibilitychange", onVisibilityChange);
-	window.addEventListener("online", () => refreshData());
+	window.addEventListener("online", onOnline);
 }
 
 export function startData(): void {

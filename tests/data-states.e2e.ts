@@ -1020,6 +1020,25 @@ test.describe("a slow connection", () => {
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
 	});
 
+	test("a first request that hangs is replaced when the connection comes back", async ({
+		page,
+	}) => {
+		await openApp(page);
+		await expect.poll(requests).toBe(1);
+		await pass(page, 20_000);
+		await roundTrip(page);
+		await expect(message(page, "Loading sessions")).toBeVisible();
+		expect(requests()).toBe(1);
+
+		answer = good(sample, { at: berlin("12:05") });
+		await page.evaluate(() => {
+			dispatchEvent(new Event("online"));
+		});
+		await expect(session(page, FIRST_TITLE)).toBeVisible();
+		await expect(problems(page)).toHaveCount(0);
+		expect(requests()).toBe(2);
+	});
+
 	test("a download that stops halfway is given up and the copy stays", async ({
 		page,
 	}) => {

@@ -1830,3 +1830,300 @@ describe("a stored copy that is read late", () => {
 		},
 	);
 });
+
+describe("a request that hangs", () => {
+	const comeOnline = async () => {
+		device.dispatchEvent(new Event("online"));
+		await settle();
+	};
+	const signalOf = (call: number) =>
+		(fetching.mock.calls[call] as [string, RequestInit])[1]
+			.signal as AbortSignal;
+	const LOADING = { phase: "loading" as const, dataAt: null, problem: null };
+
+	it("is replaced when the connection comes back", async () => {
+		await start(untilAborted);
+		await pass(20 * SECOND);
+		reply = good('"a"');
+		const seen: unknown[] = [];
+		const stop = dataStatus.subscribe((value) => seen.push(value));
+		await comeOnline();
+		stop();
+		expect(signalOf(0).aborted).toBe(true);
+		expect(fetching).toHaveBeenCalledTimes(2);
+		expect(seen).toEqual([LOADING, shownAs(null, 0), shownAs(null, 0)]);
+		await pass(5 * MINUTE - 20 * SECOND - 1);
+		expect(fetching).toHaveBeenCalledTimes(2);
+		await pass(1);
+		expect(fetching).toHaveBeenCalledTimes(3);
+	});
+
+	it("is not replaced once its answer has begun", async () => {
+		let body: ReadableStreamDefaultController<Uint8Array> | undefined;
+		await start(
+			() =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						start: (controller) => {
+							body = controller;
+						},
+					}),
+				),
+		);
+		await pass(20 * SECOND);
+		await comeOnline();
+		await show("visible");
+		expect(signalOf(0).aborted).toBe(false);
+		body?.enqueue(new TextEncoder().encode(JSON.stringify(payload)));
+		body?.close();
+		await settle();
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(dataStatus.value.phase).toBe("ready");
+	});
+
+	it.each([
+		["goes on after 5 seconds", 5 * SECOND, 1],
+		["goes on after exactly 10 seconds", 10 * SECOND, 1],
+		["is replaced after more than 10 seconds", 10 * SECOND + 1, 2],
+		["is replaced after 15 seconds", 15 * SECOND, 2],
+	])("on return to the tab %s", async (_, waited, requests) => {
+		await start(untilAborted);
+		await pass(waited);
+		await show("hidden");
+		expect(fetching).toHaveBeenCalledTimes(1);
+		await show("visible");
+		expect(fetching).toHaveBeenCalledTimes(requests);
+		expect(signalOf(0).aborted).toBe(requests === 2);
+		expect(dataStatus.value).toEqual(LOADING);
+	});
+
+	it("counts the 10 seconds from the latest request", async () => {
+		await start(untilAborted);
+		await pass(15 * SECOND);
+		await show("visible");
+		await pass(10 * SECOND);
+		await show("visible");
+		expect(fetching).toHaveBeenCalledTimes(2);
+		await pass(1);
+		await show("visible");
+		expect(fetching).toHaveBeenCalledTimes(3);
+	});
+
+	it("goes on when the visitor tries again", async () => {
+		await start(untilAborted);
+		await pass(20 * SECOND);
+		loader.retryData();
+		await settle();
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(signalOf(0).aborted).toBe(false);
+	});
+
+	it("is replaced once when the connection comes back three times at once", async () => {
+		await start(untilAborted);
+		for (let i = 0; i < 3; i++) device.dispatchEvent(new Event("online"));
+		await settle();
+		expect(fetching).toHaveBeenCalledTimes(2);
+		expect(signalOf(1).aborted).toBe(false);
+	});
+
+	it("is replaced each time, and the last request keeps its full time", async () => {
+		await start(untilAborted);
+		for (let request = 0; request < 3; request++) {
+			await pass(SECOND);
+			await comeOnline();
+			expect(signalOf(request).aborted).toBe(true);
+			expect(fetching).toHaveBeenCalledTimes(request + 2);
+		}
+		await pass(ANSWER_LIMIT - 1);
+		expect(dataStatus.value).toEqual(LOADING);
+		await pass(1);
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem: "failed",
+		});
+		reply = good('"a"');
+		await pass(5 * MINUTE - ANSWER_LIMIT - 3 * SECOND);
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+		expect(fetching).toHaveBeenCalledTimes(5);
+	});
+
+	it("leaves a snapshot and its notice on screen", async () => {
+		snapshotReply = taken(HOUR);
+		await start(untilAborted);
+		await pass(5 * SECOND);
+		const { value } = schedule;
+		const status = dataStatus.value;
+		await pass(15 * SECOND);
+		await comeOnline();
+		expect(sentTag()).toBe('"s"');
+		await pass(20 * SECOND);
+		expect(schedule.value).toBe(value);
+		expect(dataStatus.value).toBe(status);
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+	});
+
+	it("leaves sessions on screen without a notice, and keeps their tag", async () => {
+		await start(good('"a"'));
+		await refreshLater(untilAborted);
+		await pass(20 * SECOND);
+		const status = dataStatus.value;
+		await comeOnline();
+		expect(sentTag()).toBe('"a"');
+		expect(dataStatus.value).toBe(status);
+		expect(askingSnapshot).not.toHaveBeenCalled();
+	});
+
+	it("does not ask for a snapshot by itself", async () => {
+		snapshotReply = taken(HOUR);
+		await start(untilAborted);
+		await pass(4 * SECOND);
+		await comeOnline();
+		await pass(5 * SECOND - 1);
+		expect(askingSnapshot).not.toHaveBeenCalled();
+		await pass(1);
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+	});
+
+	it("lets the next request ask again for a snapshot that has failed", async () => {
+		snapshotReply = offline;
+		await start(untilAborted);
+		await pass(20 * SECOND);
+		snapshotReply = taken(HOUR);
+		await comeOnline();
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+		await pass(5 * SECOND);
+		expect(askingSnapshot).toHaveBeenCalledTimes(2);
+		expect(dataStatus.value.phase).toBe("ready");
+	});
+
+	it("does not stop a snapshot that is on its way", async () => {
+		const snapshot = later();
+		snapshotReply = snapshot.waiting;
+		await start(untilAborted);
+		await pass(20 * SECOND);
+		await comeOnline();
+		await pass(5 * SECOND);
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+		await snapshot.answer(taken(HOUR));
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+	});
+
+	it("starts no checks of its own", async () => {
+		await start(good('"a"', { age: 20 * MINUTE }));
+		reply = untilAborted;
+		await pass(5 * SECOND);
+		reply = good('"b"', { age: 20 * MINUTE });
+		await comeOnline();
+		expect(fetching).toHaveBeenCalledTimes(3);
+		await passChecks();
+		expect(fetching).toHaveBeenCalledTimes(6);
+		await pass(MINUTE);
+		expect(fetching).toHaveBeenCalledTimes(6);
+	});
+});
+
+describe("a long random run", () => {
+	it.each(Array.from({ length: 40 }, (_, seed) => seed + 1))(
+		"keeps its promises: seed %i",
+		async (seed) => {
+			let state = seed;
+			const random = (below: number) => {
+				state = (state * 48_271) % 2_147_483_647;
+				return state % below;
+			};
+			const pick = <T>(...choices: T[]) => choices[random(choices.length)] as T;
+
+			let quick = false;
+			const wait = () => {
+				if (quick) return;
+				const ms = pick(0, 0, 500, 1_500, 3_000, 12_000);
+				return ms === 0 ? undefined : Bun.sleep(ms);
+			};
+			const cache = await caches.open("");
+			let lostAnswers = 0;
+			replace("caches", {
+				open: async () => ({
+					put: async (key: string, response: Response) => {
+						await wait();
+						const isSnapshot = (of: Response | undefined) =>
+							of?.headers.get("x-snapshot") === "1";
+						if (key === "/api/sessions" && isSnapshot(response)) {
+							const before = stored.get(key);
+							if (before && !isSnapshot(before)) lostAnswers += 1;
+						}
+						await cache.put(key, response);
+					},
+					match: async (key: string) => {
+						const found = await cache.match(key);
+						await wait();
+						return found;
+					},
+					delete: cache.delete,
+				}),
+			});
+
+			let active = 0;
+			let most = 0;
+			let version = 0;
+			const answer: Reply = async (signal) => {
+				active += 1;
+				most = Math.max(most, active);
+				try {
+					const chosen = pick<Reply>(
+						good(`"${version++}"`),
+						good(`"${version++}"`, { age: random(30) * MINUTE }),
+						sentTag() === null ? broken : unchanged({ age: "0" }),
+						broken,
+						offline,
+						untilAborted,
+						untilAborted,
+					);
+					if (chosen !== untilAborted) {
+						const { promise, reject } = Promise.withResolvers<never>();
+						signal.addEventListener("abort", () => reject(signal.reason));
+						await Promise.race([Bun.sleep(random(20) * SECOND), promise]);
+					}
+					return await chosen(signal);
+				} finally {
+					active -= 1;
+				}
+			};
+			const snapshotAt = ago(pick(HOUR, -HOUR));
+			const generatedAt = snapshotAt.toISOString();
+			snapshotReply = pick(taken(0, { generatedAt }), missing);
+
+			let shownAt = Number.NEGATIVE_INFINITY;
+			await start(answer);
+			for (let step = 0; step < 300; step++) {
+				await pass(pick(100, 1_000, 4_000, 11_000, 30_000));
+				const event = random(8);
+				if (event === 0) device.dispatchEvent(new Event("online"));
+				if (event === 1) await show("visible");
+				if (event === 2) await show("hidden");
+				if (event === 3) loader.retryData();
+				await settle();
+
+				if (shownAt === Number.NEGATIVE_INFINITY && schedule.value === null) {
+					continue;
+				}
+				expect(schedule.value).not.toBeNull();
+				const time = Number(dataStatus.value.dataAt);
+				// The snapshot's time comes from another clock, so an answer may seem older.
+				if (shownAt !== snapshotAt.getTime()) {
+					expect(time).toBeGreaterThanOrEqual(shownAt);
+				}
+				shownAt = time;
+			}
+			expect(most).toBe(1);
+			expect(lostAnswers).toBe(0);
+
+			quick = true;
+			await show("visible");
+			reply = good('"last"');
+			for (let i = 0; i < 20; i++) await pass(MINUTE);
+			expect(keptEtag()).toBe('"last"');
+		},
+	);
+});
