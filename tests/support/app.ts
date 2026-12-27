@@ -8,12 +8,12 @@ export const NOON = "2026-12-27T12:05:00+01:00";
 const SESSIONS_ROUTE = "**/api/sessions";
 
 interface ErrorFixtures {
-	allowedErrors: RegExp[];
+	allowedErrors: RegExp;
 	failOnErrors: undefined;
 }
 
 export const test = base.extend<ErrorFixtures>({
-	allowedErrors: [[], { option: true }],
+	allowedErrors: [/(?!)/, { option: true }],
 	failOnErrors: [
 		async ({ context, allowedErrors }, use) => {
 			const errors: string[] = [];
@@ -33,7 +33,7 @@ export const test = base.extend<ErrorFixtures>({
 			});
 			await use(undefined);
 			expect(
-				errors.filter((text) => !allowedErrors.some((e) => e.test(text))),
+				errors.filter((text) => !allowedErrors.test(text)),
 				"errors in the browser",
 			).toEqual([]);
 		},

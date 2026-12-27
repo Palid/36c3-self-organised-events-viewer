@@ -11,12 +11,15 @@ if (positionals.length > 0) {
 	sources = positionals.map((path) => relative(root, resolve(path)));
 	tests = sources.map((source) => source.replace(/\.tsx?$/, ".test.ts"));
 } else {
-	const glob = new Bun.Glob(
-		"src/{core/**/*,feed/**/*,data/**/*,state/settings,state/url,state/store}.ts",
-	);
-	sources = [...glob.scanSync(root)].filter(
-		(path) => !path.endsWith(".test.ts") && !path.includes("/fixtures/"),
-	);
+	// Bun.Glob matches nothing when ** is inside braces.
+	sources = [
+		"src/{core,feed,data}/**/*.ts",
+		"src/state/{settings,url,store}.ts",
+	]
+		.flatMap((pattern) => [...new Bun.Glob(pattern).scanSync(root)])
+		.filter(
+			(path) => !path.endsWith(".test.ts") && !path.includes("/fixtures/"),
+		);
 	tests = ["src"];
 }
 

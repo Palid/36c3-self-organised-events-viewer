@@ -19,7 +19,7 @@ test("the production build starts without accessibility violations", async ({
 }) => {
 	await openApp(page);
 	await expect(page).toHaveTitle(/40C3 sessions/i);
-	await expect(page.locator("#root")).not.toBeEmpty();
+	await expect(page.locator("#root > *").first()).toBeAttached();
 	const { violations } = await new AxeBuilder({ page })
 		.withTags(["wcag2a", "wcag2aa"])
 		.analyze();
@@ -29,5 +29,5 @@ test("the production build starts without accessibility violations", async ({
 test("the debug build starts", async ({ page }) => {
 	await page.goto(DEBUG_URL);
 	await expect(page).toHaveTitle(/40C3 sessions/i);
-	await expect(page.locator("#root")).not.toBeEmpty();
+	await expect(page.locator("#root > *").first()).toBeAttached();
 });
