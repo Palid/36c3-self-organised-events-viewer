@@ -16,14 +16,29 @@ export function useModal(
 			event.preventDefault();
 			latestOnClose.current();
 		};
-		const onClick = (event: MouseEvent) => {
-			if (event.target === dialog) latestOnClose.current();
+		let pressed: EventTarget | null = null;
+		let released: EventTarget | null = null;
+		const onMouseDown = (event: MouseEvent) => {
+			pressed = event.target;
+		};
+		const onMouseUp = (event: MouseEvent) => {
+			released = event.target;
+		};
+		// A click that starts or ends inside the dialog also has the dialog as its target.
+		const onClick = ({ target }: MouseEvent) => {
+			if (target === dialog && pressed === dialog && released === dialog) {
+				latestOnClose.current();
+			}
 		};
 		dialog.addEventListener("cancel", onCancel);
+		dialog.addEventListener("mousedown", onMouseDown);
+		dialog.addEventListener("mouseup", onMouseUp);
 		dialog.addEventListener("click", onClick);
 		dialog.showModal();
 		return () => {
 			dialog.removeEventListener("cancel", onCancel);
+			dialog.removeEventListener("mousedown", onMouseDown);
+			dialog.removeEventListener("mouseup", onMouseUp);
 			dialog.removeEventListener("click", onClick);
 			dialog.close();
 		};
