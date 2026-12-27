@@ -48,6 +48,10 @@ const textOf = (nodes: Inline[]): string =>
 		})
 		.join("");
 
+// The blank Braille pattern takes up space and shows nothing.
+const isVisible = (nodes: Inline[]): boolean =>
+	/[^\s\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/u.test(textOf(nodes));
+
 const withoutLinks = (nodes: Inline[]): Inline[] =>
 	nodes.flatMap((node): Inline[] => {
 		if (typeof node === "string" || node.kind === "code") return [node];
@@ -117,7 +121,7 @@ const emphasise = (parts: (Inline | Run)[]): Inline[] => {
 const linkTo = (href: string, label: Inline[]): Inline => ({
 	kind: "link",
 	href,
-	children: textOf(label).trim() ? withoutLinks(label) : [href],
+	children: isVisible(label) ? withoutLinks(label) : [href],
 });
 
 const readInline = (text: string): Inline[] => {
@@ -211,6 +215,7 @@ const listsOf = (entries: Entry[]): List[] => {
 	for (const { number, text, nested } of entries) {
 		const ordered = number !== null;
 		const item = { number, children: readInline(text), lists: listsOf(nested) };
+		if (!isVisible(item.children) && item.lists.length === 0) continue;
 		const last = lists.at(-1);
 		if (last?.ordered === ordered) {
 			last.items.push(item);
@@ -269,16 +274,15 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 					l.length < fence.length || l !== fence.charAt(0).repeat(l.length),
 			);
 			at++;
-			blocks.push({ kind: "code", text: code.map((l) => l.raw).join("\n") });
+			const kept = code.map((l) => l.raw).join("\n");
+			if (isVisible([kept])) blocks.push({ kind: "code", text: kept });
 		} else if (marks) {
 			at++;
+			const children = readInline(text.replace(HEADING, ""));
+			if (!isVisible(children)) continue;
 			while ((headings.at(-1) ?? 0) >= marks.length) headings.pop();
 			headings.push(marks.length);
-			blocks.push({
-				kind: "heading",
-				depth: headings.length,
-				children: readInline(text.replace(HEADING, "")),
-			});
+			blocks.push({ kind: "heading", depth: headings.length, children });
 		} else if (RULE.test(text)) {
 			at++;
 			blocks.push({ kind: "rule" });
@@ -286,16 +290,15 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 			const quoted = takeWhile((l) => QUOTE.test(l)).map((l) =>
 				readLine(l.text.replace(QUOTE, "")),
 			);
-			blocks.push({ kind: "quote", blocks: readBlocks(quoted, headings) });
+			const inner = readBlocks(quoted, headings);
+			if (inner.length > 0) blocks.push({ kind: "quote", blocks: inner });
 		} else if (ITEM.test(text)) {
 			for (const list of listsOf(takeEntries(indent))) blocks.push(list);
 		} else {
 			at++;
 			const rest = takeWhile((l) => !endsParagraph(l)).map((l) => l.text);
-			blocks.push({
-				kind: "paragraph",
-				children: readInline([text, ...rest].join("\n")),
-			});
+			const children = readInline([text, ...rest].join("\n"));
+			if (isVisible(children)) blocks.push({ kind: "paragraph", children });
 		}
 	}
 	return blocks;

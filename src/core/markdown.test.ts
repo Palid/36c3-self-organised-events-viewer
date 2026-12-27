@@ -105,7 +105,6 @@ describe("marks within a line", () => {
 		["*a *", "*a *"],
 		["_ a_", "_ a_"],
 		["****a****", "****a****"],
-		["~~~a~~~", "code: "],
 		["x ~~~a~~~", "x ~~~a~~~"],
 		["a ** b", "a ** b"],
 	])("%p reads as %p", (text, expected) => {
@@ -265,6 +264,46 @@ describe("links", () => {
 	});
 });
 
+describe("text that shows nothing", () => {
+	test.each([
+		"\u200b",
+		"\u2800",
+		"\u00ad\u2060\ufeff",
+		"\u3164",
+		"\u0007",
+		"**\u200b** `\u2800`",
+	])("%j is no label for a link", (label) => {
+		expect(read(`[${label}](${C3})`)).toEqual([`{link ${C3} ${C3}}`]);
+	});
+
+	test("one visible character is a label", () => {
+		expect(read(`[\u200b!](${C3})`)).toEqual([`{link ${C3} \u200b!}`]);
+		expect(read(`[\u2801](${C3})`)).toEqual([`{link ${C3} \u2801}`]);
+	});
+
+	test.each([
+		["[](x)", []],
+		["a\n\n\u200b\n\nb", ["a", "b"]],
+		["# [](x)", []],
+		[
+			"# a\n### [](x)\n#### b\n# \u200b\n## c",
+			["heading 1: a", "heading 2: b", "heading 2: c"],
+		],
+		["- [](x)", []],
+		["- a\n- [](x)\n- b", ["ul: [- a] [- b]"]],
+		["1. a\n2. \u2800\n3. b", ["ol: [1 a] [3 b]"]],
+		["- [](x)\n  - a", ["ul: [-  ul: [- a]]"]],
+		["- [](x)\n  - [](x)", []],
+		[">", []],
+		["```\n \n```\na", ["a"]],
+		["> ```\n> ```", []],
+		["> [](x)\n>\n> # \u200b", []],
+		["> a\n> - [](x)", ["quote: a"]],
+	])("%j reads as %j", (text, expected) => {
+		expect(read(text)).toEqual(expected);
+	});
+});
+
 describe("blocks", () => {
 	test.each([
 		["# a", ["heading 1: a"]],
@@ -295,7 +334,7 @@ describe("blocks", () => {
 		["--", ["--"]],
 		["--- a", ["--- a"]],
 		["a ---", ["a ---"]],
-		["> a\n>b\n> > c\n\n>\nd", ["quote: a\nb\nc", "quote: ", "d"]],
+		["> a\n>b\n> > c\n\n>\nd", ["quote: a\nb\nc", "d"]],
 		["a\n> b\nc", ["a", "quote: b", "c"]],
 		["  > - a\n  > - b", ["quote: ul: [- a] [- b]"]],
 	])("%p reads as %j", (text, expected) => {
