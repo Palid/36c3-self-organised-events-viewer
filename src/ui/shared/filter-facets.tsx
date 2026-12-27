@@ -15,6 +15,15 @@ import {
 } from "../../state/store";
 import { ChevronIcon } from "./icons";
 
+// An unticked option with no sessions leaves the list, and focus would go with it.
+function focusBeside(row: Element) {
+	const target =
+		row.nextElementSibling?.querySelector("input") ??
+		row.previousElementSibling?.querySelector("input") ??
+		row.parentElement?.previousElementSibling;
+	(target as HTMLElement).focus();
+}
+
 function FacetOptions({
 	field: { key, label },
 	chosen,
@@ -53,7 +62,12 @@ function FacetOptions({
 					<input
 						type="checkbox"
 						checked={chosen.includes(option.value)}
-						onChange={() => toggleFacetValue(key, option.value)}
+						onChange={({ currentTarget }) => {
+							if (!option.count) {
+								focusBeside(currentTarget.closest("label") as Element);
+							}
+							toggleFacetValue(key, option.value);
+						}}
 					/>
 					<span class="filters__name">{option.label}</span>
 					<span class="filters__count">{option.count}</span>
