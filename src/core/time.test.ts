@@ -1,0 +1,95 @@
+import { describe, expect, it } from "bun:test";
+import sample from "../fixtures/sample-payload.json";
+import {
+	endOf,
+	formatSpan,
+	formatTime,
+	jumpLabel,
+	minutesBetween,
+	progressOf,
+	statusOf,
+	whenLabel,
+} from "./time";
+import type { Payload, Session } from "./types";
+import { reviveSchedule } from "./wire";
+
+const { sessions } = reviveSchedule(sample as Payload);
+const at = (time: string) => new Date(`2026-12-27T${time}:00+01:00`);
+const now = at("12:05");
+const get = (title: string): Session => {
+	const found = sessions.find((s) => s.title.startsWith(title));
+	if (!found) throw new Error(`No sample session starts with ${title}`);
+	return found;
+};
+const make = (start: Date, minutes: number): Session => ({
+	...get("Notes from"),
+	start,
+	minutes,
+});
+
+describe("formatting", () => {
+	it("formats lengths", () => {
+		expect([0, 25, 59, 60, 85, 360].map(formatSpan)).toEqual([
+			"0 min",
+			"25 min",
+			"59 min",
+			"1 h",
+			"1 h 25 min",
+			"6 h",
+		]);
+	});
+
+	it("formats times in Hamburg, midnight as 00", () => {
+		expect(formatTime(new Date("2026-12-27T23:15:00Z"))).toBe("00:15");
+		expect(formatTime(new Date("2026-12-27T08:05:00Z"))).toBe("09:05");
+	});
+
+	it("rounds the minutes between two times", () => {
+		expect(minutesBetween(at("12:00"), at("13:10"))).toBe(70);
+		expect(minutesBetween(at("13:10"), at("12:00"))).toBe(-70);
+		expect(
+			minutesBetween(at("12:00"), new Date(at("12:00").getTime() + 40_000)),
+		).toBe(1);
+	});
+});
+
+describe("the state of a session", () => {
+	const s = make(at("12:00"), 40);
+
+	it("is live from the start until just before the end", () => {
+		expect(endOf(s)).toEqual(at("12:40"));
+		expect(statusOf(s, at("11:59"))).toBe("upcoming");
+		expect(statusOf(s, at("12:00"))).toBe("live");
+		expect(statusOf(s, at("12:39"))).toBe("live");
+		expect(statusOf(s, at("12:40"))).toBe("over");
+	});
+
+	it("measures progress between 0 and 1", () => {
+		expect(
+			["11:00", "12:00", "12:10", "12:40", "14:00"].map((time) =>
+				progressOf(s, at(time)),
+			),
+		).toEqual([0, 0, 0.25, 1, 1]);
+	});
+
+	it("says how long a live session still runs", () => {
+		expect(whenLabel(get("Notes from"), now)).toBe("10 min left");
+		expect(whenLabel(get("Glory Nails"), now)).toBe("until 18:00");
+		expect(whenLabel(get("The big lobby"), now)).toBe("1 h");
+		expect(whenLabel(get("40C3: Opening"), now)).toBe("over since 11:30");
+	});
+
+	it("names the end only when more than an hour is left", () => {
+		expect(whenLabel(make(at("12:00"), 65), now)).toBe("1 h left");
+		expect(whenLabel(make(at("12:00"), 66), now)).toBe("until 13:06");
+	});
+
+	it("gives the jump bar a label", () => {
+		expect(jumpLabel(make(at("11:00"), 30), now)).toBe("Finished");
+		expect(jumpLabel(make(at("12:00"), 30), now)).toBe("Now");
+		expect(jumpLabel(make(at("14:45"), 30), now)).toBe("14:00");
+		expect(
+			jumpLabel(make(new Date("2026-12-28T00:15:00+01:00"), 90), now),
+		).toBe("00:00");
+	});
+});
