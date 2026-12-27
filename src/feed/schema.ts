@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { formatIsoDate } from "../core/time";
+import { isWebAddress } from "../core/web-address";
 
 const text = v.pipe(v.string(), v.trim());
 const filled = v.pipe(text, v.nonEmpty());
@@ -13,11 +14,7 @@ const timestamp = v.pipe(
 	v.check((value) => !Number.isNaN(Date.parse(value))),
 );
 
-// Without the slashes a browser reads "https:page" as a path on the current site.
-const webAddress = v.pipe(
-	text,
-	v.check((value) => /^https?:\/\//i.test(value) && URL.canParse(value)),
-);
+const webAddress = v.pipe(text, v.check(isWebAddress));
 
 const UNDECIDED = new Set([
 	"to be decided",
