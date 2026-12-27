@@ -2,10 +2,11 @@ import "../public/app.css";
 
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v14-appRouter";
 import { Analytics } from "@vercel/analytics/react";
+import { EVENT_NAME } from "./congress";
 
 export const metadata = {
-  title: `${process.env.EVENT_NAME} event viewer`,
-  description: `Simple app to view ${process.env.EVENT_NAME} events`,
+  title: `${EVENT_NAME} event viewer`,
+  description: `Simple app to view ${EVENT_NAME} events`,
 };
 
 export default function RootLayout({

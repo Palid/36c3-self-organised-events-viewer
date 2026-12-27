@@ -104,22 +104,35 @@ export const dataSchema = z.object({
   schedule: scheduleSchema,
 });
 
-// Self-organized events have a different structure (flat array from events.json)
-export const selfOrganizedEventSchema = z.object({
-  id: z.string(),
-  kind: z.string(),
-  name: z.string(),
+// Only what the app reads from the live feed, so drift in fields it ignores can't blank the page
+export const scheduleFeedEventSchema = z.object({
+  guid: z.string(),
+  id: z.number(),
+  date: z.string(),
+  start: z.string(),
+  duration: z.string(),
+  room: z.string(),
   slug: z.string(),
-  url: z.string().nullable().optional(),
-  track: z.string().nullable().optional(),
-  assembly: z.string().nullable().optional(),
-  room: z.string().nullable().optional(),
-  location: z.string().nullable().optional(),
-  language: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
-  schedule_start: z.string(),
-  schedule_duration: z.string(),
-  schedule_end: z.string(),
+  url: z.string(),
+  title: z.string(),
+  subtitle: z.string().nullish(),
+  language: z.string().nullish(),
+  track: z.string().nullish(),
+  abstract: z.string().nullish(),
+  description: z.string().nullish(),
+  origin_url: z.string().nullish(),
 });
 
-export const selfOrganizedEventsArraySchema = z.array(selfOrganizedEventSchema);
+export const scheduleFeedSchema = z.object({
+  schedule: z.object({
+    version: z.string(),
+    conference: z.object({
+      days: z.array(
+        z.object({
+          date: z.string(),
+          rooms: z.record(z.array(z.unknown())),
+        })
+      ),
+    }),
+  }),
+});

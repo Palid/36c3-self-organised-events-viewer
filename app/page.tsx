@@ -8,183 +8,127 @@ import {
 
 import { readFileSync } from "fs";
 import { resolve } from "path";
-import { z } from "zod";
-import {
-  selfOrganizedEventsArraySchema,
-  type selfOrganizedEventSchema,
-} from "./_schema";
-import { env } from "./env";
+import { type z } from "zod";
+import { scheduleFeedEventSchema, scheduleFeedSchema } from "./_schema";
+import { SCHEDULE_URI } from "./congress";
 
-type APIEvent = z.infer<typeof selfOrganizedEventSchema>;
+type FeedEvent = z.infer<typeof scheduleFeedEventSchema>;
 
-// Room UUID to name mapping
-type RoomMap = Map<string, string>;
+type Schedules = {
+  schedule: PresentableEvent;
+  selfOrganizedSchedule: PresentableEvent;
+};
 
-// Fetch rooms from schedule.json to get UUID -> name mapping
-async function fetchRoomMap(): Promise<RoomMap> {
-  try {
-    const response = await fetch(env.SCHEDULE_URI, {
-      next: { revalidate: 3600, tags: ["rooms"] }, // 1 hour cache for rooms (in seconds)
-    });
-    if (!response.ok) {
-      console.warn(`Room fetch failed: ${response.status}`);
-      return new Map();
-    }
-    const contentType = response.headers.get("content-type");
-    if (!contentType?.includes("application/json")) {
-      console.warn(`Room fetch returned non-JSON: ${contentType}`);
-      return new Map();
-    }
-    const data = await response.json();
-    const rooms = data?.schedule?.conference?.rooms || [];
-    const roomMap = new Map<string, string>();
-    for (const room of rooms) {
-      if (room.guid && room.name) {
-        roomMap.set(room.guid, room.name);
-      }
-    }
-    return roomMap;
-  } catch (error) {
-    console.warn("Failed to fetch room map:", error);
-    return new Map();
-  }
-}
+const emptySchedules = (version: string): Schedules => ({
+  schedule: { data: [], version },
+  selfOrganizedSchedule: { data: [], version: "unavailable" },
+});
 
-// Map API event to ExtendedEvent format
-const mapEvent = (event: APIEvent, roomMap: RoomMap): ExtendedEvent => {
-  // Resolve room: try location first, then lookup UUID in roomMap
-  let room = event.location;
-  if (!room && event.room) {
-    room = roomMap.get(event.room) || "[MISSING LOCATION]";
-  }
-  if (!room) {
-    room = "[MISSING LOCATION]";
-  }
+// schedule.json has no session kind (the hub API that does needs a token), so infer it:
+// the official programme is imported from the CCC's own pretalx, SoS sessions run in the "SoS …" rooms
+const sessionKind = (event: FeedEvent) => {
+  if (event.origin_url?.startsWith("https://cfp.cccv.de/")) return "official";
+  if (/^sos\b/i.test(event.room)) return "sos";
+  return "assembly";
+};
 
+const mapEvent = (event: FeedEvent, day: number): ExtendedEvent => {
+  const kind = sessionKind(event);
   return {
-    id: 0,
-    guid: event.id,
-    title: event.name,
-    subtitle: null,
-    date: event.schedule_start,
-    start: event.schedule_start.split("T")[1]?.slice(0, 5) || "00:00",
-    duration: event.schedule_duration,
-    room,
+    id: event.id,
+    guid: event.guid,
+    title: event.title,
+    subtitle: event.subtitle ?? null,
+    date: event.date,
+    start: event.start,
+    duration: event.duration,
+    room: event.room,
     slug: event.slug,
-    url: event.url || "",
-    language: event.language || null,
-    track: event.track || null,
-    type: event.kind,
+    url: event.url,
+    language: event.language ?? null,
+    track: event.track ?? null,
+    type: kind,
     abstract: "",
-    description: event.description || "",
+    description: event.description || event.abstract || "",
     logo: null,
     persons: [],
     links: [],
     attachments: [],
-    day: new Date(event.schedule_start).getDate() - 27, // Convert day 27-30 to index 0-3
-    // Use 'kind' field: 'official' = main event, 'assembly'/'sos' = self-organized
+    day,
     category:
-      event.kind === "official"
+      kind === "official"
         ? ScheduleType.MAIN_EVENT
         : ScheduleType.SELF_ORGANIZED_EVENT,
   };
 };
 
-// Fetch all events from single endpoint
-async function fetchAllEvents(): Promise<{
-  schedule: PresentableEvent;
-  selfOrganizedSchedule: PresentableEvent;
-}> {
-  // Fetch room mapping and events in parallel
-  const [roomMap, eventsResponse] = await Promise.all([
-    fetchRoomMap(),
-    fetch(env.SELF_ORGANIZED_SCHEDULE_URI, {
-      next: { revalidate: 300, tags: ["events"] }, // 5 minutes (in seconds)
-    }),
-  ]);
-
-  // Check if events API returned valid response
-  if (!eventsResponse.ok) {
-    console.warn(`Events fetch failed: ${eventsResponse.status}`);
-    return {
-      schedule: { data: [], version: `API error (${eventsResponse.status})` },
-      selfOrganizedSchedule: { data: [], version: "unavailable" },
-    };
+const parseSchedule = (json: unknown): Schedules => {
+  const feed = scheduleFeedSchema.safeParse(json);
+  if (!feed.success) {
+    console.warn("Schedule parse failed:", feed.error);
+    return emptySchedules("parse error");
   }
 
-  const contentType = eventsResponse.headers.get("content-type");
-  if (!contentType?.includes("application/json")) {
-    console.warn(`Events fetch returned non-JSON: ${contentType}`);
-    return {
-      schedule: { data: [], version: "API returned non-JSON" },
-      selfOrganizedSchedule: { data: [], version: "unavailable" },
-    };
+  const { version, conference } = feed.data.schedule;
+  const dates = conference.days.map((day) => day.date);
+  const events: ExtendedEvent[] = [];
+  let skipped = 0;
+
+  conference.days.forEach((day, scheduleDay) => {
+    for (const rawEvent of Object.values(day.rooms).flat()) {
+      const event = scheduleFeedEventSchema.safeParse(rawEvent);
+      if (!event.success) {
+        skipped++;
+        continue;
+      }
+      // A schedule day runs until 06:00 the next morning, the day filter goes by calendar date
+      const calendarDay = dates.indexOf(event.data.date.slice(0, 10));
+      events.push(
+        mapEvent(event.data, calendarDay === -1 ? scheduleDay : calendarDay)
+      );
+    }
+  });
+
+  if (skipped > 0) {
+    console.warn(`Skipped ${skipped} malformed schedule events`);
   }
-
-  const data = await eventsResponse.json();
-  const parseResult = selfOrganizedEventsArraySchema.safeParse(data);
-
-  if (!parseResult.success) {
-    console.warn("Events parse failed:", parseResult.error);
-    return {
-      schedule: { data: [], version: "parse error" },
-      selfOrganizedSchedule: { data: [], version: "unavailable" },
-    };
-  }
-
-  const mappedEvents = parseResult.data.map((e) => mapEvent(e, roomMap));
-
-  // Split by category based on 'kind' field
-  const mainEvents = mappedEvents.filter(
-    (e) => e.category === ScheduleType.MAIN_EVENT
-  );
-  const selfOrganizedEvents = mappedEvents.filter(
-    (e) => e.category === ScheduleType.SELF_ORGANIZED_EVENT
-  );
 
   return {
     schedule: {
-      data: mainEvents,
-      version: `official (${mainEvents.length} events)`,
+      data: events.filter((e) => e.category === ScheduleType.MAIN_EVENT),
+      version,
     },
     selfOrganizedSchedule: {
-      data: selfOrganizedEvents,
-      version: `community (${selfOrganizedEvents.length} events)`,
+      data: events.filter(
+        (e) => e.category === ScheduleType.SELF_ORGANIZED_EVENT
+      ),
+      version,
     },
   };
+};
+
+async function fetchSchedule(): Promise<Schedules> {
+  const response = await fetch(SCHEDULE_URI, {
+    next: { revalidate: 300, tags: ["events"] },
+  });
+  if (!response.ok) {
+    console.warn(`Schedule fetch failed: ${response.status}`);
+    return emptySchedules(`API error (${response.status})`);
+  }
+  return parseSchedule(await response.json());
 }
 
-async function fetchData(): Promise<{
-  schedule: PresentableEvent;
-  selfOrganizedSchedule: PresentableEvent;
-}> {
+async function fetchData(): Promise<Schedules> {
   if (process.env.USE_FAKE_EVENTS === "true") {
     const json = readFileSync(resolve(__dirname, "../", "db.json"), "utf-8");
-    const parsed = JSON.parse(json);
-    // For mock data, treat all as main events
-    const events = selfOrganizedEventsArraySchema.safeParse(parsed);
-    if (events.success) {
-      const emptyRoomMap = new Map<string, string>();
-      const mapped = events.data.map((e) => mapEvent(e, emptyRoomMap));
-      return {
-        schedule: { data: mapped, version: "MOCK-SCHEDULE" },
-        selfOrganizedSchedule: { data: [], version: "MOCK-NO-DATA" },
-      };
-    }
-    return {
-      schedule: { data: [], version: "MOCK-PARSE-ERROR" },
-      selfOrganizedSchedule: { data: [], version: "MOCK-NO-DATA" },
-    };
+    return parseSchedule(JSON.parse(json));
   }
 
   try {
-    return await fetchAllEvents();
+    return await fetchSchedule();
   } catch (error) {
     console.error("Failed to fetch data:", error);
-    return {
-      schedule: { data: [], version: "fetch error" },
-      selfOrganizedSchedule: { data: [], version: "unavailable" },
-    };
+    return emptySchedules("fetch error");
   }
 }
 
@@ -199,8 +143,3 @@ export default async function HomePage() {
     </Container>
   );
 }
-
-// Caching configuration:
-// - rooms: revalidate every 1 hour (3600s), tagged "rooms"
-// - events: revalidate every 5 minutes (300s), tagged "events"
-// Use `revalidateTag("events")` or `revalidateTag("rooms")` for on-demand revalidation
