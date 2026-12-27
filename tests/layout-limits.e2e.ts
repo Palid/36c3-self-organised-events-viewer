@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
 import {
 	DEBUG_URL,
@@ -50,6 +50,12 @@ async function expectSessions(page: Page, view: View, phone: boolean) {
 	} else {
 		await expect(main.locator("h3, article").nth(1)).toBeAttached();
 	}
+}
+
+async function setBrowserTextSize(page: Page, size: number) {
+	const session = await page.context().newCDPSession(page);
+	await session.send("Page.enable");
+	await session.send("Page.setFontSizes", { fontSizes: { standard: size } });
 }
 
 function sidewaysProblems(page: Page): Promise<string[]> {
@@ -706,12 +712,6 @@ test.describe("larger browser text", () => {
 					`${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? element.parentElement?.getAttribute("class")} stays at ${element.dataset.textSize}`,
 			);
 
-	async function setBrowserTextSize(page: Page, size: number) {
-		const session = await page.context().newCDPSession(page);
-		await session.send("Page.enable");
-		await session.send("Page.setFontSizes", { fontSizes: { standard: size } });
-	}
-
 	const layouts = [
 		{ layout: "phone", touch: true, screens: phoneScreens },
 		{ layout: "desktop", touch: false, screens: desktopScreens },
@@ -756,5 +756,311 @@ test.describe("larger browser text", () => {
 				});
 			}
 		}
+	}
+});
+
+const LOW_WINDOWS = [
+	{ width: 844, height: 340 },
+	{ width: 640, height: 320 },
+	{ width: 320, height: 256 },
+];
+const WORKSHOP_ROOMS = [
+	"B4/1_Workshop Space 1",
+	"B4/1_Workshop Space 2",
+	"B4/1_Workshop Space 2_round table",
+];
+
+const documentOverflow = (page: Page) =>
+	page.evaluate(() => {
+		const root = document.documentElement;
+		return Math.max(
+			root.scrollWidth - root.clientWidth,
+			root.scrollHeight - root.clientHeight,
+		);
+	});
+
+async function expectReachable(page: Page, layer: string) {
+	await expect
+		.poll(() => unreachableControls(page), { message: layer })
+		.toEqual([]);
+}
+
+async function openAndCloseEveryLayer(page: Page) {
+	const choice = page.getByRole("button", { name: /^Condensed/ });
+	await page.getByRole("button", { name: "View", exact: true }).click();
+	await expect(choice).toBeVisible();
+	await expectReachable(page, "view menu");
+	await page.keyboard.press("Escape");
+	await expect(choice).toBeHidden();
+
+	const filters = page.getByRole("dialog", { name: "Filters" });
+	const show = filters.getByRole("button", { name: /^Show \d+ sessions?$/ });
+	await openFilters(page);
+	await expectReachable(page, "filters");
+	await filters.getByRole("button", { name: "Edit filters" }).click();
+	const fields = page.getByRole("dialog", { name: "Fields" });
+	await expect(fields).toBeVisible();
+	await expectReachable(page, "fields");
+	await fields.getByRole("button", { name: "Close" }).click();
+	await expect(fields).toBeHidden();
+	await show.click();
+	await expect(filters).toBeHidden();
+
+	const details = page.getByRole("dialog", { name: "Session details" });
+	await page.getByRole("main").locator("h3 button").first().click();
+	await expect(details).toBeVisible();
+	await expectReachable(page, "session details");
+	await details.getByRole("button", { name: "All sessions" }).click();
+	await expect(details).toBeHidden();
+}
+
+test.describe("low phone window", () => {
+	test.skip(({ hasTouch }) => !hasTouch, "needs the phone project");
+
+	for (const size of LOW_WINDOWS) {
+		for (const { root, least } of [
+			{ root: 16, least: 150 },
+			{ root: 24, least: 100 },
+		]) {
+			for (const view of VIEWS) {
+				test(`${size.width}x${size.height} at ${root}px, ${view} view: the bars stay, the list has room and every layer closes again`, async ({
+					page,
+				}) => {
+					await page.setViewportSize(size);
+					await setBrowserTextSize(page, root);
+					await visit(page, { view });
+					await expectSessions(page, view, true);
+					await expect(page.locator("html")).toHaveCSS(
+						"font-size",
+						`${root}px`,
+					);
+					const bar = page.getByRole("search");
+					const list = page.getByRole("main");
+					await expect.poll(() => documentOverflow(page)).toBe(0);
+					await expect(bar).toBeInViewport({ ratio: 1 });
+					await expect
+						.poll(async () => (await list.boundingBox())?.height)
+						.toBeGreaterThanOrEqual(least);
+					await openAndCloseEveryLayer(page);
+					await expect.poll(() => documentOverflow(page)).toBe(0);
+					await expect(bar).toBeInViewport({ ratio: 1 });
+				});
+			}
+		}
+	}
+});
+
+test.describe("main button of the phone filters", () => {
+	test.skip(({ hasTouch }) => !hasTouch, "needs the phone project");
+
+	const manySessions = {
+		...sample,
+		sessions: Array.from({ length: 40 }, (_, copy) =>
+			sample.sessions.map((session) => ({
+				...session,
+				id: `${session.id}-${copy}`,
+			})),
+		).flat(),
+	};
+
+	for (const width of [320, 360]) {
+		for (const root of [20, 24, 32]) {
+			test(`${width}px wide with ${root}px text: "Show … sessions" is whole and 44px high`, async ({
+				page,
+			}) => {
+				await page.setViewportSize({ width, height: 780 });
+				await setBrowserTextSize(page, root);
+				await fixClock(page, NOON);
+				await mockSessions(page, manySessions);
+				await openApp(page);
+				await ready(page);
+				await openFilters(page);
+				const button = page.getByRole("button", {
+					name: /^Show \d{4} sessions$/,
+				});
+				await expect(page.locator("html")).toHaveCSS("font-size", `${root}px`);
+				await expect
+					.poll(() =>
+						button.evaluate((element) => {
+							const box = element.getBoundingClientRect();
+							const range = document.createRange();
+							range.selectNodeContents(element);
+							return {
+								wider: element.scrollWidth - element.clientWidth,
+								taller: element.scrollHeight - element.clientHeight,
+								outside: [...range.getClientRects()].filter(
+									(line) =>
+										line.top < box.top - 1 ||
+										line.bottom > box.bottom + 1 ||
+										line.left < box.left - 1 ||
+										line.right > box.right + 1,
+								).length,
+							};
+						}),
+					)
+					.toEqual({ wider: 0, taller: 0, outside: 0 });
+				await expect
+					.poll(async () => (await button.boundingBox())?.height)
+					.toBeGreaterThanOrEqual(44);
+			});
+		}
+	}
+});
+
+// The name as far as it can be read: the large copy when it fits, else the two small lines.
+const readRoomName = (heading: Element) => {
+	const small = heading.querySelector("span") as HTMLElement;
+	const text = small.firstChild as Text;
+	const frame = small.getBoundingClientRect();
+	const outer = heading.getBoundingClientRect();
+	const range = document.createRange();
+	let visible = "";
+	let firstLine: number | undefined;
+	let cut = false;
+	for (let index = 0; index < text.length; index += 1) {
+		range.setStart(text, index);
+		range.setEnd(text, index + 1);
+		const box = range.getBoundingClientRect();
+		const middle = (box.left + box.right) / 2;
+		const centre = (box.top + box.bottom) / 2;
+		if (middle < frame.left || middle > frame.right) continue;
+		if (centre < frame.top || centre > frame.bottom) continue;
+		firstLine ??= box.top;
+		if (
+			Math.abs(box.top - firstLine) < 1 &&
+			(box.top < outer.top - 1 ||
+				box.bottom > outer.bottom + 1 ||
+				box.right > frame.right + 1)
+		) {
+			cut = true;
+		}
+		visible += text.data[index];
+	}
+	return { visible: visible || heading.getAttribute("title"), cut };
+};
+
+test.describe("Fahrplan room names", () => {
+	test.skip(({ hasTouch }) => hasTouch, "needs a desktop project");
+
+	for (const root of [16, 20, 24, 32]) {
+		test(`with ${root}px text, three workshop rooms read differently and no first line is cut`, async ({
+			page,
+		}) => {
+			await setBrowserTextSize(page, root);
+			await visit(page);
+			await openFacet(/^Room/)(page);
+			for (const room of WORKSHOP_ROOMS) {
+				await page
+					.getByRole("checkbox", { name: new RegExp(`^${room}\\b`) })
+					.check();
+			}
+			await page.getByRole("button", { name: "Fahrplan", exact: true }).click();
+			await expect(page.locator("html")).toHaveCSS("font-size", `${root}px`);
+			const names = [];
+			for (const room of WORKSHOP_ROOMS) {
+				const heading = page.getByRole("heading", { name: room, exact: true });
+				await expect(heading).toBeVisible();
+				names.push(await heading.evaluate(readRoomName));
+			}
+			expect(names.filter(({ cut }) => cut)).toEqual([]);
+			expect(
+				new Set(names.map(({ visible }) => visible)).size,
+				names.map(({ visible }) => visible).join(" | "),
+			).toBe(WORKSHOP_ROOMS.length);
+		});
+	}
+});
+
+// What can set two states apart without the page's own colours. A border or outline that is not drawn counts for nothing.
+const stateLook = (element: Element) => {
+	const style = getComputedStyle(element);
+	// A see-through box shows what is behind it, so only the painted colour counts.
+	let area: Element | null = element;
+	let background = style.backgroundColor;
+	while (area?.parentElement && /, 0\)$|transparent/.test(background)) {
+		area = area.parentElement;
+		background = getComputedStyle(area).backgroundColor;
+	}
+	const line = (kind: string) =>
+		style.getPropertyValue(`${kind}-style`) === "none"
+			? "none"
+			: ["style", "width", "color"]
+					.map((part) => style.getPropertyValue(`${kind}-${part}`))
+					.join(" ");
+	return {
+		background,
+		top: line("border-top"),
+		bottom: line("border-bottom"),
+		outline: line("outline"),
+	};
+};
+
+async function expectDifferentLooks(one: Locator, other: Locator) {
+	const closed = await other.evaluate(stateLook);
+	await expect.poll(() => one.evaluate(stateLook)).not.toEqual(closed);
+}
+
+test.describe("forced colours", () => {
+	test.beforeEach(async ({ page }) => {
+		await page.emulateMedia({ forcedColors: "active" });
+	});
+
+	test("the chosen day, the marked hour, the view and a ticked box stand out", async ({
+		page,
+		hasTouch,
+	}) => {
+		await visit(page);
+		const days = page.getByRole("group", { name: "Day" }).getByRole("button");
+		await expectDifferentLooks(days.nth(0), days.nth(1));
+		const hours = page
+			.getByRole("navigation", { name: "Jump to a time" })
+			.getByRole("button");
+		await expectDifferentLooks(hours.nth(0), hours.nth(1));
+
+		if (hasTouch) {
+			await page.getByRole("button", { name: "View", exact: true }).click();
+			await expectDifferentLooks(
+				page.getByRole("button", { name: /^List/ }),
+				page.getByRole("button", { name: /^Condensed/ }),
+			);
+			await page.keyboard.press("Escape");
+			await openFilters(page);
+		} else {
+			const views = page.getByRole("group", { name: "View" });
+			await expectDifferentLooks(
+				views.getByRole("button", { name: "List" }),
+				views.getByRole("button", { name: "Table" }),
+			);
+		}
+
+		const box = page.getByRole("checkbox", { name: "Show finished" });
+		await expect(box).not.toBeChecked();
+		const unticked = await box.evaluate(stateLook);
+		await box.check();
+		await page.mouse.move(0, 0);
+		await expect.poll(() => box.evaluate(stateLook)).not.toEqual(unticked);
+	});
+
+	const sessions: { view: View; item: string }[] = [
+		{ view: "list", item: "main article" },
+		{ view: "table", item: "main tbody tr:has(button[data-session])" },
+		{ view: "plan", item: "main article" },
+	];
+	for (const { view, item } of sessions) {
+		test(`${view} view: the open session stands out`, async ({
+			page,
+			hasTouch,
+		}) => {
+			test.skip(hasTouch, "the phone's details cover the list");
+			await visit(page, { view });
+			const session = page.locator(item).nth(3);
+			const drawn =
+				view === "plan" ? session.locator(".plan-block__body") : session;
+			const closed = await drawn.evaluate(stateLook);
+			await session.locator("h3 button, button[data-session]").first().click();
+			await expect(session.locator('[aria-current="true"]')).toBeAttached();
+			await page.mouse.move(0, 0);
+			await expect.poll(() => drawn.evaluate(stateLook)).not.toEqual(closed);
+		});
 	}
 });
