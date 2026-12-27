@@ -1,3 +1,193 @@
+import { useComputed, useSignal } from "@preact/signals";
+import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import { TYPE_CLASS } from "../../core/colours";
+import { detailsLabel, hubLabel } from "../../core/details";
+import { TYPE_LABEL } from "../../core/fields";
+import { rowJumps } from "../../core/jump";
+import {
+	ariaSort,
+	cellTitle,
+	sortArrow,
+	startRepeats,
+	tableColumns,
+	tableMinWidth,
+} from "../../core/table";
+import { statusOf } from "../../core/time";
+import type { FieldDef, Session } from "../../core/types";
+import {
+	activeFields,
+	activeSort,
+	current,
+	detailsOpen,
+	now,
+	openSession,
+	sortBy,
+	tableGroups,
+} from "../../state/store";
+import { Citizen } from "../shared/citizen";
+import { ArrowIcon } from "../shared/icons";
+import { ProgressPie } from "../shared/progress-pie";
+import { StarButton } from "../shared/star-button";
+
+interface RowProps {
+	session: Session;
+	columns: FieldDef[];
+	selected: boolean;
+	repeat: boolean;
+	jump: string | undefined;
+}
+
+function Row({ session, columns, selected, repeat, jump }: RowProps) {
+	const time = now.value;
+	const status = statusOf(session, time);
+	return (
+		<tr
+			class={`table-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}`}
+			data-j={jump}
+		>
+			{columns.map((field) => {
+				const { key } = field;
+				const text = field.cell(session);
+				const title = cellTitle(field, session, time);
+				if (key === "title") {
+					return (
+						<th key={key} scope="row" title={title}>
+							<span class="table-view__title">
+								<Citizen
+									type={session.type}
+									size={22}
+									over={status === "over"}
+									label={TYPE_LABEL[session.type]}
+								/>
+								<span class="table-view__text">{text}</span>
+							</span>
+						</th>
+					);
+				}
+				if (key === "duration" && status === "live") {
+					return (
+						<td key={key} title={title}>
+							<span class="table-view__progress">
+								<ProgressPie session={session} />
+								<span class="table-view__text">{text}</span>
+							</span>
+						</td>
+					);
+				}
+				const start = `start-time${repeat ? " is-repeat" : ""}`;
+				return (
+					<td
+						key={key}
+						class={`is-${key}${key === "date" ? ` ${start}` : ""}`}
+						title={title}
+					>
+						{text}
+					</td>
+				);
+			})}
+			<td class="table-view__actions">
+				<div>
+					<button
+						type="button"
+						class="table-view__open cover"
+						aria-label={detailsLabel(session.title)}
+						onClick={() => openSession(session.id)}
+					/>
+					<StarButton session={session} />
+					{session.url && (
+						<a
+							class="table-view__hub hoverable"
+							href={session.url}
+							target="_blank"
+							rel="noopener"
+							aria-label={hubLabel(session.title)}
+						>
+							<ArrowIcon />
+						</a>
+					)}
+				</div>
+			</td>
+		</tr>
+	);
+}
+
 export function TableView() {
-	return null;
+	const container = useRef<HTMLDivElement>(null);
+	const width = useSignal(0);
+	useLayoutEffect(() => {
+		const observer = new ResizeObserver(([entry]) => {
+			if (entry) width.value = entry.contentRect.width;
+		});
+		if (container.current) observer.observe(container.current);
+		return () => observer.disconnect();
+	}, [width]);
+
+	// Kept while the columns stay the same, so that opening another session redraws two rows and not the whole day.
+	const columns = useComputed(() =>
+		tableColumns(activeFields.value.show, detailsOpen.value, width.value),
+	).value;
+	const groups = tableGroups.value;
+	const sort = activeSort.value;
+	const time = now.value;
+	const jumps = useMemo(
+		() => rowJumps(groups, time, sort),
+		[groups, time, sort],
+	);
+	const selectedId = current.value?.id;
+
+	return (
+		<div ref={container}>
+			<table class="table-view" style={{ minWidth: tableMinWidth(columns) }}>
+				<thead>
+					<tr>
+						{columns.map(({ key, label, width }) => (
+							<th
+								key={key}
+								scope="col"
+								class={`is-${key}`}
+								aria-sort={ariaSort(sort, key)}
+								style={{ width: `${width}%` }}
+							>
+								<button
+									type="button"
+									class="table-view__sort"
+									onClick={() => sortBy(key)}
+								>
+									{label} <span aria-hidden="true">{sortArrow(sort, key)}</span>
+								</button>
+							</th>
+						))}
+						<th scope="col" class="table-view__actions">
+							<span class="visually-hidden">Save and open</span>
+						</th>
+					</tr>
+				</thead>
+				{groups.map(({ id, heading, sessions }) => (
+					<tbody key={id}>
+						{heading && (
+							<tr>
+								<th
+									scope="rowgroup"
+									class="table-view__heading display"
+									colSpan={columns.length + 1}
+								>
+									{heading}
+								</th>
+							</tr>
+						)}
+						{sessions.map((session, index) => (
+							<Row
+								key={session.id}
+								session={session}
+								columns={columns}
+								selected={session.id === selectedId}
+								repeat={startRepeats(sessions, index, sort)}
+								jump={jumps.get(session.id)}
+							/>
+						))}
+					</tbody>
+				))}
+			</table>
+		</div>
+	);
 }

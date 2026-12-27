@@ -1,0 +1,144 @@
+.table-view {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	table-layout: fixed;
+	overflow: clip;
+	font-size: var(--size-table);
+	line-height: 1.3;
+}
+
+.table-view :where(th, td) {
+	height: 35px;
+	padding: 0 14px 0 0;
+	border-bottom: 1px solid var(--line);
+	overflow: hidden;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.table-view tr > :first-child {
+	padding-left: 28px;
+}
+
+.table-view .is-date {
+	padding-right: 4px;
+	overflow: visible;
+}
+
+.table-view td:is(.is-subtitle, .is-description) {
+	color: var(--muted);
+}
+
+.table-view thead th {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	height: 38px;
+	border-bottom: 2px solid var(--ink);
+	background: var(--bg);
+}
+
+.table-view__sort {
+	position: relative;
+	height: 34px;
+	font-weight: 700;
+}
+
+/* The ring stands clear of the label and still fits the height of the header. */
+.table-view thead th:has(:focus-visible) {
+	z-index: 4;
+	overflow: visible;
+}
+
+.table-view__sort:focus-visible {
+	outline: 0;
+}
+
+.table-view__sort:focus-visible::after {
+	content: "";
+	position: absolute;
+	inset: 0 -6px;
+	outline: 3px solid var(--focus);
+	outline-offset: -3px;
+}
+
+.table-view .table-view__heading {
+	height: 46px;
+	border-bottom: 0;
+	font-size: 30px;
+	line-height: 1.1;
+	vertical-align: bottom;
+}
+
+.table-view__row {
+	position: relative;
+}
+
+.table-view__title,
+.table-view__progress {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.table-view__title {
+	gap: 10px;
+}
+
+.table-view__text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.table-view .table-view__actions {
+	width: 7%;
+	padding: 0;
+}
+
+.table-view__actions > div {
+	display: flex;
+}
+
+.table-view__actions svg {
+	width: 20px;
+	height: 20px;
+}
+
+.table-view__hub svg {
+	width: 18px;
+	height: 18px;
+}
+
+.table-view__open {
+	position: absolute;
+	inset: 0;
+}
+
+.table-view__actions > div > :not(.table-view__open) {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+}
+
+/* Keeps a focused control clear of the sticky header, and its ring inside the row. */
+.table-view__actions :is(button, a) {
+	scroll-margin-top: 38px;
+	outline-offset: -3px;
+}
+
+.table-view__hub {
+	opacity: 0;
+}
+
+.table-view__hub:focus-visible,
+.table-view__row:hover .table-view__hub,
+.table-view__row.plane .table-view__hub {
+	opacity: 1;
+}
