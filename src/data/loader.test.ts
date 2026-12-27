@@ -12,6 +12,7 @@ import type { DataProblem, Payload, Snapshot } from "../core/types";
 import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
 import { dataStatus, schedule } from "../state/store";
+import { writeSnapshot } from "./last-good";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -1101,12 +1102,47 @@ describe("the snapshot", () => {
 		expect(askingSnapshot).toHaveBeenCalledTimes(1);
 	});
 
-	it("carries no notice while it is at most 10 minutes old", async () => {
-		snapshotReply = taken(10 * MINUTE - 5 * SECOND);
+	it.each([
+		["fresh", 0],
+		["from the future, because the clock is slow", -30 * MINUTE],
+	])("counts as old data when it seems %s", async (_, age) => {
+		snapshotReply = taken(age);
+		await start(untilAborted);
+		const dataAt = ago(age);
+		await pass(5 * SECOND);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: new Date(dataAt.getTime() + 5 * SECOND),
+			problem: "failed",
+		});
+	});
+
+	it("counts as old data in another tab too", async () => {
+		const snapshot = later();
+		snapshotReply = snapshot.waiting;
 		await start(untilAborted);
 		await pass(5 * SECOND);
-		expect(dataStatus.value.phase).toBe("ready");
-		expect(dataStatus.value.problem).toBeNull();
+		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
+		await snapshot.answer(taken(HOUR));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value).toEqual(shownAs("failed", MINUTE));
+	});
+
+	it("does not keep a challenged page from reloading while it seems fresh", async () => {
+		snapshotReply = taken(0);
+		await start(challenge);
+		await show("visible");
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows recent sessions from another tab without a notice", async () => {
+		const snapshot = later();
+		snapshotReply = snapshot.waiting;
+		await start(untilAborted);
+		await pass(5 * SECOND);
+		keepCopy('"a"', 10 * MINUTE);
+		await snapshot.answer(taken(HOUR));
+		expect(dataStatus.value).toEqual(shownAs(null, 10 * MINUTE));
 	});
 
 	it.each(PROBLEMS)("is shown at once: %s", async (_, problem, expected) => {

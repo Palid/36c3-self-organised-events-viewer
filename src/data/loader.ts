@@ -44,6 +44,10 @@ let snapshotShown = false;
 const isOld = (dataAt: Date | null, at: number): boolean =>
 	at - Number(dataAt) > OLD_AFTER;
 
+// The snapshot has the build machine's time, which no other clock can judge, so it always counts as old.
+const showsOldData = (at: number): boolean =>
+	snapshotShown || isOld(dataStatus.value.dataAt, at);
+
 // The CDN turns "x" into W/"x" when it compresses the answer.
 const withoutWeakMark = (etag: string): string =>
 	etag.startsWith("W/") ? etag.slice(2) : etag;
@@ -153,7 +157,10 @@ async function showSnapshot(limit: AbortController): Promise<boolean> {
 	const stored = await readLastGood();
 	if (!limit.signal.aborted) {
 		const copy = stored ?? snapshot;
-		showCopy(copy, isOld(copy.dataAt, Date.now()) ? "failed" : null);
+		showCopy(
+			copy,
+			copy.fromSnapshot || isOld(copy.dataAt, Date.now()) ? "failed" : null,
+		);
 		if (stored === null) {
 			// Stored, so that the next visit shows it at once, also without a connection.
 			writeSnapshot(snapshot.body, snapshot.etag, snapshot.dataAt);
@@ -175,7 +182,7 @@ async function check(
 		await new Promise((resolve) => setTimeout(resolve, pause));
 		return check(later, onAnswer);
 	}
-	return isOld(dataStatus.value.dataAt, answeredAt) ? "failed" : null;
+	return showsOldData(answeredAt) ? "failed" : null;
 }
 
 async function refresh(): Promise<void> {
@@ -218,8 +225,8 @@ function mayReload(): boolean {
 
 function onVisibilityChange(): void {
 	if (document.visibilityState !== "visible") return;
-	const { problem, dataAt } = dataStatus.value;
-	if (problem === "challenged" && isOld(dataAt, Date.now()) && mayReload()) {
+	const { problem } = dataStatus.value;
+	if (problem === "challenged" && showsOldData(Date.now()) && mayReload()) {
 		location.reload();
 	} else if (Date.now() - lastAttempt > RETRY_ON_RETURN_AFTER) {
 		refreshData();
