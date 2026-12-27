@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	jest,
+	spyOn,
+} from "bun:test";
 import type { Payload } from "../core/types";
 import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
@@ -209,6 +217,51 @@ describe("readLastGood", () => {
 		expect(await readLastGood()).toBeNull();
 		reviving.mockRestore();
 		expect(deleted).toEqual(["/api/sessions"]);
+	});
+});
+
+describe("storage that hangs", () => {
+	beforeEach(() => {
+		jest.useFakeTimers();
+	});
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	const settle = async () => {
+		for (let i = 0; i < 100; i++) await Promise.resolve();
+	};
+	const never = () => new Promise(() => {});
+
+	it.each([
+		["opening", { open: never }],
+		["reading", { open: async () => ({ match: never }) }],
+		[
+			"deleting a malformed copy",
+			{
+				open: async () => ({
+					match: async () => new Response(),
+					delete: never,
+				}),
+			},
+		],
+	])("counts as empty after 2 seconds: %s", async (_, value) => {
+		useCaches(value);
+		const found = jest.fn();
+		readLastGood().then(found);
+		await settle();
+		jest.advanceTimersByTime(1_999);
+		await settle();
+		expect(found).not.toHaveBeenCalled();
+		jest.advanceTimersByTime(1);
+		await settle();
+		expect(found.mock.calls).toEqual([[null]]);
+	});
+
+	it("leaves no timer behind when it answers in time", async () => {
+		await writeLastGood(body, etag, dataAt);
+		expect((await readLastGood())?.etag).toBe(etag);
+		expect(jest.getTimerCount()).toBe(0);
 	});
 });
 

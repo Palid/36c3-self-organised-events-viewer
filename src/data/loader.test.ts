@@ -145,6 +145,13 @@ const replace = (name: string, value: unknown) => {
 	});
 };
 
+const hangReading = async () => {
+	const cache = await caches.open("");
+	replace("caches", {
+		open: async () => ({ ...cache, match: () => new Promise(() => {}) }),
+	});
+};
+
 const settle = async () => {
 	for (let i = 0; i < 100; i++) await Promise.resolve();
 };
@@ -323,6 +330,31 @@ describe("startData", () => {
 		expect(dataStatus.value.problem).toBeNull();
 		await pass(5 * MINUTE);
 		expect(fetching).toHaveBeenCalledTimes(3);
+	});
+
+	it("loads the sessions when reading the copy never ends", async () => {
+		await hangReading();
+		await start(good('"a"'));
+		expect(fetching).not.toHaveBeenCalled();
+		await pass(2 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(dataStatus.value.phase).toBe("ready");
+	});
+
+	it("shows every answer while writing the copy hangs", async () => {
+		const writing = Promise.withResolvers<void>();
+		const { open } = caches;
+		replace("caches", {
+			open: async (name: string) =>
+				Object.assign(await open(name), { put: () => writing.promise }),
+		});
+		await start(good('"a"'));
+		expect(dataStatus.value.phase).toBe("ready");
+		await refresh(good('"b"', { data: partial }));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(fetching).toHaveBeenCalledTimes(2);
+		writing.resolve();
+		await settle();
 	});
 
 	it("loads the sessions when storage is unavailable", async () => {
@@ -1188,6 +1220,19 @@ describe("the snapshot", () => {
 		expect(schedule.value?.skipped).toEqual([]);
 		expect(dataStatus.value).toEqual(shownAs(null, 0));
 		expect(keptEtag()).toBe('"a"');
+	});
+
+	it.each([
+		["arrives", taken(HOUR), "ready"],
+		["is missing", missing, "failed"],
+	])("does not wait for storage that hangs: %s", async (_, answer, phase) => {
+		snapshotReply = answer;
+		const sessions = later();
+		await start(sessions.waiting);
+		await hangReading();
+		await sessions.answer(broken);
+		await pass(2 * SECOND);
+		expect(dataStatus.value).toMatchObject({ phase, problem: "failed" });
 	});
 
 	it("is replaced by the function's answer, even one that seems older", async () => {

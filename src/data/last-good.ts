@@ -4,6 +4,7 @@ import { isPayload, reviveSchedule } from "../core/wire";
 const CACHE = "sessions-data-v1";
 const KEY = "/api/sessions";
 const CONFIRMED_KEY = "/api/sessions/confirmed-at";
+const READ_WITHIN = 2_000;
 
 let written = Promise.resolve();
 
@@ -70,7 +71,7 @@ async function readCopy(response: Response): Promise<Copy | null> {
 	return { schedule: reviveSchedule(payload), etag, dataAt: new Date(time) };
 }
 
-export async function readLastGood(): Promise<Copy | null> {
+async function findCopy(): Promise<Copy | null> {
 	try {
 		const cache = await caches.open(CACHE);
 		const response = await cache.match(KEY);
@@ -91,4 +92,15 @@ export async function readLastGood(): Promise<Copy | null> {
 	} catch {
 		return null;
 	}
+}
+
+// Storage can hang without an error; the app then goes on without the copy.
+export function readLastGood(): Promise<Copy | null> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(resolve, READ_WITHIN, null);
+		findCopy().then((copy) => {
+			clearTimeout(timer);
+			resolve(copy);
+		});
+	});
 }
