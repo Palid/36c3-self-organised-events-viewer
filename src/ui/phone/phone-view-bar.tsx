@@ -18,6 +18,8 @@ const VIEWS: [View, string, string][] = [
 
 export function PhoneViewBar() {
 	const opener = useRef<HTMLButtonElement>(null);
+	const control = useRef<HTMLDivElement>(null);
+	const outside = useRef<HTMLButtonElement>(null);
 	const open = viewMenuOpen.value;
 
 	useLayoutEffect(() => {
@@ -25,10 +27,17 @@ export function PhoneViewBar() {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") closeViewMenu();
 		};
+		const onFocusIn = ({ target }: FocusEvent) => {
+			if (target === outside.current) return;
+			if (!control.current?.contains(target as Node)) closeViewMenu();
+		};
 		document.addEventListener("keydown", onKeyDown);
+		document.addEventListener("focusin", onFocusIn);
 		return () => {
 			document.removeEventListener("keydown", onKeyDown);
-			opener.current?.focus();
+			document.removeEventListener("focusin", onFocusIn);
+			// Focus that has already moved on stays where the visitor put it.
+			if (document.activeElement === document.body) opener.current?.focus();
 		};
 	}, [open]);
 
@@ -36,7 +45,7 @@ export function PhoneViewBar() {
 		<>
 			<div class="phone-view-bar">
 				<JumpBar />
-				<div class="phone-view-bar__view">
+				<div ref={control} class="phone-view-bar__view">
 					<button
 						ref={opener}
 						type="button"
@@ -67,8 +76,10 @@ export function PhoneViewBar() {
 			</div>
 			{open && (
 				<button
+					ref={outside}
 					type="button"
 					class="phone-view-bar__outside"
+					tabIndex={-1}
 					aria-label="Close the view menu"
 					onClick={closeViewMenu}
 				/>
