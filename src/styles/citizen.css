@@ -1,0 +1,52 @@
+.citizen {
+	display: block;
+	flex: none;
+	overflow: visible;
+}
+
+.citizen__body {
+	fill: var(--citizen-fill, var(--c));
+	stroke: var(--citizen-outline);
+}
+
+.citizen__half {
+	fill: #f8fbf4;
+}
+
+.citizen__antenna {
+	stroke: var(--citizen-outline);
+}
+
+[data-theme="dark"] .citizen__antenna,
+.sidebar .citizen__antenna {
+	stroke: var(--citizen-fill, var(--c));
+}
+
+.logo {
+	display: block;
+	flex: none;
+	color: var(--pale);
+}
+
+.icon {
+	flex: none;
+}
+
+.star-button {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--control);
+	height: var(--control);
+}
+
+.star-button.is-worded {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: auto;
+	padding: 0 12px;
+	font-weight: 700;
+}

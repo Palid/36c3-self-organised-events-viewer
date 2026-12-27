@@ -1,0 +1,8 @@
+.progress-pie {
+	display: inline-block;
+	flex: none;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: conic-gradient(var(--line) var(--pct), currentColor 0);
+}
