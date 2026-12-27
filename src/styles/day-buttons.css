@@ -1,0 +1,36 @@
+.day-buttons {
+	flex: none;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	min-width: 0;
+	margin: 26px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.day-buttons__day {
+	min-height: 52px;
+	text-align: center;
+	line-height: 1.2;
+}
+
+.day-buttons__label {
+	display: block;
+	font-weight: 700;
+}
+
+.day-buttons__date {
+	display: block;
+	color: var(--muted);
+	font-size: 14px;
+	white-space: nowrap;
+}
+
+.phone-shell .day-buttons {
+	margin-top: 8px;
+}
+
+.phone-shell .day-buttons__day {
+	min-height: 48px;
+}

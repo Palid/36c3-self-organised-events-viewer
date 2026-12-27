@@ -1,0 +1,126 @@
+.filters__group {
+	flex: none;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.filters__heading {
+	margin: 18px 12px 6px;
+	font-size: 16px;
+}
+
+.filter-language .filters__heading {
+	margin-top: 24px;
+}
+
+.filters__row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 38px;
+	padding: 0 12px;
+	cursor: pointer;
+}
+
+.filter-type .filters__row {
+	min-height: 40px;
+}
+
+.filters__name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.filters__count {
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.filter-facets {
+	flex: none;
+	margin-top: 16px;
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+}
+
+.filter-facets__toggle {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 40px;
+	padding: 0 12px;
+}
+
+.filter-facets__label {
+	flex: 1;
+	font-weight: 700;
+}
+
+.filter-facets__summary {
+	max-width: 130px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.filter-facets__summary:not(.is-set) {
+	color: var(--muted);
+}
+
+.filter-facets__toggle svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+}
+
+.filter-facets__toggle[aria-expanded="true"] svg {
+	transform: rotate(180deg);
+}
+
+/* The top pixel keeps the focus ring of the search box inside the scroll area. */
+.filter-facets__options {
+	max-height: 292px;
+	margin-bottom: 8px;
+	padding-top: 1px;
+	overflow-y: auto;
+}
+
+.filter-facets__find {
+	display: block;
+	width: calc(100% - 24px);
+	height: 40px;
+	margin: 3px 12px 6px;
+	padding: 0 10px;
+	border-color: var(--muted);
+	background: transparent;
+}
+
+.filter-facets__option {
+	padding-block: 6px;
+	line-height: 1.25;
+}
+
+.phone-shell .filters__heading {
+	margin: 12px 12px 2px;
+}
+
+.phone-shell .filter-language .filters__heading {
+	margin-top: 0;
+}
+
+.phone-shell .filters__row {
+	min-height: 44px;
+}
+
+.phone-shell .filter-facets {
+	margin-top: 10px;
+	padding-top: 4px;
+}
+
+.phone-shell .filter-facets__toggle {
+	min-height: 46px;
+}
