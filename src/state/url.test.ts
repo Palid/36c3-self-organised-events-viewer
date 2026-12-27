@@ -1,6 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import type { Day, UrlState } from "../core/types";
-import { dayToOpen, formatUrl, nextStep, parseUrl } from "./url";
+import {
+	dayToOpen,
+	dayToWrite,
+	formatUrl,
+	linkStep,
+	nextStep,
+	parseUrl,
+} from "./url";
 
 const EMPTY: UrlState = { day: null, view: null, text: "", session: null };
 
@@ -42,7 +49,7 @@ describe("parseUrl", () => {
 describe("formatUrl", () => {
 	const state: UrlState = { day: 2, view: "plan", text: "", session: null };
 
-	it("always writes day and view, search and session only when set", () => {
+	it("always writes the view, search and session only when set", () => {
 		expect(formatUrl(state, new URLSearchParams())).toBe("?day=2&view=plan");
 		expect(
 			formatUrl({ ...state, text: "a b", session: "x" }, new URLSearchParams()),
@@ -55,7 +62,7 @@ describe("formatUrl", () => {
 		expect(keep.get("q")).toBe("old");
 	});
 
-	it("leaves out a day that is not known yet", () => {
+	it("leaves out a day that is not given", () => {
 		const keep = new URLSearchParams("day=x");
 		expect(formatUrl({ ...state, day: null }, keep)).toBe("?view=plan");
 	});
@@ -87,6 +94,42 @@ describe("dayToOpen", () => {
 	it("is the current congress day otherwise", () => {
 		expect(dayToOpen(null, days, night)).toBe(2);
 		expect(dayToOpen(9, days, night)).toBe(2);
+	});
+});
+
+describe("dayToWrite", () => {
+	it("leaves out the current day and names any other", () => {
+		expect(dayToWrite(2, null, 2)).toBeNull();
+		expect(dayToWrite(1, null, 2)).toBe(1);
+		expect(dayToWrite(3, 2, 2)).toBe(3);
+	});
+
+	it("keeps leaving out a day that was the current one", () => {
+		expect(dayToWrite(1, 1, 2)).toBeNull();
+	});
+});
+
+describe("linkStep", () => {
+	const link = { selected: true, exists: false, fresh: false };
+
+	it("waits for fresh data while no session has the id", () => {
+		expect(linkStep(link)).toBe("wait");
+	});
+
+	it("opens the session as soon as it exists", () => {
+		expect(linkStep({ ...link, exists: true })).toBe("open");
+		expect(linkStep({ ...link, exists: true, fresh: true })).toBe("open");
+	});
+
+	it("removes the id when the fresh data does not have it", () => {
+		expect(linkStep({ ...link, fresh: true })).toBe("remove");
+	});
+
+	it("gives up when the visitor has moved on", () => {
+		expect(linkStep({ ...link, selected: false })).toBe("abandon");
+		expect(linkStep({ selected: false, exists: true, fresh: true })).toBe(
+			"abandon",
+		);
 	});
 });
 

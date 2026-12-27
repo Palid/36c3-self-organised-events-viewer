@@ -39,6 +39,22 @@ export const dayToOpen = (
 ): number =>
 	days.find((day) => day.index === wanted)?.index ?? currentDay(days, now);
 
+export const dayToWrite = (
+	shown: number,
+	leftOut: number | null,
+	today: number,
+): number | null => (shown === today || shown === leftOut ? null : shown);
+
+export function linkStep(link: {
+	selected: boolean;
+	exists: boolean;
+	fresh: boolean;
+}): "abandon" | "open" | "remove" | "wait" {
+	if (!link.selected) return "abandon";
+	if (link.exists) return "open";
+	return link.fresh ? "remove" : "wait";
+}
+
 export function nextStep(
 	entry: { layer: Layer | null; session: string | null },
 	open: { filters: boolean; session: string | null },
