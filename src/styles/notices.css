@@ -1,0 +1,153 @@
+.empty-state,
+.loading-screen {
+	max-width: 460px;
+	padding: 56px 28px;
+	overflow-wrap: anywhere;
+}
+
+.empty-state__head,
+.loading-screen__head {
+	margin: 0;
+	font-size: var(--size-view-heading);
+}
+
+.empty-state__text,
+.loading-screen__text {
+	margin: 10px 0 22px;
+	font-size: var(--size-card-title);
+}
+
+.loading-screen__text:only-child {
+	margin: 0;
+}
+
+.empty-state__button,
+.loading-screen__button {
+	min-height: 48px;
+	padding: 0 20px;
+	background: var(--green);
+	color: var(--near-black);
+	font-weight: 700;
+}
+
+.hidden-banner,
+.data-notice__line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+}
+
+.hidden-banner {
+	padding: 20px 28px;
+}
+
+.data-notice {
+	flex: none;
+}
+
+.data-notice__line {
+	margin: 0;
+	padding: 4px 28px;
+	border-bottom: 1px solid var(--line);
+}
+
+.hidden-banner__button,
+.data-notice__button {
+	min-height: var(--control);
+	padding: 0 8px;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.data-footer {
+	margin: 12px 0 0;
+	color: var(--muted);
+	font-size: 14px;
+}
+
+.data-footer__button {
+	min-height: 24px;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.skipped-dialog {
+	width: min(560px, 100% - 32px);
+	max-height: calc(100% - 32px);
+	padding: 0;
+	border: 2px solid var(--ink);
+	background: var(--bg);
+	color: var(--ink);
+	overflow: hidden;
+}
+
+.skipped-dialog[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.skipped-dialog::backdrop {
+	background: rgb(3 18 2 / 0.6);
+}
+
+.skipped-dialog__body {
+	min-height: 0;
+	padding: 0 20px 20px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	overflow-wrap: anywhere;
+}
+
+.skipped-dialog__head {
+	position: sticky;
+	top: 0;
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 12px;
+	padding-top: 20px;
+	background: var(--bg);
+}
+
+.skipped-dialog__title {
+	margin: 0;
+	font-size: 36px;
+}
+
+.skipped-dialog__close {
+	flex: none;
+	min-height: var(--control);
+	padding: 0 14px;
+}
+
+.skipped-dialog__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.skipped-dialog__entry {
+	padding: 10px 0;
+	border-top: 1px solid var(--line);
+}
+
+@media not (min-width: 1080px) {
+	.empty-state,
+	.loading-screen {
+		padding: 44px 16px;
+	}
+
+	.hidden-banner {
+		padding: 16px;
+	}
+
+	.data-notice__line {
+		padding: 4px 16px;
+	}
+
+	.data-footer__button {
+		min-height: var(--control);
+	}
+}

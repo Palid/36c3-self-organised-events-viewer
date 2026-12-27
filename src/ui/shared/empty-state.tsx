@@ -1,3 +1,72 @@
+import { dayPhase, nearestDayWithSessions } from "../../core/days";
+import { type EmptyFix, emptyState } from "../../core/messages";
+import {
+	activeFilters,
+	clearFacet,
+	day,
+	daySessions,
+	layout,
+	now,
+	query,
+	savedOnly,
+	schedule,
+	searchEveryField,
+	searchText,
+	selectDay,
+	sessions,
+	setShowFinished,
+	setView,
+	showAllFilters,
+	showEverything,
+	timeline,
+	view,
+} from "../../state/store";
+
 export function EmptyState() {
-	return null;
+	const otherDay = nearestDayWithSessions(
+		sessions.value,
+		schedule.value?.days ?? [],
+		day.value,
+	);
+	const state = emptyState({
+		grid: layout.value === "desktop" && view.value === "plan",
+		day: day.value,
+		phase: dayPhase(daySessions.value, now.value),
+		text: searchText.value,
+		savedOnly: savedOnly.value,
+		showFinished: activeFilters.value.showFinished,
+		visible: query.value.visible.length,
+		hiddenByFilters: query.value.hiddenByFilters,
+		foundElsewhere: query.value.foundElsewhere,
+		gridHeight: timeline.value.height,
+		roomsChosen: (activeFilters.value.facets.room?.length ?? 0) > 0,
+		otherDay,
+	});
+	if (state === null) return null;
+
+	const fixes: Record<EmptyFix, () => void> = {
+		"widen-filters": showAllFilters,
+		"search-every-field": searchEveryField,
+		"show-all": showEverything,
+		"show-finished": () => setShowFinished(true),
+		"go-to-day": () => {
+			if (otherDay !== null) selectDay(otherDay);
+		},
+		"main-halls": () => clearFacet("room"),
+		"show-list": () => setView("list"),
+	};
+
+	return (
+		<div class="empty-state">
+			<h2 class="empty-state__head display">{state.head}</h2>
+			<p class="empty-state__text">{state.text}</p>
+			<button
+				type="button"
+				class="empty-state__button"
+				onClick={fixes[state.fix]}
+			>
+				{state.action}
+			</button>
+		</div>
+	);
 }

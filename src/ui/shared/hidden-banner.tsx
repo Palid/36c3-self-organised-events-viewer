@@ -1,3 +1,21 @@
+import { hiddenNotice } from "../../core/messages";
+import { layout, query, showAllFilters, view } from "../../state/store";
+
 export function HiddenBanner() {
-	return null;
+	const { visible, hiddenByFilters } = query.value;
+	const grid = layout.value === "desktop" && view.value === "plan";
+	if (grid || hiddenByFilters === 0 || visible.length === 0) return null;
+
+	return (
+		<div class="hidden-banner">
+			<span>{hiddenNotice(hiddenByFilters)}</span>
+			<button
+				type="button"
+				class="hidden-banner__button hoverable"
+				onClick={showAllFilters}
+			>
+				Show them
+			</button>
+		</div>
+	);
 }
