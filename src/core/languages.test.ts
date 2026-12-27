@@ -21,6 +21,21 @@ describe("languageName", () => {
 		]);
 	});
 
+	it("names them in English on a machine set to German", async () => {
+		const { DisplayNames } = Intl;
+		class GermanByDefault extends DisplayNames {
+			constructor(locales: string[], options: Intl.DisplayNamesOptions) {
+				super(locales.length ? locales : "de", options);
+			}
+		}
+		Object.assign(Intl, { DisplayNames: GermanByDefault });
+		const freshCopy = "./languages?german";
+		const { languageName: nameOf } = await import(freshCopy).finally(() =>
+			Object.assign(Intl, { DisplayNames }),
+		);
+		expect(nameOf("de")).toBe("German");
+	});
+
 	it("shows an unknown code in capitals", () => {
 		expect(languageName("qx")).toBe("QX");
 	});

@@ -1,4 +1,3 @@
-// Stryker disable next-line ArrayDeclaration: an empty list uses the machine's language, which the tests cannot change
 const names = new Intl.DisplayNames(["en"], {
 	type: "language",
 	fallback: "none",

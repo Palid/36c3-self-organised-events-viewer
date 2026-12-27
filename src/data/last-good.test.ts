@@ -90,6 +90,15 @@ describe("the confirmed time", () => {
 		expect([...stores.keys()]).toEqual(["sessions-data-v1"]);
 	});
 
+	it("is kept in an entry of its own beside the copy", async () => {
+		await writeLastGood(body, etag, dataAt);
+		await confirmLastGood(etag, later);
+		expect([...(stores.get("sessions-data-v1")?.keys() ?? [])]).toEqual([
+			"/api/sessions",
+			"/api/sessions/confirmed-at",
+		]);
+	});
+
 	it("does not count when it is earlier than the copy", async () => {
 		await writeLastGood(body, etag, later);
 		await confirmLastGood(etag, dataAt);
