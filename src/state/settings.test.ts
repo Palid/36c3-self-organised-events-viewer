@@ -6,7 +6,7 @@ import {
 	parseSettings,
 	SETTINGS_KEY,
 	serializeSettings,
-	sharedSaved,
+	sharedSettings,
 } from "./settings";
 
 const fallback: Settings = {
@@ -15,6 +15,7 @@ const fallback: Settings = {
 	theme: null,
 	fields: DEFAULT_FIELDS,
 	filters: DEFAULT_FILTERS,
+	languagesChosen: false,
 	saved: [],
 };
 
@@ -29,6 +30,7 @@ const changed: Settings = {
 		facets: { room: ["Saal 1"], track: [] },
 		showFinished: true,
 	},
+	languagesChosen: true,
 	saved: ["a", "b"],
 };
 
@@ -224,9 +226,56 @@ describe("unknown keys", () => {
 	});
 });
 
-describe("saved sessions shared with another tab", () => {
-	const holding = (saved: unknown): string =>
-		JSON.stringify({ ...fallback, saved });
+describe("the languages", () => {
+	const german = { en: true, de: true, other: true };
+	const startsGerman: Settings = {
+		...fallback,
+		filters: { ...DEFAULT_FILTERS, languages: german },
+	};
+	const read = (parts: object, own: Settings): Settings =>
+		parseSettings(JSON.stringify({ ...fallback, ...parts }), own);
+
+	test("follow the browser until the visitor changes them", () => {
+		expect(read({}, startsGerman)).toEqual(startsGerman);
+		expect(read(startsGerman, fallback)).toEqual(fallback);
+	});
+
+	test("leave the other filters alone when they follow the browser", () => {
+		const filters = { ...changed.filters, languages: german };
+		expect(read({ filters }, fallback).filters).toEqual({
+			...filters,
+			languages: DEFAULT_FILTERS.languages,
+		});
+	});
+
+	test("stay as chosen, even when the choice equals another browser's start", () => {
+		const unticked = { ...fallback, languagesChosen: true };
+		expect(read(unticked, startsGerman)).toEqual(unticked);
+		const ticked = { ...startsGerman, languagesChosen: true };
+		expect(read(ticked, fallback)).toEqual(ticked);
+	});
+
+	test.each([undefined, null, "yes"])(
+		"count as chosen without a valid mark (%p) only if they differ from the first release's start",
+		(languagesChosen) => {
+			expect(read({ languagesChosen }, startsGerman)).toEqual(startsGerman);
+			const languages = { en: true, de: false, other: false };
+			const filters = { ...DEFAULT_FILTERS, languages };
+			expect(read({ languagesChosen, filters }, startsGerman)).toEqual({
+				...fallback,
+				filters,
+				languagesChosen: true,
+			});
+		},
+	);
+});
+
+describe("shared with another tab", () => {
+	const start = DEFAULT_FILTERS.languages;
+	const holding = (parts: object): string =>
+		JSON.stringify({ ...changed, ...parts });
+	const shared = (raw: string | null): Settings =>
+		sharedSettings(raw, changed, start);
 
 	test.each([
 		["added", ["a", "b", "c"]],
@@ -234,19 +283,53 @@ describe("saved sessions shared with another tab", () => {
 		["all removed", []],
 		["swapped", ["a", "c"]],
 	])("takes the stored list when sessions were %s", (_, saved) => {
-		expect(sharedSaved(holding(saved), changed)).toEqual(saved);
+		expect(shared(holding({ saved }))).toEqual({ ...changed, saved });
 	});
 
-	test("keeps its own list when the stored one has the same sessions", () => {
-		expect(sharedSaved(holding(["b", "a", "b"]), changed)).toBe(changed.saved);
+	test("takes the languages chosen there and keeps its own saved list", () => {
+		const languages = { en: true, de: true, other: false };
+		const next = shared(
+			holding({ filters: { ...changed.filters, languages } }),
+		);
+		expect(next).toEqual({
+			...changed,
+			filters: { ...changed.filters, languages },
+		});
+		expect(next.saved).toBe(changed.saved);
+	});
+
+	test("goes back to the browser's languages after a reset there", () => {
+		expect(shared(holding({ languagesChosen: false }))).toEqual({
+			...changed,
+			filters: { ...changed.filters, languages: start },
+			languagesChosen: false,
+		});
+	});
+
+	test("notes a choice that equals its own languages", () => {
+		const raw = JSON.stringify({ ...fallback, languagesChosen: true });
+		expect(sharedSettings(raw, fallback, start)).toEqual({
+			...fallback,
+			languagesChosen: true,
+		});
+	});
+
+	test("keeps its own settings when only the other parts differ", () => {
+		const raw = JSON.stringify({
+			...fallback,
+			filters: { ...DEFAULT_FILTERS, languages: changed.filters.languages },
+			languagesChosen: true,
+			saved: ["b", "a", "b"],
+		});
+		expect(shared(raw)).toBe(changed);
 	});
 
 	test.each([
 		null,
 		"{",
 		JSON.stringify({ version: 2, saved: ["c"] }),
-		holding("c"),
-	])("keeps its own list when %p is stored", (raw) => {
-		expect(sharedSaved(raw, changed)).toBe(changed.saved);
+		holding({ saved: "c" }),
+	])("keeps its own settings when %p is stored", (raw) => {
+		expect(shared(raw)).toBe(changed);
 	});
 });

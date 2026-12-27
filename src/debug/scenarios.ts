@@ -1,5 +1,4 @@
 import { batch } from "@preact/signals";
-import { DEFAULT_FILTERS } from "../core/query";
 import type {
 	DataProblem,
 	DataStatus,
@@ -10,7 +9,14 @@ import type {
 } from "../core/types";
 import { reviveSchedule } from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
-import { dataStatus, day, filters, now, schedule, view } from "../state/store";
+import {
+	dataStatus,
+	day,
+	now,
+	resetFilters,
+	schedule,
+	view,
+} from "../state/store";
 
 export interface Scenario {
 	name: string;
@@ -197,7 +203,7 @@ export function applyScenario({
 		view.value = shownView;
 		day.value = shownDay;
 		// A choice remembered from an earlier click, such as "Show finished", would hide the state.
-		filters.value = DEFAULT_FILTERS;
+		resetFilters();
 		schedule.value =
 			phase === "ready"
 				? {

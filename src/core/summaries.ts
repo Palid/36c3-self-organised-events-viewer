@@ -4,7 +4,7 @@ import {
 	emptyToday,
 	fieldNoun,
 } from "./fields";
-import { ALL_TYPES, DEFAULT_FILTERS, inLanguageGroup } from "./query";
+import { ALL_TYPES, inLanguageGroup } from "./query";
 import type {
 	FieldDef,
 	FieldState,
@@ -40,14 +40,18 @@ export const scopeLabel = (
 		: `In ${searched.length} fields`;
 };
 
-export const filtersDirty = (filters: Filters, filterKeys: string[]): boolean =>
+export const filtersDirty = (
+	filters: Filters,
+	filterKeys: string[],
+	startLanguages: Filters["languages"],
+): boolean =>
 	filters.showFinished ||
 	filterKeys.some((key) => Boolean(filters.facets[key]?.length)) ||
 	(Object.keys(ALL_TYPES) as SessionType[]).some(
 		(type) => !filters.types[type],
 	) ||
-	(Object.keys(DEFAULT_FILTERS.languages) as LanguageGroup[]).some(
-		(group) => filters.languages[group] !== DEFAULT_FILTERS.languages[group],
+	(Object.keys(startLanguages) as LanguageGroup[]).some(
+		(group) => filters.languages[group] !== startLanguages[group],
 	);
 
 export const fieldsMoved = (

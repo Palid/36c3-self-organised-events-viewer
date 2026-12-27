@@ -86,6 +86,7 @@ export interface Settings {
 	theme: Theme | null;
 	fields: FieldState;
 	filters: Filters;
+	languagesChosen: boolean;
 	saved: string[];
 }
 

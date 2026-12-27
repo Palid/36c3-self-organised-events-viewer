@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { FIELDS } from "../core/fields";
-import type { Settings } from "../core/types";
+import { DEFAULT_FILTERS } from "../core/query";
+import type { Filters, LanguageGroup, Settings } from "../core/types";
 
 export const SETTINGS_KEY = "sessions-settings";
 
@@ -71,8 +72,12 @@ const stored = ({ view, theme, fields, filters, saved }: Settings) =>
 			}),
 			filters,
 		),
+		languagesChosen: v.fallback(v.optional(v.boolean()), undefined),
 		saved: v.fallback(savedIds, saved),
 	});
+
+const differ = (a: Filters["languages"], b: Filters["languages"]): boolean =>
+	(Object.keys(a) as LanguageGroup[]).some((group) => a[group] !== b[group]);
 
 export function parseSettings(
 	raw: string | null,
@@ -80,7 +85,14 @@ export function parseSettings(
 ): Settings {
 	try {
 		// Nothing stored reads as "null", which the schema rejects.
-		return v.parse(stored(fallback), JSON.parse(String(raw)));
+		const settings = v.parse(stored(fallback), JSON.parse(String(raw)));
+		const { filters } = settings;
+		// The first release stored the languages without saying whether the visitor had changed them.
+		const languagesChosen =
+			settings.languagesChosen ??
+			differ(filters.languages, DEFAULT_FILTERS.languages);
+		const { languages } = languagesChosen ? filters : fallback.filters;
+		return { ...settings, languagesChosen, filters: { ...filters, languages } };
 	} catch {
 		return fallback;
 	}
@@ -90,10 +102,29 @@ export function serializeSettings(settings: Settings): string {
 	return JSON.stringify(settings);
 }
 
-// Saved sessions are shared between open tabs, so what is stored wins.
-export function sharedSaved(raw: string | null, own: Settings): string[] {
-	const stored = new Set(parseSettings(raw, own).saved);
-	const same =
+// Saved sessions and the choice of languages are shared between open tabs, so what is stored wins.
+export function sharedSettings(
+	raw: string | null,
+	own: Settings,
+	startLanguages: Filters["languages"],
+): Settings {
+	const settings = parseSettings(raw, own);
+	const { languagesChosen } = settings;
+	const languages = languagesChosen
+		? settings.filters.languages
+		: startLanguages;
+	const stored = new Set(settings.saved);
+	const sameSaved =
 		stored.size === own.saved.length && own.saved.every((id) => stored.has(id));
-	return same ? own.saved : [...stored];
+	const same =
+		sameSaved &&
+		languagesChosen === own.languagesChosen &&
+		!differ(languages, own.filters.languages);
+	if (same) return own;
+	return {
+		...own,
+		filters: { ...own.filters, languages },
+		languagesChosen,
+		saved: sameSaved ? own.saved : [...stored],
+	};
 }

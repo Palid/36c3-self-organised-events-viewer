@@ -14,6 +14,7 @@ import {
 	fieldByKey,
 	toggleField,
 } from "../core/fields";
+import { readsGerman } from "../core/languages";
 import {
 	BY_TIME,
 	clearFilter,
@@ -60,7 +61,11 @@ export const systemTheme: Signal<Theme> = signal("light");
 export const view: Signal<View> = signal("list");
 export const theme: Signal<Theme | null> = signal(null);
 export const fields: Signal<FieldState> = signal(DEFAULT_FIELDS);
+export const startLanguages: Signal<Filters["languages"]> = signal(
+	DEFAULT_FILTERS.languages,
+);
 export const filters: Signal<Filters> = signal(DEFAULT_FILTERS);
+export const languagesChosen: Signal<boolean> = signal(false);
 export const saved: Signal<ReadonlySet<string>> = signal(new Set());
 
 export const day: Signal<number> = signal(1);
@@ -100,12 +105,13 @@ export const filtersMoved: ReadonlySignal<boolean> = computed(() => {
 	const byLanguage = keys.some(
 		(key) => fieldByKey(key).ownSection === "languages",
 	);
-	// Without the Language filter every language is on, which differs from the default but leaves nothing to reset.
+	// Without the Language filter every language is on, which can differ from the start but leaves nothing to reset.
 	return filtersDirty(
 		byLanguage
 			? activeFilters.value
-			: { ...activeFilters.value, languages: DEFAULT_FILTERS.languages },
+			: { ...activeFilters.value, languages: startLanguages.value },
 		keys,
+		startLanguages.value,
 	);
 });
 export const daySessions: ReadonlySignal<Session[]> = computed(() =>
@@ -255,12 +261,25 @@ export function toggleSavedOnly(): void {
 	});
 }
 
+export function startWithLanguages(browserLanguages: readonly string[]): void {
+	batch(() => {
+		startLanguages.value = {
+			...DEFAULT_FILTERS.languages,
+			de: readsGerman(browserLanguages),
+		};
+		resetFilters();
+	});
+}
+
 export function toggleLanguage(group: LanguageGroup): void {
 	const { languages } = filters.value;
-	filters.value = {
-		...filters.value,
-		languages: { ...languages, [group]: !languages[group] },
-	};
+	batch(() => {
+		languagesChosen.value = true;
+		filters.value = {
+			...filters.value,
+			languages: { ...languages, [group]: !languages[group] },
+		};
+	});
 }
 
 export function toggleType(type: SessionType): void {
@@ -294,11 +313,19 @@ export function setShowFinished(on: boolean): void {
 }
 
 export function resetFilters(): void {
-	filters.value = DEFAULT_FILTERS;
+	batch(() => {
+		languagesChosen.value = false;
+		filters.value = { ...DEFAULT_FILTERS, languages: startLanguages.value };
+	});
 }
 
 export function showAllFilters(): void {
-	filters.value = widenFilters(filters.value);
+	batch(() => {
+		if (Object.values(filters.value.languages).includes(false)) {
+			languagesChosen.value = true;
+		}
+		filters.value = widenFilters(filters.value);
+	});
 }
 
 export function showEverything(): void {
@@ -406,6 +433,7 @@ export function applySettings(settings: Settings): void {
 		theme.value = settings.theme;
 		fields.value = settings.fields;
 		filters.value = settings.filters;
+		languagesChosen.value = settings.languagesChosen;
 		saved.value = new Set(settings.saved);
 	});
 }
@@ -417,6 +445,7 @@ export function currentSettings(): Settings {
 		theme: theme.value,
 		fields: fields.value,
 		filters: filters.value,
+		languagesChosen: languagesChosen.value,
 		saved: [...saved.value],
 	};
 }

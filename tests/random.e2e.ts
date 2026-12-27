@@ -32,6 +32,7 @@ import {
 } from "./support/app";
 
 const STEPS = 150;
+const START = currentSettings();
 const SETTLE_LIMIT = 10_000;
 const CLICK_LIMIT = 20_000;
 
@@ -231,7 +232,7 @@ function brokenProperties(screen: Screen, width: number): string[] {
 		schedule.value?.days.find(({ end }) => now.value < end)?.index ?? 1;
 	const phone = width < 1080;
 	batch(() => {
-		applySettings(parseSettings(screen.settings, currentSettings()));
+		applySettings(parseSettings(screen.settings, START));
 		layout.value = phone ? "phone" : "desktop";
 		day.value = address.day ?? today;
 		view.value = address.view ?? view.value;

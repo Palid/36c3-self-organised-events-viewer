@@ -103,6 +103,13 @@ async function show(page: Page, moment: Moment, view: View): Promise<void> {
 			),
 		moment.saved,
 	);
+	// The first language ticks follow this list. The locale still differs, so formats that depend on it show up.
+	await page.addInitScript(() => {
+		Object.defineProperties(navigator, {
+			language: { value: "en-US" },
+			languages: { value: ["en-US"] },
+		});
+	});
 	await openApp(page, `?view=${view}&s=${moment.open}`);
 	await expect(page.getByText("Next in this room")).toBeVisible();
 }

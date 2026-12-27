@@ -20,7 +20,9 @@ const writable = {
 	view: store.view,
 	theme: store.theme,
 	fields: store.fields,
+	startLanguages: store.startLanguages,
 	filters: store.filters,
+	languagesChosen: store.languagesChosen,
 	saved: store.saved,
 	day: store.day,
 	searchText: store.searchText,
@@ -105,7 +107,9 @@ test("starts in the List view of Day 1 without data", () => {
 		view: "list",
 		theme: null,
 		fields: DEFAULT_FIELDS,
+		startLanguages: { en: true, de: false, other: true },
 		filters: DEFAULT_FILTERS,
+		languagesChosen: false,
 		saved: new Set(),
 		day: 1,
 		searchText: "",
@@ -291,6 +295,71 @@ describe("filters in use", () => {
 		store.setShowFinished(true);
 		expect(visible()).toEqual(feed.sessions);
 		expect(store.filtersMoved.value).toBe(true);
+	});
+});
+
+describe("languages at the start", () => {
+	const { languages } = store.filters.value;
+
+	test("tick German for a browser that lists it", () => {
+		const count = updates(store.currentSettings, () =>
+			store.startWithLanguages(["en-US", "de-AT"]),
+		);
+		expect(store.filters.value).toEqual({
+			...DEFAULT_FILTERS,
+			languages: ALL_LANGUAGES,
+		});
+		expect(store.languagesChosen.value).toBe(false);
+		expect(store.filtersMoved.value).toBe(false);
+		expect(count).toBe(1);
+	});
+
+	test("leave German out for any other browser", () => {
+		store.startWithLanguages(["fr-FR", "en"]);
+		expect(store.filters.value).toEqual(DEFAULT_FILTERS);
+		expect(store.filtersMoved.value).toBe(false);
+	});
+
+	test("are what Reset goes back to", () => {
+		store.startWithLanguages(["de"]);
+		store.toggleLanguage("de");
+		expect(store.filtersMoved.value).toBe(true);
+		expect(store.languagesChosen.value).toBe(true);
+		const count = updates(store.currentSettings, store.resetFilters);
+		expect(store.filters.value.languages).toEqual(ALL_LANGUAGES);
+		expect(store.filtersMoved.value).toBe(false);
+		expect(store.languagesChosen.value).toBe(false);
+		expect(count).toBe(1);
+	});
+
+	test("leave nothing to reset once the Language filter is switched off", () => {
+		store.startWithLanguages(["de"]);
+		store.toggleFieldUse("filter", "language");
+		expect(store.filtersMoved.value).toBe(false);
+	});
+
+	test("count as chosen once a tick changed, even back to the start", () => {
+		const count = updates(store.currentSettings, () =>
+			store.toggleLanguage("de"),
+		);
+		expect(count).toBe(1);
+		store.toggleLanguage("de");
+		expect(store.filters.value.languages).toEqual(languages);
+		expect(store.languagesChosen.value).toBe(true);
+	});
+
+	test("count as chosen when showing everything ticks one more", () => {
+		const count = updates(store.currentSettings, store.showAllFilters);
+		expect(store.languagesChosen.value).toBe(true);
+		expect(count).toBe(1);
+	});
+
+	test("do not count as chosen when all were ticked anyway, or for another filter", () => {
+		store.startWithLanguages(["de"]);
+		store.showAllFilters();
+		store.toggleType("sos");
+		store.setShowFinished(true);
+		expect(store.languagesChosen.value).toBe(false);
 	});
 });
 
@@ -991,6 +1060,7 @@ describe("settings", () => {
 			facets: { room: ["access"], track: ["Science"] },
 			showFinished: true,
 		},
+		languagesChosen: true,
 		saved: [german.id, talk.id],
 	};
 

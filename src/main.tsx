@@ -7,11 +7,12 @@ import { startClock } from "./state/clock";
 import { startEnvironment } from "./state/environment";
 import { startHistory } from "./state/history";
 import { loadSettings, startPersistence } from "./state/persist";
-import { applySettings } from "./state/store";
+import { applySettings, startWithLanguages } from "./state/store";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no #root element");
 
+startWithLanguages([navigator.language, ...(navigator.languages ?? [])]);
 applySettings(loadSettings());
 startEnvironment();
 if (feature("DEBUG")) {

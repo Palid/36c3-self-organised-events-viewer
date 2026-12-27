@@ -77,31 +77,37 @@ describe("scopeLabel", () => {
 
 describe("filtersDirty", () => {
 	const keys = ["type", "language", "room"];
+	const start = DEFAULT_FILTERS.languages;
 
 	it("is clean with the defaults and with emptied choices", () => {
-		expect(filtersDirty(DEFAULT_FILTERS, keys)).toBe(false);
-		expect(filtersDirty(filtered({ facets: { room: [] } }), keys)).toBe(false);
+		expect(filtersDirty(DEFAULT_FILTERS, keys, start)).toBe(false);
+		expect(filtersDirty(filtered({ facets: { room: [] } }), keys, start)).toBe(
+			false,
+		);
 	});
 
 	it("notices finished sessions being shown", () => {
-		expect(filtersDirty(filtered({ showFinished: true }), keys)).toBe(true);
+		expect(filtersDirty(filtered({ showFinished: true }), keys, start)).toBe(
+			true,
+		);
 	});
 
 	it("notices a choice only in an active filter", () => {
 		const chosen = filtered({ facets: { room: ["fork"] } });
-		expect(filtersDirty(chosen, keys)).toBe(true);
-		expect(filtersDirty(chosen, ["type"])).toBe(false);
+		expect(filtersDirty(chosen, keys, start)).toBe(true);
+		expect(filtersDirty(chosen, ["type"], start)).toBe(false);
 	});
 
 	it("notices a type switched off", () => {
 		const types = { ...DEFAULT_FILTERS.types, other: false };
-		expect(filtersDirty(filtered({ types }), keys)).toBe(true);
+		expect(filtersDirty(filtered({ types }), keys, start)).toBe(true);
 	});
 
-	it("notices languages other than the default ones", () => {
-		expect(filtersDirty(NO_FILTERS, keys)).toBe(true);
+	it("notices languages other than the ones at the start", () => {
+		expect(filtersDirty(NO_FILTERS, keys, start)).toBe(true);
 		const languages = { ...DEFAULT_FILTERS.languages, en: false };
-		expect(filtersDirty(filtered({ languages }), keys)).toBe(true);
+		expect(filtersDirty(filtered({ languages }), keys, start)).toBe(true);
+		expect(filtersDirty(NO_FILTERS, keys, NO_FILTERS.languages)).toBe(false);
 	});
 });
 

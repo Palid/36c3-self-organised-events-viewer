@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { languageName, normalizeLanguages } from "./languages";
+import { languageName, normalizeLanguages, readsGerman } from "./languages";
 
 describe("normalizeLanguages", () => {
 	it("cuts the region, lowers the case and drops repeats in order", () => {
@@ -10,6 +10,25 @@ describe("normalizeLanguages", () => {
 		]);
 		expect(normalizeLanguages([])).toEqual([]);
 	});
+});
+
+describe("readsGerman", () => {
+	it.each([
+		[["de"]],
+		[["de-DE"]],
+		[["de-AT", "en"]],
+		[["DE-ch"]],
+		[["en-US", "en", "de"]],
+	])("is true for %j", (codes) => {
+		expect(readsGerman(codes)).toBe(true);
+	});
+
+	it.each([[[]], [["en-US", "fr-FR"]], [["den"]], [["en-DE"]]])(
+		"is false for %j",
+		(codes) => {
+			expect(readsGerman(codes)).toBe(false);
+		},
+	);
 });
 
 describe("languageName", () => {
