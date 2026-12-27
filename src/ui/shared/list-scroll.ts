@@ -123,7 +123,7 @@ export function jumpTo(label: string): void {
 			topInList(list, target) -
 			(toNowLine ? GRID_NOW_OFFSET : JUMP_OFFSET[mode]);
 	}
-	jumpedTo = positionOf(list);
 	setJumpSpy(label);
 	focusPlace(list, target);
+	jumpedTo = positionOf(list);
 }

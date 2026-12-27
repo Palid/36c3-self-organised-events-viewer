@@ -22,6 +22,7 @@ import {
 	timeline,
 	view,
 } from "../../state/store";
+import { focusList } from "./list-focus";
 
 // A button that goes away with its message would drop focus to the page.
 export function moveFocusOn(
@@ -34,8 +35,8 @@ export function moveFocusOn(
 		if (document.activeElement !== document.body) return;
 		// Safari does not focus a button that is tapped or clicked, so one that stays needs it too.
 		const target = button.isConnected ? button : findSession();
-		if (!target) list.tabIndex = -1;
-		(target ?? list).focus(options);
+		if (target) target.focus(options);
+		else focusList(list, options);
 	});
 }
 
