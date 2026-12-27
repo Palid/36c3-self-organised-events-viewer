@@ -46,7 +46,7 @@ export function writeSnapshot(
 	written = written.then(async () => {
 		// Another tab can have stored an answer while this one drew the snapshot.
 		const stored = await readLastGood();
-		if (stored?.fromSnapshot === false) return;
+		if (stored === undefined || stored?.fromSnapshot === false) return;
 		await putCopy(body, etag, dataAt, { [SNAPSHOT_MARK]: "1" });
 	});
 	return written;
@@ -123,15 +123,15 @@ async function findCopy(): Promise<Copy | null> {
 	}
 }
 
-// Storage can hang without an error; the app then goes on without the copy, and gets it later if the reading still succeeds.
+// Storage can hang without an error; the app then goes on without knowing what is stored, and gets the copy later if the reading still succeeds.
 export function readLastGood(
 	onLate?: (copy: Copy) => void,
-): Promise<Copy | null> {
+): Promise<Copy | null | undefined> {
 	return new Promise((resolve) => {
 		let late = false;
 		const timer = setTimeout(() => {
 			late = true;
-			resolve(null);
+			resolve(undefined);
 		}, READ_WITHIN);
 		findCopy().then((copy) => {
 			clearTimeout(timer);

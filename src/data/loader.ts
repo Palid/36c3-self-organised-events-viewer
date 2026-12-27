@@ -182,7 +182,7 @@ async function showSnapshot(limit: AbortController): Promise<boolean> {
 	// Another tab can have stored newer sessions in the meantime.
 	const stored = await readLastGood(showLate);
 	if (!limit.signal.aborted) {
-		const copy = stored === null || stored.fromSnapshot ? snapshot : stored;
+		const copy = stored?.fromSnapshot === false ? stored : snapshot;
 		showCopy(
 			copy,
 			copy.fromSnapshot || isOld(copy.dataAt, Date.now()) ? "failed" : null,
@@ -263,7 +263,7 @@ function onVisibilityChange(): void {
 
 async function start(): Promise<void> {
 	const copy = await readLastGood(showLate);
-	if (copy !== null) showCopy(copy, null);
+	if (copy) showCopy(copy, null);
 	refreshData();
 	setInterval(() => {
 		if (document.visibilityState === "visible") refreshData();

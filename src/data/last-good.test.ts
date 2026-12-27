@@ -308,7 +308,7 @@ describe("storage that hangs", () => {
 				}),
 			},
 		],
-	])("counts as empty after 2 seconds: %s", async (_, value) => {
+	])("is given up after 2 seconds: %s", async (_, value) => {
 		useCaches(value);
 		const found = jest.fn();
 		readLastGood().then(found);
@@ -318,7 +318,7 @@ describe("storage that hangs", () => {
 		expect(found).not.toHaveBeenCalled();
 		jest.advanceTimersByTime(1);
 		await settle();
-		expect(found.mock.calls).toEqual([[null]]);
+		expect(found.mock.calls).toEqual([[undefined]]);
 	});
 
 	const slowReading = async () => {
@@ -348,7 +348,7 @@ describe("storage that hangs", () => {
 		readLastGood();
 		await settle();
 		await pass(2_000);
-		expect(found.mock.calls).toEqual([[null]]);
+		expect(found.mock.calls).toEqual([[undefined]]);
 		await pass(999);
 		expect(late).not.toHaveBeenCalled();
 		await pass(1);
@@ -356,6 +356,19 @@ describe("storage that hangs", () => {
 			[{ body, schedule, etag, dataAt, fromSnapshot: false }],
 		]);
 		expect(found).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps what is stored when the look before a snapshot takes too long", async () => {
+		await writeLastGood(body, etag, dataAt);
+		const { open } = caches;
+		await slowReading();
+		const writing = writeSnapshot(body, '"snapshot"', dataAt);
+		await settle();
+		await pass(2_000);
+		await writing;
+		await pass(1_000);
+		useCaches({ open });
+		expect((await readLastGood())?.etag).toBe(etag);
 	});
 
 	it("hands over nothing late when there is no copy", async () => {

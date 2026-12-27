@@ -1557,6 +1557,21 @@ describe("a stored copy that is read late", () => {
 		expect(dataStatus.value.problem).toBeNull();
 	});
 
+	it("is not lost to a snapshot while every read is slow", async () => {
+		keepPartial(5 * MINUTE);
+		snapshotReply = taken(6 * HOUR);
+		const { caches: fast } = globalThis;
+		await startSlowly(10, untilAborted);
+		await until(7);
+		await until(9);
+		expect(showsCopy()).toBe(false);
+		await until(12);
+		expect(keptEtag()).toBe('"a"');
+		replace("caches", fast);
+		await reopen(offline);
+		expect(showsCopy()).toBe(true);
+	});
+
 	it("does not replace a snapshot with an earlier one", async () => {
 		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
 		snapshotReply = taken(HOUR);
