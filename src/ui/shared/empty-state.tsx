@@ -40,13 +40,11 @@ export async function revealSessions(
 	});
 }
 
-export function EmptyState() {
-	const otherDay = nearestDayWithSessions(
-		sessions.value,
-		schedule.value?.days ?? [],
-		day.value,
-	);
-	const state = emptyState({
+const otherDayWithSessions = () =>
+	nearestDayWithSessions(sessions.value, schedule.value?.days ?? [], day.value);
+
+export const currentEmptyState = () =>
+	emptyState({
 		grid: layout.value === "desktop" && view.value === "plan",
 		day: day.value,
 		phase: dayPhase(daySessions.value, now.value),
@@ -62,8 +60,11 @@ export function EmptyState() {
 				? planCardGroups.value.length
 				: null,
 		roomsChosen: (activeFilters.value.facets.room?.length ?? 0) > 0,
-		otherDay,
+		otherDay: otherDayWithSessions(),
 	});
+
+export function EmptyState() {
+	const state = currentEmptyState();
 	if (state === null) return null;
 
 	const fixes: Record<EmptyFix, () => void> = {
@@ -72,6 +73,7 @@ export function EmptyState() {
 		"show-all": showEverything,
 		"show-finished": () => setShowFinished(true),
 		"go-to-day": () => {
+			const otherDay = otherDayWithSessions();
 			if (otherDay !== null) selectDay(otherDay);
 		},
 		"main-halls": () => clearFacet("room"),

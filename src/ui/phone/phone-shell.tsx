@@ -7,6 +7,7 @@ import { FieldsPanel } from "../shared/fields-panel";
 import { HiddenBanner } from "../shared/hidden-banner";
 import { setListElement } from "../shared/list-scroll";
 import { LoadingScreen } from "../shared/loading-screen";
+import { ResultStatus } from "../shared/result-status";
 import { SkippedDialog } from "../shared/skipped-dialog";
 import { PhoneBottomBar } from "./phone-bottom-bar";
 import { PhoneCondensed } from "./phone-condensed";
@@ -30,6 +31,7 @@ export function PhoneShell() {
 			<PhoneHeader />
 			<PhoneViewBar />
 			<DataNotice />
+			<ResultStatus />
 			<main class="phone-shell__list no-scrollbar" ref={setListElement}>
 				{dataStatus.value.phase === "ready" ? (
 					<>

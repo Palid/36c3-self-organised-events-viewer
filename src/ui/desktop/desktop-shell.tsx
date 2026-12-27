@@ -7,6 +7,7 @@ import { FieldsPanel } from "../shared/fields-panel";
 import { HiddenBanner } from "../shared/hidden-banner";
 import { setListElement } from "../shared/list-scroll";
 import { LoadingScreen } from "../shared/loading-screen";
+import { ResultStatus } from "../shared/result-status";
 import { SkippedDialog } from "../shared/skipped-dialog";
 import { DetailsPane } from "./details-pane";
 import { ListView } from "./list-view";
@@ -33,6 +34,7 @@ export function DesktopShell() {
 				<ViewBar />
 				<FieldsPanel />
 				<DataNotice />
+				<ResultStatus />
 				<div class={`desktop-shell__list ${scrollbar}`} ref={setListElement}>
 					{dataStatus.value.phase === "ready" ? (
 						<>
