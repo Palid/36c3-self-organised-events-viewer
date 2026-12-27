@@ -1161,6 +1161,31 @@ describe("the number of sessions is news", () => {
 		store.toggleSaved("plain");
 		expect(isNews()).toBe(true);
 	});
+
+	test("when another tab saves the removed session again", () => {
+		store.saved.value = new Set(["plain", "other"]);
+		store.toggleSavedOnly();
+		store.toggleSaved("plain");
+		store.saved.value = new Set(["plain", "other"]);
+		expect(store.shownCount.value).toBe(2);
+		expect(isNews()).toBe(true);
+	});
+
+	test("when the clock lowers it after a save and fresh data raises it again", () => {
+		store.toggleSaved("plain");
+		store.now.value = at("14:00");
+		expect(store.shownCount.value).toBe(1);
+		load([plain, other, make("new", { start: at("16:00") })]);
+		expect(store.shownCount.value).toBe(2);
+		expect(isNews()).toBe(true);
+	});
+
+	test("not after the next save, when the number changed after an earlier one", () => {
+		store.toggleSaved("plain");
+		store.now.value = at("14:00");
+		store.toggleSaved("other");
+		expect(isNews()).toBe(false);
+	});
 });
 
 describe("saved sessions", () => {

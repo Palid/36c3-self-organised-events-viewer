@@ -246,6 +246,10 @@ const shownBeforeSave: Signal<number | null> = signal(null);
 export const countIsNews: ReadonlySignal<boolean> = computed(
 	() => shownCount.value !== shownBeforeSave.value,
 );
+// Once the number has changed, a return to the earlier one is news too.
+countIsNews.subscribe((isNews) => {
+	if (isNews) shownBeforeSave.value = null;
+});
 saved.subscribe(() => {
 	newClash.value = null;
 });
