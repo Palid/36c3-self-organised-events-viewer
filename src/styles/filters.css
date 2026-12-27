@@ -61,7 +61,7 @@
 }
 
 .filter-facets__summary {
-	max-width: 130px;
+	max-width: 8.125rem;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

@@ -1,8 +1,7 @@
 .day-buttons {
 	flex: none;
 	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
+	grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
 	min-width: 0;
 	margin: 26px 0 0;
 	padding: 0;

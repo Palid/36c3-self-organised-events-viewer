@@ -1,15 +1,18 @@
 .desktop-shell {
+	--sidebar-width: clamp(248px, 15.5rem, 26vw);
 	--details-width: 404px;
 	position: relative;
 	display: grid;
 	grid-template-rows: minmax(0, 1fr);
-	grid-template-columns: 248px minmax(0, 1fr);
+	grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 	height: 100vh;
 	min-height: 640px;
 }
 
 .desktop-shell.is-details-open {
-	grid-template-columns: 248px minmax(0, 1fr) var(--details-width);
+	grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(
+			--details-width
+		);
 }
 
 .desktop-shell__main {
