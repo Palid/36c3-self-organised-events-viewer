@@ -1,4 +1,5 @@
 import { useId } from "preact/hooks";
+import { overlapSentence } from "../../core/overlaps";
 import { blockView, planWidth } from "../../core/plan";
 import { formatTime, statusOf } from "../../core/time";
 import { type Block, nowOffset } from "../../core/timeline";
@@ -7,9 +8,11 @@ import {
 	gridMatches,
 	now,
 	openSession,
+	savedClashes,
 	timeline,
 } from "../../state/store";
 import { NoRecordingIcon } from "../shared/icons";
+import { OverlapMark } from "../shared/overlap-mark";
 import { StarButton } from "../shared/star-button";
 
 // The sizes in the rules are pixels at this text size, and grow with the visitor's own.
@@ -44,7 +47,8 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 	const look = blockView(block, now.value, { dimmed, selected });
 	const finished = statusOf(session, now.value) === "over" ? "Finished" : "";
 	const status = dimmed ? "Does not match your search or filters" : finished;
-	const words = `${id}-head ${id}-status ${roomId}`;
+	const clashes = savedClashes.value.get(session.id);
+	const words = `${id}-head ${id}-status${clashes ? ` ${id}-overlap` : ""} ${roomId}`;
 	return (
 		<article
 			class={look.className}
@@ -73,6 +77,7 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 							<NoRecordingIcon />
 						</span>
 					)}
+					{clashes && <OverlapMark session={session} id={`${id}-overlap`} />}
 					<StarButton session={session} hoverable={false} />
 				</div>
 				<h3 class="plan-block__title">
@@ -81,7 +86,11 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 						id={`${id}-title`}
 						class="cover"
 						data-session={session.id}
-						title={session.title}
+						title={
+							clashes
+								? `${session.title}\n${overlapSentence(clashes)}`
+								: session.title
+						}
 						aria-current={selected ? "true" : undefined}
 						aria-describedby={words}
 						onClick={() => openSession(session.id)}

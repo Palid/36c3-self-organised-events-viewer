@@ -109,6 +109,15 @@
 	text-overflow: ellipsis;
 }
 
+.table-view__title .overlap-mark {
+	flex: none;
+	margin-left: auto;
+}
+
+.table-view td .overlap-mark {
+	margin-left: 6px;
+}
+
 .table-view .table-view__actions {
 	width: 7%;
 	padding: 0;

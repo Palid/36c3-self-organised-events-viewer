@@ -13,6 +13,7 @@ import {
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { StarIcon } from "../shared/icons";
+import { OverlapMark } from "../shared/overlap-mark";
 
 export function PhoneCondensed() {
 	const time = now.value;
@@ -60,6 +61,7 @@ export function PhoneCondensed() {
 									<span class="phone-condensed__room">
 										{roomLabel(session)}
 									</span>
+									<OverlapMark session={session} />
 									<span>{whenLabel(session, time)}</span>
 								</div>
 							</div>

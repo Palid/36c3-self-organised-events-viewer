@@ -28,6 +28,7 @@ import {
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon, SortIcon } from "../shared/icons";
+import { OverlapMark } from "../shared/overlap-mark";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -45,12 +46,13 @@ interface RowProps {
 function Row({ session, columns, selected, repeat, jump }: RowProps) {
 	const time = now.value;
 	const status = statusOf(session, time);
+	const showsTitle = columns.some(({ key }) => key === "title");
 	return (
 		<tr
 			class={`table-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}`}
 			data-j={jump}
 		>
-			{columns.map((field) => {
+			{columns.map((field, index) => {
 				const { key } = field;
 				const text = field.cell(session);
 				const title = cellTitle(field, session, time);
@@ -65,6 +67,7 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 									label={TYPE_LABEL[session.type]}
 								/>
 								<span class="table-view__text">{text}</span>
+								<OverlapMark session={session} />
 							</span>
 						</th>
 					);
@@ -87,6 +90,7 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 						title={title}
 					>
 						{text}
+						{!showsTitle && index === 0 && <OverlapMark session={session} />}
 					</td>
 				);
 			})}

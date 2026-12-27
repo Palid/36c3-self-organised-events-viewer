@@ -1,6 +1,7 @@
 import type { ComponentType } from "preact";
 import type { View } from "../../core/types";
 import { dataStatus, detailsOpen, view } from "../../state/store";
+import { ClashNotice } from "../shared/clash-notice";
 import { DataNotice } from "../shared/data-notice";
 import { EmptyState, GridNotice } from "../shared/empty-state";
 import { FieldsPanel } from "../shared/fields-panel";
@@ -38,6 +39,7 @@ export function DesktopShell() {
 				<ViewBar />
 				<FieldsPanel />
 				<DataNotice />
+				<ClashNotice />
 				<ResultStatus />
 				{ready && <GridNotice />}
 				<div class={`desktop-shell__list ${scrollbar}`} ref={setListElement}>

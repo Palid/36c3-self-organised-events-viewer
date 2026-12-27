@@ -4,8 +4,14 @@ import { rowJumps } from "../../core/jump";
 import { BY_TIME } from "../../core/query";
 import { formatTime, whenLabel } from "../../core/time";
 import type { Session } from "../../core/types";
-import { now, openSession, planCardGroups } from "../../state/store";
+import {
+	now,
+	openSession,
+	planCardGroups,
+	savedClashes,
+} from "../../state/store";
 import { NoRecordingIcon } from "../shared/icons";
+import { OverlapMark } from "../shared/overlap-mark";
 import { StarButton } from "../shared/star-button";
 
 function Card({
@@ -52,6 +58,9 @@ function Card({
 				<div class="phone-plan__people">{session.speakers.join(", ")}</div>
 				<div class="phone-plan__meta">
 					<span class="phone-plan__track">{session.track}</span>
+					{savedClashes.value.has(session.id) && (
+						<OverlapMark session={session} />
+					)}
 					<strong class="phone-plan__room">{roomLabel(session)}</strong>
 				</div>
 			</div>

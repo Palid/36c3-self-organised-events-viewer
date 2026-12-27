@@ -4,6 +4,7 @@ import { hubLabel } from "../../core/details";
 import { closeSession, current, detailsOpen, view } from "../../state/store";
 import { DetailsBody } from "../shared/details-body";
 import { ArrowIcon, BackIcon } from "../shared/icons";
+import { SaveStatus } from "../shared/result-status";
 import { StarButton } from "../shared/star-button";
 import { useModal } from "../shared/use-modal";
 
@@ -44,6 +45,7 @@ export function PhoneDetails() {
 							All sessions
 						</button>
 						<StarButton session={session} withWord />
+						<SaveStatus />
 					</div>
 					<div class="phone-details__body">
 						<DetailsBody session={session} variant="screen" />

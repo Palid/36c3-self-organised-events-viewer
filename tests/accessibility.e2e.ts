@@ -748,6 +748,42 @@ test("the star keeps its name and tells whether the session is saved", async ({
 	await expect(button).toHaveAttribute("aria-pressed", "true");
 });
 
+for (const theme of THEMES) {
+	for (const view of ["list", "table", "plan"]) {
+		test(`marks of overlapping sessions, ${view} view, ${theme} theme`, async ({
+			page,
+		}) => {
+			await page.addInitScript(
+				(saved) =>
+					localStorage.setItem(
+						"sessions-settings",
+						JSON.stringify({ version: 1, saved }),
+					),
+				[idOf(TALK), idOf(TALK_AT_THE_SAME_TIME)],
+			);
+			await openSample(page, { theme, view });
+			const rows = page
+				.getByRole("main")
+				.locator("article, tr")
+				.filter({ has: page.locator("[data-session]") });
+			const strong = rows.filter({ has: page.locator(".is-clash") });
+			await expect(strong).toHaveCount(2);
+			for (const title of [TALK, TALK_AT_THE_SAME_TIME]) {
+				await expect(strong.filter({ hasText: title })).toContainText(
+					"Overlaps with 1 saved session",
+				);
+			}
+			const quiet = rows
+				.filter({ hasText: TALK_OVERLAPPING_BOTH })
+				.locator(".overlap-mark");
+			await expect(quiet).toHaveText(
+				view === "plan" ? [] : ["Overlaps with 2 saved sessions"],
+			);
+			await expectAccessible(page);
+		});
+	}
+}
+
 test("the save button in the details is named by its visible text", async ({
 	page,
 }) => {

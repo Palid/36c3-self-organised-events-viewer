@@ -118,6 +118,10 @@
 	min-height: 44px;
 }
 
+.phone-list__meta .overlap-mark {
+	margin-right: 5px;
+}
+
 .phone-list__star {
 	margin-top: -8px;
 }
@@ -175,6 +179,12 @@
 .phone-plan__meta {
 	flex-wrap: wrap;
 	row-gap: 0;
+}
+
+/* Takes its room from the text before it, so that the row keeps its lines. */
+:is(.phone-condensed__meta, .phone-plan__meta) .overlap-mark {
+	flex: 9999 1 1.2em;
+	max-width: max-content;
 }
 
 .phone-condensed__room {

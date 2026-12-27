@@ -178,4 +178,4 @@ A push to `master` releases the app on Vercel. `vercel.json` sets:
 
 The fonts are under the SIL Open Font License 1.1: [Atkinson Hyperlegible Next](public/licenses/LICENSE-Atkinson-Hyperlegible-Next.txt) and [Jersey 10](public/licenses/LICENSE-Jersey-10.txt).
 
-The sort arrow in the table is from [Lucide](public/licenses/LICENSE-Lucide.txt), under the ISC License.
+The sort arrow in the table and the warning triangle on overlapping sessions are from [Lucide](public/licenses/LICENSE-Lucide.txt), under the ISC License.

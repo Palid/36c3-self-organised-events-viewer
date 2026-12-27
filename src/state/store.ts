@@ -15,6 +15,7 @@ import {
 	toggleField,
 } from "../core/fields";
 import { readsGerman } from "../core/languages";
+import { countOverlaps } from "../core/overlaps";
 import {
 	BY_TIME,
 	clearFilter,
@@ -217,6 +218,31 @@ export const detailsOpen: ReadonlySignal<boolean> = computed(
 export const savedSessions: ReadonlySignal<Session[]> = computed(() =>
 	sessions.value.filter((s) => saved.value.has(s.id)),
 );
+export const savedOverlaps: ReadonlySignal<ReadonlyMap<string, number>> =
+	computed(() => countOverlaps(sessions.value, savedSessions.value));
+export const savedClashes: ReadonlySignal<ReadonlyMap<string, number>> =
+	computed(() => countOverlaps(savedSessions.value, savedSessions.value));
+export const shownClashes: ReadonlySignal<number> = computed(() => {
+	if (!savedOnly.value) return 0;
+	const shown =
+		view.value === "plan"
+			? planCardGroups.value.flatMap((group) => group.sessions)
+			: query.value.visible;
+	return countOverlaps(shown, shown).size;
+});
+interface Save {
+	id: string;
+	choices: string;
+}
+const lastSave: Signal<Save | null> = signal(null);
+// Holds until the visitor saves something else or chooses to see something else.
+export const newClash: ReadonlySignal<{ save: Save; count: number } | null> =
+	computed(() => {
+		const save = lastSave.value;
+		if (save?.choices !== listChoices.value) return null;
+		const count = savedClashes.value.get(save.id);
+		return count ? { save, count } : null;
+	});
 export const resolvedTheme: ReadonlySignal<Theme> = computed(
 	() => theme.value ?? systemTheme.value,
 );
@@ -258,8 +284,12 @@ export function closeSession(): void {
 
 export function toggleSaved(id: string): void {
 	const next = new Set(saved.value);
-	if (!next.delete(id)) next.add(id);
-	saved.value = next;
+	const removed = next.delete(id);
+	if (!removed) next.add(id);
+	batch(() => {
+		saved.value = next;
+		lastSave.value = removed ? null : { id, choices: listChoices.value };
+	});
 }
 
 export function toggleSavedOnly(): void {

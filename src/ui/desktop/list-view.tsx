@@ -15,6 +15,7 @@ import {
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon, ChevronIcon } from "../shared/icons";
+import { OverlapMark } from "../shared/overlap-mark";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -50,11 +51,17 @@ function Row({ session, status, when, selected }: RowProps) {
 						{session.title}
 					</button>
 				</h3>
-				{line && <div class="list-view__line">{line}</div>}
+				{line && (
+					<div class="list-view__line">
+						<span class="list-view__about">{line}</span>
+						<OverlapMark session={session} />
+					</div>
+				)}
 			</div>
 			<div class="list-view__meta">
 				<div class="list-view__room" title={room}>
-					{room}
+					<span class="list-view__place">{room}</span>
+					{!line && <OverlapMark session={session} />}
 				</div>
 				<div class="list-view__when">
 					{status === "live" && <ProgressPie session={session} />}

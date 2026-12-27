@@ -1,27 +1,64 @@
 import { useSignal } from "@preact/signals";
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { footerParts } from "../../core/messages";
-import { dataStatus, now, shownCount } from "../../state/store";
+import { savedNotice } from "../../core/overlaps";
+import { dataStatus, newClash, now, shownCount } from "../../state/store";
 import { emptyAnnouncement } from "./empty-state";
 
 const ANNOUNCE_AFTER = 500;
 
-export function ResultStatus() {
-	const { count } = footerParts(shownCount.value, null, now.value, false, 0);
-	const text =
-		dataStatus.value.phase === "ready" ? (emptyAnnouncement() ?? count) : "";
-	const announced = useSignal("");
+// A status that appears later, in a dialog, does not repeat what was already said.
+function useNewClash() {
+	const [before] = useState(() => newClash.peek()?.save);
+	const clash = newClash.value;
+	return clash?.save === before ? null : clash;
+}
+
+function Announcement({
+	text,
+	about,
+}: {
+	text: string;
+	about: string | undefined;
+}) {
+	const announced = useSignal({ text: "", about });
 
 	useEffect(() => {
 		const timer = setTimeout(() => {
-			announced.value = text;
+			announced.value = { text, about };
 		}, ANNOUNCE_AFTER);
 		return () => clearTimeout(timer);
-	}, [text, announced]);
+	}, [text, about, announced]);
+
+	// A new element makes screen readers say the same words again about another session.
+	return <span key={announced.value.about}>{announced.value.text}</span>;
+}
+
+export function ResultStatus() {
+	const { count } = footerParts(shownCount.value, null, now.value, false, 0);
+	const clash = useNewClash();
+	const text =
+		dataStatus.value.phase === "ready" ? (emptyAnnouncement() ?? count) : "";
 
 	return (
 		<div class="result-status visually-hidden" role="status">
-			{announced.value}
+			<Announcement
+				text={clash ? savedNotice(clash.count) : text}
+				about={clash?.save.id}
+			/>
+		</div>
+	);
+}
+
+// The status of the page is silent while a dialog is open.
+export function SaveStatus() {
+	const clash = useNewClash();
+	return (
+		<div class="save-status visually-hidden" role="status">
+			<Announcement
+				text={clash ? savedNotice(clash.count) : ""}
+				about={clash?.save.id}
+			/>
 		</div>
 	);
 }

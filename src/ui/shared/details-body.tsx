@@ -23,7 +23,7 @@ import {
 } from "../../state/store";
 import { Citizen } from "./citizen";
 import { Disclosure } from "./disclosure";
-import { ArrowIcon } from "./icons";
+import { ArrowIcon, OverlapIcon } from "./icons";
 import { Markdown } from "./markdown";
 
 interface DetailsBodyProps {
@@ -131,7 +131,10 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 			)}
 			{overlaps.length > 0 && (
 				<>
-					<h3 class="details-body__heading">Overlaps with what you saved</h3>
+					<h3 class="details-body__heading">
+						<OverlapIcon />
+						Overlaps with what you saved
+					</h3>
 					{overlaps.map((row) => (
 						<button
 							type="button"

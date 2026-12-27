@@ -56,20 +56,39 @@
 	font-weight: 700;
 }
 
-.list-view__line,
-.list-view__room {
+.list-view__about,
+.list-view__place {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .list-view__line {
+	display: flex;
+	gap: 12px;
 	margin-top: 3px;
 	color: var(--muted);
 }
 
+.list-view__about {
+	flex: 1;
+	min-width: 0;
+}
+
 .list-view__room {
+	display: flex;
+	gap: 7px;
+	overflow: hidden;
 	font-weight: 700;
+}
+
+.list-view__place {
+	flex: 1;
+	min-width: 0;
+}
+
+.list-view__room .overlap-mark {
+	flex: none;
 }
 
 .list-view__when {

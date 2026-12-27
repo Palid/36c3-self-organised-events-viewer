@@ -1,0 +1,92 @@
+.overlap-mark {
+	min-width: 1.2em;
+	overflow: hidden;
+	color: var(--muted);
+	font-weight: 400;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.overlap-mark.is-clash {
+	color: inherit;
+	font-weight: 700;
+}
+
+.overlap-mark svg,
+.clash-notice svg,
+.details-body__heading svg {
+	width: 1.1em;
+	height: 1.1em;
+	margin-right: 0.3em;
+	vertical-align: -0.17em;
+}
+
+.clash-notice {
+	min-height: var(--control);
+	font-weight: 700;
+}
+
+.list-view__line,
+.table-view__title,
+.plan-block__head,
+.phone-list__meta,
+.phone-condensed__meta,
+.phone-plan__meta {
+	container-type: inline-size;
+}
+
+/* Where there is less room, the words are hidden from sight only. */
+.overlap-mark__words,
+.overlap-mark__rest {
+	position: absolute;
+	width: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+.list-view__room .overlap-mark__words {
+	position: static;
+	clip-path: none;
+}
+
+@container (min-width: 14rem) {
+	.overlap-mark__words {
+		position: static;
+		clip-path: none;
+	}
+}
+
+@container (min-width: 23rem) {
+	.list-view__line .overlap-mark__rest {
+		position: static;
+		clip-path: none;
+	}
+}
+
+/* The words of a strong mark take the colour of the text around it, which is muted in these lines. */
+:is(.list-view__line, .phone-list__meta, .phone-condensed__meta) .is-clash {
+	color: var(--ink);
+}
+
+/* Side by side with other sessions a block has only room for the icon and the star. */
+@container (max-width: 4rem) {
+	.plan-block .overlap-mark {
+		margin-left: 0;
+	}
+
+	.plan-block .overlap-mark svg {
+		width: 15px;
+		height: 15px;
+	}
+}
+
+/* In the narrowest lanes the icon moves to the edge, so that the star stays inside the block. */
+@container (max-width: 2.5rem) {
+	.plan-block .overlap-mark {
+		margin: 0 -5px 0 -8px;
+	}
+
+	.plan-block .overlap-mark + .star-button {
+		width: 24px;
+	}
+}

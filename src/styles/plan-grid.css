@@ -209,6 +209,17 @@
 	overflow: hidden;
 }
 
+.plan-block .overlap-mark {
+	flex: none;
+	margin-left: 6px;
+}
+
+.plan-block .overlap-mark svg {
+	width: 19px;
+	height: 19px;
+	margin-right: 0;
+}
+
 .plan-block .star-button {
 	width: 32px;
 	height: 32px;

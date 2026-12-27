@@ -968,6 +968,82 @@ describe("details", () => {
 	});
 });
 
+describe("overlaps with saved sessions", () => {
+	const first = make("first", { start: at("13:00"), minutes: 60 });
+	const second = make("second", { start: at("13:30"), minutes: 60 });
+	const unsaved = make("unsaved", { start: at("13:45") });
+	const touching = make("touching", { start: at("14:30") });
+	const counts = () => Object.fromEntries(store.savedOverlaps.value);
+	const clashes = () => Object.fromEntries(store.savedClashes.value);
+	const spoken = () => store.newClash.value?.count;
+
+	beforeEach(() => {
+		store.now.value = at("12:05");
+		load([first, second, unsaved, touching]);
+		store.saved.value = new Set();
+	});
+
+	test("follow every save, for saved and unsaved sessions", () => {
+		expect(counts()).toEqual({});
+		store.toggleSaved("first");
+		expect(counts()).toEqual({ second: 1, unsaved: 1 });
+		expect(clashes()).toEqual({});
+		store.toggleSaved("second");
+		expect(counts()).toEqual({ first: 1, second: 1, unsaved: 2 });
+		expect(clashes()).toEqual({ first: 1, second: 1 });
+		store.toggleSaved("first");
+		expect(counts()).toEqual({ first: 1, unsaved: 1 });
+	});
+
+	test("leave out saved sessions that the schedule no longer holds", () => {
+		store.saved.value = new Set(["first", "second"]);
+		load([first, unsaved]);
+		expect(counts()).toEqual({ unsaved: 1 });
+		expect(clashes()).toEqual({});
+	});
+
+	test("are not counted again when the clock moves", () => {
+		store.saved.value = new Set(["first", "second"]);
+		const count = updates(
+			() => store.savedOverlaps.value,
+			() => {
+				store.now.value = at("13:10");
+			},
+		);
+		expect(count).toBe(0);
+	});
+
+	test("are summed up only for the saved sessions on screen", () => {
+		const hall = make("hall", { start: at("13:00"), room: "elsewhere" });
+		load([first, second, hall, touching]);
+		store.saved.value = new Set(["first", "second", "hall", "touching"]);
+		expect(store.shownClashes.value).toBe(0);
+		store.toggleSavedOnly();
+		expect(store.shownClashes.value).toBe(3);
+		store.setView("plan");
+		expect(store.shownClashes.value).toBe(2);
+		store.setView("list");
+		store.setSearch("second");
+		expect(store.shownClashes.value).toBe(0);
+	});
+
+	test("are told for the session just saved, until something else is chosen", () => {
+		store.toggleSaved("first");
+		expect(store.newClash.value).toBeNull();
+		store.toggleSaved("second");
+		expect(store.newClash.value?.save.id).toBe("second");
+		expect(spoken()).toBe(1);
+		store.setSearch("talk");
+		expect(store.newClash.value).toBeNull();
+		store.setSearch("");
+		store.toggleSaved("second");
+		expect(store.newClash.value).toBeNull();
+		store.toggleSaved("second");
+		store.toggleSaved("touching");
+		expect(store.newClash.value).toBeNull();
+	});
+});
+
 describe("saved sessions", () => {
 	test("toggleSaved adds and removes one session", () => {
 		load([talk, german, tomorrow]);
