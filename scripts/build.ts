@@ -45,11 +45,14 @@ const debugStyles: Bun.BunPlugin = {
 const noDebugFiles: Bun.BunPlugin = {
 	name: "no-debug-files",
 	setup(build) {
-		build.onLoad({ filter: /\/src\/(?:debug|fixtures)\// }, (args) => {
-			throw new Error(
-				`${args.path} is debug-only but the production build imports it; import it inside if (feature("DEBUG"))`,
-			);
-		});
+		build.onLoad(
+			{ filter: /\/src\/(?:debug|fixtures|feed\/fixtures)\// },
+			(args) => {
+				throw new Error(
+					`${args.path} is debug code or test data, but the production build imports it; import it inside if (feature("DEBUG"))`,
+				);
+			},
+		);
 	},
 };
 
