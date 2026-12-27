@@ -67,7 +67,7 @@
 .table-view .table-view__heading {
 	height: 46px;
 	border-bottom: 0;
-	font-size: 30px;
+	font-size: 1.875rem;
 	line-height: 1.1;
 	vertical-align: bottom;
 }
