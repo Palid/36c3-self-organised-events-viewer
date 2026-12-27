@@ -1,7 +1,7 @@
 import { useId } from "preact/hooks";
 import { blockView, planWidth } from "../../core/plan";
 import { passesFilters } from "../../core/query";
-import { formatTime } from "../../core/time";
+import { formatTime, statusOf } from "../../core/time";
 import { type Block, nowOffset } from "../../core/timeline";
 import type { Session } from "../../core/types";
 import {
@@ -27,16 +27,22 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 	const id = useId();
 	const { session } = block;
 	const look = blockView(block, now.value, { dimmed, selected });
+	const finished = statusOf(session, now.value) === "over" ? "Finished" : "";
+	const status = dimmed ? "Does not match your search or filters" : finished;
+	const words = `${id}-head ${id}-status ${roomId}`;
 	return (
 		<article
 			class={look.className}
 			style={look.style}
-			aria-labelledby={`${id}-title ${id}-head ${roomId}`}
+			aria-labelledby={`${id}-title ${words}`}
 		>
 			<div class="plan-block__body">
 				<div class="plan-block__head">
 					<span id={`${id}-head`} class="plan-block__when">
 						{look.head}
+					</span>
+					<span id={`${id}-status`} class="visually-hidden">
+						{status}
 					</span>
 					{session.recorded === false && (
 						<span
@@ -58,7 +64,7 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 						data-session={session.id}
 						title={session.title}
 						aria-current={selected ? "true" : undefined}
-						aria-describedby={`${id}-head ${roomId}`}
+						aria-describedby={words}
 						onClick={() => openSession(session.id)}
 					>
 						<span class={`clamp-${look.lines}`}>{session.title}</span>
