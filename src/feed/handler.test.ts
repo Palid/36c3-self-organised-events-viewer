@@ -333,7 +333,7 @@ describe("requests that arrive while the feed is read", () => {
 		expect(others).toEqual(Array.from({ length: 9 }, () => first ?? ""));
 	});
 
-	it("share one failure, and the next request asks again", async () => {
+	it("share one failure", async () => {
 		const feed = holdFeed();
 		const asked = askTen();
 		await Bun.sleep(0);
@@ -342,9 +342,32 @@ describe("requests that arrive while the feed is read", () => {
 		expect(statuses).toEqual(Array.from({ length: 10 }, () => 502));
 		expect(upstream).toHaveBeenCalledTimes(1);
 		expect(log).toHaveBeenCalledTimes(1);
+	});
 
-		upstream.mockResolvedValue(Response.json(goodFeed));
-		expect((await ask()).status).toBe(200);
+	it("wait for a read that takes longer than the pause", async () => {
+		const feed = holdFeed();
+		const asked = [ask()];
+		for (const seconds of [59, 60, 61, 99]) {
+			after(seconds);
+			asked.push(ask(), ask({ method: "HEAD" }));
+		}
+		feed.resolve(Response.json(goodFeed));
+		const responses = await Promise.all(asked);
+		expect(responses.map(({ status }) => status)).toEqual(Array(9).fill(200));
+		expect(upstream).toHaveBeenCalledTimes(1);
+	});
+
+	it("share one new read when the pause is over", async () => {
+		await ask();
+		after(60);
+		const feed = holdFeed();
+		const asked = askTen();
+		await Bun.sleep(0);
+		feed.resolve(Response.json(saved));
+		const times = (await asked).map(({ headers }) =>
+			headers.get("x-generated-at"),
+		);
+		expect(times).toEqual(Array(10).fill("2026-12-27T11:06:00.000Z"));
 		expect(upstream).toHaveBeenCalledTimes(2);
 	});
 
@@ -381,6 +404,34 @@ describe("a good answer", () => {
 		expect(await next.json()).toEqual(payloadOf(saved));
 	});
 
+	it("is reused for 60 seconds after a slow read", async () => {
+		upstream.mockImplementation((async () => {
+			after(90);
+			return Response.json(goodFeed);
+		}) as never);
+		await ask();
+		after(149);
+		await ask();
+		expect(upstream).toHaveBeenCalledTimes(1);
+		after(150);
+		await ask();
+		expect(upstream).toHaveBeenCalledTimes(2);
+	});
+
+	it("is not read, hashed or written out again while it is reused", async () => {
+		await ask();
+		const hash = spyOn(crypto.subtle, "digest");
+		const write = spyOn(JSON, "stringify");
+		await ask();
+		await ask({ method: "HEAD" });
+		await ask({ headers: { "If-None-Match": '"other"' } });
+		expect(hash).not.toHaveBeenCalled();
+		expect(write).not.toHaveBeenCalled();
+		expect(upstream).toHaveBeenCalledTimes(1);
+		hash.mockRestore();
+		write.mockRestore();
+	});
+
 	it("outlasts a feed that breaks within its 60 seconds", async () => {
 		await ask();
 		upstream.mockRejectedValue(new TypeError("secret detail"));
@@ -394,6 +445,122 @@ describe("a good answer", () => {
 		await ask();
 		expect((await handle(new Request(`${ADDRESS}?x=1`))).status).toBe(400);
 		expect((await ask({ method: "POST" })).status).toBe(405);
+	});
+});
+
+describe("after a failure", () => {
+	const fail = () => {
+		upstream.mockRejectedValue(new TypeError("secret detail"));
+		return ask();
+	};
+
+	it.each([
+		["GET", {}],
+		["HEAD", { method: "HEAD" }],
+		["conditional", { headers: { "If-None-Match": '"other"' } }],
+	])(
+		"a %s request gets the same failure without a new read",
+		async (_, init) => {
+			await fail();
+			upstream.mockResolvedValue(Response.json(goodFeed));
+			const response = await ask(init);
+			expect(response.status).toBe(502);
+			expect(Object.fromEntries(response.headers)).toEqual({
+				"cache-control": "no-store",
+				"content-type": "application/json",
+				"retry-after": "60",
+			});
+			expect(upstream).toHaveBeenCalledTimes(1);
+			expect(log).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it("says why it failed and how many seconds remain", async () => {
+		await fail();
+		for (const [seconds, left] of [
+			[0.5, "60"],
+			[1, "59"],
+			[59, "1"],
+			[59.999, "1"],
+		] as const) {
+			after(seconds);
+			const response = await ask();
+			expect(response.headers.get("retry-after")).toBe(left);
+			expect(await response.json()).toEqual({
+				error: "the feed could not be reached",
+			});
+		}
+	});
+
+	it("asks the feed again 60 seconds after the failed read began", async () => {
+		upstream.mockImplementation((async () => {
+			after(40);
+			throw new TypeError("secret detail");
+		}) as never);
+		await ask();
+		expect((await ask()).headers.get("retry-after")).toBe("20");
+		upstream.mockResolvedValue(Response.json(goodFeed));
+		after(60);
+		expect((await ask()).status).toBe(200);
+		expect(upstream).toHaveBeenCalledTimes(2);
+	});
+
+	it("asks the feed again at once when the failed read outlasted the pause", async () => {
+		upstream.mockImplementation((async () => {
+			after(100);
+			throw new DOMException("secret detail", "TimeoutError");
+		}) as never);
+		await ask();
+		upstream.mockResolvedValue(Response.json(goodFeed));
+		expect((await ask()).status).toBe(200);
+	});
+
+	it.each([
+		["an unreadable feed", () => Response.json({})],
+		["an error status", () => Response.json({}, { status: 503 })],
+		["an answer that is not JSON", () => new Response("<h1>")],
+	])("pauses after %s too", async (_, answer) => {
+		upstream.mockResolvedValue(answer());
+		await ask();
+		await ask();
+		expect(upstream).toHaveBeenCalledTimes(1);
+	});
+
+	it("pauses when the answer cannot be processed", async () => {
+		const hash = spyOn(crypto.subtle, "digest").mockRejectedValue(
+			new Error("secret detail"),
+		);
+		await expectBroken("the feed could not be processed");
+		expect((await ask()).headers.get("retry-after")).toBe("60");
+		expect(upstream).toHaveBeenCalledTimes(1);
+		hash.mockRestore();
+	});
+
+	it("gives the failure even when there is an older good answer", async () => {
+		await ask();
+		after(600);
+		expect((await fail()).status).toBe(502);
+		upstream.mockResolvedValue(Response.json(saved));
+		after(615);
+		const response = await ask();
+		expect(response.status).toBe(502);
+		expect(Object.fromEntries(response.headers)).toEqual({
+			"cache-control": "no-store",
+			"content-type": "application/json",
+			"retry-after": "45",
+		});
+		expect(await response.json()).toEqual({
+			error: "the feed could not be reached",
+		});
+		expect(upstream).toHaveBeenCalledTimes(2);
+		expect(log).toHaveBeenCalledTimes(1);
+
+		after(660);
+		await ask();
+		const next = await ask();
+		expect(next.status).toBe(200);
+		expect(next.headers.get("x-generated-at")).toBe("2026-12-27T11:16:00.000Z");
+		expect(upstream).toHaveBeenCalledTimes(3);
 	});
 });
 

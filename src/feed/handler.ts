@@ -3,12 +3,12 @@ import { toPayload } from "./adapter";
 
 const FEED_URL = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
 
-const KEEP_MS = 60_000;
+const PAUSE_MS = 60_000;
 const GIVE_UP_AFTER_MS = 100_000;
 
 interface Answer {
 	status: number;
-	body: string;
+	body: string | Blob;
 	headers: Record<string, string>;
 }
 
@@ -94,25 +94,34 @@ function serve({ generatedAt, etag, feedVersion, payload }: Snapshot): Answer {
 	const version = feedVersion.replace(/[^\x20-\x7e]/g, "");
 	if (version) headers["X-Feed-Version"] = version;
 
-	return { status: 200, body: JSON.stringify(payload), headers };
+	// Responses share the bytes of a Blob; a string would be encoded again for each one.
+	const body = new Blob([JSON.stringify(payload)]);
+	return { status: 200, body, headers };
+}
+
+async function askFeed(): Promise<Answer> {
+	try {
+		const read = await readFeed(GIVE_UP_AFTER_MS);
+		return typeof read === "string" ? broken(read) : serve(read);
+	} catch {
+		return broken("the feed could not be processed");
+	}
 }
 
 export function createSessionsHandler(): (
 	request: Request,
 ) => Promise<Response> {
 	let running: Promise<Answer> | undefined;
-	let kept: { answer: Answer; at: number } | undefined;
+	let last: { answer: Answer; pauseUntil: number } | undefined;
 
-	const readAndKeep = async (): Promise<Answer> => {
-		try {
-			const read = await readFeed(GIVE_UP_AFTER_MS);
-			if (typeof read === "string") return broken(read);
-			const answer = serve(read);
-			kept = { answer, at: Date.now() };
-			return answer;
-		} finally {
-			running = undefined;
-		}
+	const attempt = async (): Promise<Answer> => {
+		const startedAt = Date.now();
+		const answer = await askFeed();
+		// A good answer is reused for the whole pause, however long the feed took to give it.
+		const pauseFrom = answer.status === 200 ? Date.now() : startedAt;
+		last = { answer, pauseUntil: pauseFrom + PAUSE_MS };
+		running = undefined;
+		return answer;
 	};
 
 	const answerTo = async (request: Request): Promise<Answer> => {
@@ -125,9 +134,20 @@ export function createSessionsHandler(): (
 		if (request.url.includes("?")) {
 			return refuse(400, "the address must not have a query");
 		}
-		if (kept && Date.now() - kept.at < KEEP_MS) return kept.answer;
-		running ??= readAndKeep();
-		return running;
+		if (running) return running;
+		const now = Date.now();
+		if (!last || now >= last.pauseUntil) {
+			running = attempt();
+			return running;
+		}
+		const { answer, pauseUntil } = last;
+		if (answer.status === 200) return answer;
+		// An older good answer is not given instead: the CDN would count its age from now and hide how old it is.
+		const seconds = Math.ceil((pauseUntil - now) / 1000);
+		return {
+			...answer,
+			headers: { ...answer.headers, "Retry-After": String(seconds) },
+		};
 	};
 
 	return async (request) => {
