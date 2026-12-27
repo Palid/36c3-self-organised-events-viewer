@@ -516,7 +516,7 @@ test.describe("on a computer", () => {
 			has: page.getByRole("button"),
 		});
 		const names = (await columns.getByRole("button").allTextContents()).map(
-			(text) => text.replace(/[↑↓]/, "").trim(),
+			(text) => text.trim(),
 		);
 		expect(names).toEqual(expect.arrayContaining(Object.keys(keys)));
 		for (const [index, name] of names.entries()) {
