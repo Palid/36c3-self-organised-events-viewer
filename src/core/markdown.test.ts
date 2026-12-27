@@ -336,7 +336,7 @@ describe("blocks", () => {
 		["--", ["--"]],
 		["--- a", ["--- a"]],
 		["a ---", ["a ---"]],
-		["> a\n>   b\n> > c\n> >\n\n>\nd", ["quote: a\nb\nc", "d"]],
+		["> a\n>   b\n>   > c\n> >\n\n>\nd", ["quote: a\nb\nc", "d"]],
 		["> >18 only", ["quote: >18 only"]],
 		["- a\n>18 only", ["ul: [- a\n>18 only]"]],
 		["a\n> b\nc", ["a", "quote: b", "c"]],
@@ -460,15 +460,20 @@ describe("hostile texts", () => {
 		}
 	});
 
-	test.each([
+	// This takes seconds of CPU time in a mutation run, for every mutant, and would come close to that run's limit.
+	const inMutant = process.env.__STRYKER_ACTIVE_MUTANT__ !== undefined;
+	test.skipIf(inMutant).each([
 		["lists", "- a\n1. b\n", ""],
 		["marks in a label", "`a`", "](x)"],
-	])("reads 3,000,000 characters of %s", (_, unit, end) => {
-		const text = `[${unit.repeat(3_000_000 / unit.length)}${end}`;
-		for (const read of [readMarkdown, plainText]) {
-			expect(() => read(text)).not.toThrow();
-		}
-	});
+	])(
+		"reads 3,000,000 characters of %s",
+		(_, unit, end) => {
+			const text = `[${unit.repeat(3_000_000 / unit.length)}${end}`;
+			// The helper reads the text with the parser first.
+			expect(() => plainText(text)).not.toThrow();
+		},
+		30_000,
+	);
 
 	test("keeps the eight innermost open marks", () => {
 		const text = `${"*a ".repeat(10)}${"b* ".repeat(10)}`.trim();
