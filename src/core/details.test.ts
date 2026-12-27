@@ -58,9 +58,24 @@ describe("the headline", () => {
 		expect(timeRange(make("a"))).toEqual({ from: "12:10", to: "12:50" });
 	});
 
-	it("names the day of the start only beside another day", () => {
+	it("names the congress day only beside another day", () => {
 		expect(timeRange(make("a"), 1).from).toBe("12:10");
-		expect(timeRange(make("a"), 2)).toEqual({ from: "Sun 12:10", to: "12:50" });
+		expect(timeRange(make("a"), 2)).toEqual({
+			from: "Day 1, Sun 12:10",
+			to: "12:50",
+		});
+	});
+
+	it("counts the hours after midnight to the day before", () => {
+		const night = make("a", {
+			start: new Date("2026-12-28T00:15:00+01:00"),
+			minutes: 30,
+		});
+		expect(timeRange(night, 1).from).toBe("00:15");
+		expect(timeRange(night, 2)).toEqual({
+			from: "Day 1, Mon 00:15",
+			to: "00:45",
+		});
 	});
 
 	it("says where the session stands", () => {

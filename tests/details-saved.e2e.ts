@@ -82,6 +82,10 @@ const adjacent = session(
 	"modify",
 );
 
+const night = session("night", "Songs after midnight", "00:15", 30, "fork", {
+	start: "2026-12-28T00:15:00+01:00",
+});
+
 const PROGRAMME = [
 	talk,
 	second,
@@ -674,7 +678,7 @@ test.describe("overlaps and next in this room", () => {
 			.getByRole("group", { name: "Day" })
 			.getByRole("button", { name: /^Day 2/ })
 			.click();
-		await expect(time).toHaveText("Sun 12:10 to 12:50");
+		await expect(time).toHaveText("Day 1, Sun 12:10 to 12:50");
 		const [text, room] = await Promise.all(
 			[".details-body__time span", ".details-body__room"].map((part) =>
 				details(page).locator(part).boundingBox(),
@@ -686,12 +690,34 @@ test.describe("overlaps and next in this room", () => {
 		).toBe(true);
 
 		await page.setViewportSize({ width: 390, height: 844 });
-		await expect(time).toHaveText("Sun 12:10 to 12:50");
+		await expect(details(page).locator(".details-body__time")).toHaveText(
+			"Day 1, Sun 12:10 to 12:50",
+		);
 		await page.setViewportSize(viewport ?? { width: 1440, height: 1000 });
 
 		await relatedRow(page, "13:00", second.title).click();
 		await expect(detailsTitle(page, second.title)).toBeVisible();
 		await expect(time).toHaveText("13:00 to 13:30");
+	});
+
+	test("a session after midnight names the congress day it belongs to", async ({
+		page,
+		viewport,
+	}) => {
+		test.skip(isPhone({ viewport }), "the phone's details cover the days");
+		await start(page, {
+			sessions: [...PROGRAMME, night],
+			search: "?view=table",
+		});
+		await tableOpener(page, night.title).click();
+		const time = details(page).locator(".details-body__time");
+		await expect(time).toHaveText("00:15 to 00:45");
+
+		await page
+			.getByRole("group", { name: "Day" })
+			.getByRole("button", { name: /^Day 2/ })
+			.click();
+		await expect(time).toHaveText("Day 1, Mon 00:15 to 00:45");
 	});
 
 	test("the next session in the room opens with focus on its title", async ({
@@ -786,6 +812,18 @@ test.describe("details beside the sessions", () => {
 
 test.describe("details on the phone", () => {
 	test.skip(({ viewport }) => !isPhone({ viewport }), "phone layout only");
+
+	test("a link to a session beside another day names the session's day", async ({
+		page,
+	}) => {
+		await start(page, {
+			sessions: [...PROGRAMME, night],
+			search: "?day=2&s=night",
+		});
+		await expect(details(page).locator(".details-body__time")).toHaveText(
+			"Day 1, Mon 00:15 to 00:45",
+		);
+	});
 
 	for (const [view, name] of [
 		["list", "list"],

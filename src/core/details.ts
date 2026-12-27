@@ -23,7 +23,10 @@ export const timeRange = (
 	s: Session,
 	shownDay = s.day,
 ): { from: string; to: string } => ({
-	from: s.day === shownDay ? formatTime(s.start) : formatWithDay(s.start),
+	from:
+		s.day === shownDay
+			? formatTime(s.start)
+			: `Day ${s.day}, ${formatWithDay(s.start)}`,
 	to: formatEnd(s),
 });
 
