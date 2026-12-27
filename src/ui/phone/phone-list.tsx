@@ -32,6 +32,7 @@ function Row({ session, time }: { session: Session; time: Date }) {
 					<button
 						type="button"
 						class="cover"
+						data-session={session.id}
 						onClick={() => openSession(session.id)}
 					>
 						{session.title}
