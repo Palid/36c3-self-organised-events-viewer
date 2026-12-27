@@ -30,9 +30,11 @@ let answer: Answer;
 let exchanges: Exchange[] = [];
 let pageLoads = 0;
 let port = 0;
+// The true time minus the time of this machine. The device's clock can differ from it.
+let ahead = 0;
 
 const server = createServer((request, response) => {
-	if (request.url === "/api/sessions") {
+	if (request.url?.startsWith("/api/sessions")) {
 		const exchange = { request, response };
 		// Without this, Node adds the real time, which the app compares with the made-up times.
 		response.sendDate = false;
@@ -80,7 +82,24 @@ test.beforeEach(async ({ page }) => {
 	exchanges = [];
 	pageLoads = 0;
 	await page.clock.install({ time: NOON });
+	ahead = Date.parse(NOON) - Date.now();
 });
+
+test.afterEach(() => {
+	for (const { request } of exchanges)
+		expect(request.url).toBe("/api/sessions");
+});
+
+async function setTime(page: Page, time: Date): Promise<void> {
+	await page.clock.setSystemTime(time);
+	ahead = time.getTime() - Date.now();
+}
+
+async function pass(page: Page, time: number): Promise<void> {
+	// First, because a request that this sets off is answered at once.
+	ahead += time;
+	await page.clock.fastForward(time);
+}
 
 const stall: Answer = () => {};
 // Chromium repeats a request whose connection closes without an answer, so do not count these.
@@ -99,26 +118,44 @@ const SKIPPED = [
 
 interface Made {
 	at: Date;
-	sentAt?: Date;
+	times?: Record<string, string>;
+	more?: Record<string, string>;
 }
 
-function goodHeaders(body: string, { at, sentAt }: Made) {
+const tagOf = (body: string): string =>
+	`"${createHash("sha256").update(body).digest("hex").slice(0, 32)}"`;
+
+// As the CDN sends it: Date is the time the copy was made, and only Age tells how old it is.
+function goodHeaders(body: string, { at, times, more }: Made) {
+	// Half a minute later, so that whole seconds in Age never change the minute shown.
+	const madeAt = at.getTime() + MINUTE / 2;
+	const age = Math.max(0, Math.floor((Date.now() + ahead - madeAt) / 1000));
+	const date = new Date(madeAt);
 	return {
 		"Content-Type": "application/json; charset=utf-8",
 		"Cache-Control": "public, max-age=0, must-revalidate",
-		ETag: `"${createHash("sha256").update(body).digest("hex").slice(0, 32)}"`,
-		"X-Generated-At": at.toISOString(),
-		Date: (sentAt ?? new Date(at.getTime() + MINUTE)).toUTCString(),
+		ETag: tagOf(body),
+		...(times ?? {
+			Age: String(age),
+			Date: date.toUTCString(),
+			"X-Generated-At": date.toISOString(),
+		}),
+		...more,
 	};
 }
+
+const KEPT_WHEN_UNCHANGED = ["ETag", "Age", "Date", "Cache-Control"];
 
 const good =
 	(payload: unknown, made: Made): Answer =>
 	({ request, response }) => {
 		const body = JSON.stringify(payload);
 		const headers = goodHeaders(body, made);
-		if (request.headers["if-none-match"] === headers.ETag) {
-			response.writeHead(304, headers).end();
+		if (request.headers["if-none-match"]?.replace("W/", "") === tagOf(body)) {
+			const kept = Object.entries(headers).filter(([name]) =>
+				KEPT_WHEN_UNCHANGED.includes(name),
+			);
+			response.writeHead(304, Object.fromEntries(kept)).end();
 		} else {
 			response.writeHead(200, headers).end(body);
 		}
@@ -233,18 +270,24 @@ async function expectStored(page: Page, at: Date): Promise<void> {
 				]);
 				return (
 					copy?.headers.get("etag") === confirmed?.headers.get("etag") &&
-					confirmed?.headers.get("x-generated-at")
+					confirmed?.headers.get("x-generated-at")?.slice(0, 16)
 				);
 			}),
 		)
-		.toBe(at.toISOString());
+		.toBe(at.toISOString().slice(0, 16));
 }
 
-async function openWithStoredCopy(page: Page, at = berlin("11:40")) {
-	answer = good(sample, { at });
+async function openWithStoredCopy(
+	page: Page,
+	at = berlin("11:40"),
+	first = good,
+): Promise<void> {
+	await setTime(page, new Date(at.getTime() + MINUTE));
+	answer = first(sample, { at });
 	await openApp(page);
 	await expect(session(page, FIRST_TITLE)).toBeVisible();
 	await expectStored(page, at);
+	await setTime(page, new Date(NOON));
 }
 
 async function comeBack(page: Page): Promise<void> {
@@ -428,6 +471,52 @@ test.describe("with a stored copy", () => {
 		).toBeVisible();
 	});
 
+	test("unchanged answers keep the sessions fresh for longer than 10 minutes", async ({
+		page,
+	}) => {
+		await openWithStoredCopy(page, berlin("12:04"));
+		for (const time of ["12:09", "12:14", "12:19"]) {
+			answer = good(sample, { at: berlin(time) });
+			await pass(page, 5 * MINUTE);
+			await expectStored(page, berlin(time));
+			await expect(problems(page)).toHaveCount(0);
+		}
+		await expectFooter(page, "70 sessions · data from 12:19");
+		expect(exchanges.map(({ response }) => response.statusCode)).toEqual([
+			200, 304, 304, 304,
+		]);
+		expect(exchanges.at(-1)?.response.hasHeader("x-generated-at")).toBe(false);
+	});
+
+	for (const [kind, mark] of [
+		["strong", ""],
+		["weak", "W/"],
+	]) {
+		test(`the first request after a reload carries the ${kind} tag as it came`, async ({
+			page,
+		}) => {
+			const tag = `${mark}${tagOf(JSON.stringify(sample))}`;
+			// Not stored by the browser, so only the app can send the tag.
+			const more = { ETag: tag, "Cache-Control": "no-store" };
+			await openWithStoredCopy(page, berlin("11:40"), (payload, made) =>
+				good(payload, { ...made, more }),
+			);
+			answer = good(sample, { at: berlin("12:04") });
+			await page.reload();
+			await expectStored(page, berlin("12:04"));
+			expect(exchanges[1]?.request.headers["if-none-match"]).toBe(tag);
+			expect(exchanges[1]?.response.statusCode).toBe(304);
+			await expect(session(page, FIRST_TITLE)).toBeVisible();
+			await expect(problems(page)).toHaveCount(0);
+
+			answer = cutOff;
+			await page.reload();
+			await expect(
+				message(page, "You are offline. Showing data from 12:04."),
+			).toBeVisible();
+		});
+	}
+
 	const STALE = "The schedule could not be refreshed. Showing data from 11:40.";
 	const failures: [string, Answer, string][] = [
 		["offline", cutOff, "You are offline. Showing data from 11:40."],
@@ -573,13 +662,13 @@ test.describe("automatic reload after a challenge", () => {
 			await comeBack(page);
 			await roundTrip(page);
 		}
-		await page.clock.fastForward(9 * MINUTE);
+		await pass(page, 9 * MINUTE);
 		await comeBack(page);
 		await roundTrip(page);
 		await expect(notice).toBeVisible();
 		expect(pageLoads).toBe(2);
 
-		await page.clock.fastForward(MINUTE);
+		await pass(page, MINUTE);
 		await comeBack(page);
 		await expect.poll(loads).toBe(3);
 		await expect(notice).toBeVisible();
@@ -593,13 +682,13 @@ test.describe("automatic reload after a challenge", () => {
 	}) => {
 		await openWithStoredCopy(page, berlin("12:04"));
 		answer = challenge;
-		await page.clock.fastForward(5 * MINUTE);
+		await pass(page, 5 * MINUTE);
 		await expect(message(page, "Showing data from 12:04.")).toBeVisible();
 		await comeBack(page);
 		await roundTrip(page);
 		expect(pageLoads).toBe(1);
 
-		await page.clock.fastForward(5 * MINUTE);
+		await pass(page, 5 * MINUTE);
 		await comeBack(page);
 		await expect.poll(loads).toBe(2);
 		await expect(message(page, "Showing data from 12:04.")).toBeVisible();
@@ -616,7 +705,7 @@ test.describe("refreshing an open page", () => {
 		page,
 	}) => {
 		answer = status(502);
-		await page.clock.fastForward(5 * MINUTE);
+		await pass(page, 5 * MINUTE);
 		await expect(
 			message(
 				page,
@@ -627,7 +716,7 @@ test.describe("refreshing an open page", () => {
 		expect(requests()).toBe(2);
 
 		answer = good(withTitle(NEW_TITLE), { at: berlin("12:14") });
-		await page.clock.fastForward(5 * MINUTE);
+		await pass(page, 5 * MINUTE);
 		await expect(session(page, NEW_TITLE)).toBeVisible();
 		await expect(problems(page)).toHaveCount(0);
 		expect(requests()).toBe(3);
@@ -637,12 +726,12 @@ test.describe("refreshing an open page", () => {
 		page,
 	}) => {
 		answer = good(withTitle(NEW_TITLE), { at: berlin("12:05") });
-		await page.clock.fastForward(MINUTE / 2);
+		await pass(page, MINUTE / 2);
 		await comeBack(page);
 		await roundTrip(page);
 		expect(requests()).toBe(1);
 
-		await page.clock.fastForward(MINUTE / 2 + 1000);
+		await pass(page, MINUTE / 2 + 1000);
 		await comeBack(page);
 		await expect(session(page, NEW_TITLE)).toBeVisible();
 		expect(requests()).toBe(2);
@@ -659,7 +748,7 @@ test.describe("refreshing an open page", () => {
 			}, state);
 		answer = good(withTitle(NEW_TITLE), { at: berlin("12:09") });
 		await setVisibility("hidden");
-		await page.clock.fastForward(6 * MINUTE);
+		await pass(page, 6 * MINUTE);
 		await roundTrip(page);
 		expect(requests()).toBe(1);
 
@@ -672,7 +761,7 @@ test.describe("refreshing an open page", () => {
 		context,
 	}) => {
 		await context.setOffline(true);
-		await page.clock.fastForward(5 * MINUTE);
+		await pass(page, 5 * MINUTE);
 		await expect(
 			message(page, "You are offline. Showing data from 12:04."),
 		).toBeVisible();
@@ -687,13 +776,12 @@ test.describe("refreshing an open page", () => {
 		page,
 	}) => {
 		answer = status(502);
-		await page.clock.fastForward(5 * MINUTE);
+		await pass(page, 5 * MINUTE);
 		const notice = message(page, "The schedule could not be refreshed.");
 		await expect(notice).toBeVisible();
 
 		answer = good(withTitle(NEW_TITLE), {
 			at: berlin("12:02"),
-			sentAt: berlin("12:10"),
 		});
 		await press(notice, "Try again");
 		await expect(problems(page)).toHaveCount(0);
@@ -711,7 +799,14 @@ test.describe("refreshing an open page", () => {
 });
 
 test.describe("the age of the sessions", () => {
-	const OLD: Made = { at: berlin("11:45"), sentAt: berlin("12:05") };
+	const OLD: Made = { at: berlin("08:00") };
+
+	async function checkAfter(page: Page, seconds: number): Promise<void> {
+		const before = requests();
+		await roundTrip(page);
+		await pass(page, seconds * 1000);
+		await expect.poll(requests).toBe(before + 1);
+	}
 
 	test("an old answer is checked again after 5 seconds and replaced", async ({
 		page,
@@ -720,25 +815,75 @@ test.describe("the age of the sessions", () => {
 		await openApp(page);
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
 		answer = good(withTitle(NEW_TITLE), { at: berlin("12:04") });
-		await page.clock.fastForward(5000);
+		await checkAfter(page, 5);
 		await expect(session(page, NEW_TITLE)).toBeVisible();
 		await expect(problems(page)).toHaveCount(0);
+		await roundTrip(page);
+		await pass(page, MINUTE);
+		await roundTrip(page);
 		expect(requests()).toBe(2);
 	});
 
-	test("an answer that stays old is shown with a notice", async ({ page }) => {
+	test("the checks go on until the first new answer", async ({ page }) => {
 		answer = good(sample, OLD);
 		await openApp(page);
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
-		await page.clock.fastForward(5000);
+		await checkAfter(page, 5);
+		answer = good(withTitle(NEW_TITLE), { at: berlin("12:04") });
+		await checkAfter(page, 15);
+		await expect(session(page, NEW_TITLE)).toBeVisible();
+		await expect(problems(page)).toHaveCount(0);
+		await roundTrip(page);
+		await pass(page, MINUTE);
+		await roundTrip(page);
+		expect(requests()).toBe(3);
+	});
+
+	test("an answer that stays old gets three checks, then a notice", async ({
+		page,
+	}) => {
+		answer = good(sample, OLD);
+		await openApp(page);
+		await expect(session(page, FIRST_TITLE)).toBeVisible();
+		await checkAfter(page, 5);
+		await checkAfter(page, 15);
+		await roundTrip(page);
+		await expect(problems(page)).toHaveCount(0);
+		await checkAfter(page, 40);
 		await expect(
 			message(
 				page,
-				"The schedule could not be refreshed. Showing data from 11:45.",
+				"The schedule could not be refreshed. Showing data from 08:00.",
 			),
 		).toBeVisible();
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
-		expect(requests()).toBe(2);
+		await pass(page, MINUTE);
+		await roundTrip(page);
+		expect(requests()).toBe(4);
+	});
+
+	test('"Try again" shows that it is working until the last check', async ({
+		page,
+	}) => {
+		await openWithStoredCopy(page);
+		answer = status(502);
+		await page.reload();
+		const notice = message(page, "The schedule could not be refreshed.");
+		await expect(notice).toBeVisible();
+
+		answer = good(withTitle(NEW_TITLE), { at: berlin("11:45") });
+		await press(notice, "Try again");
+		await expect(session(page, NEW_TITLE)).toBeVisible();
+		for (const seconds of [5, 15, 40]) {
+			await expect(
+				notice.getByRole("button", { name: "Loading sessions" }),
+			).toBeVisible();
+			await checkAfter(page, seconds);
+		}
+		await expect(
+			notice.getByRole("button", { name: "Try again" }),
+		).toBeVisible();
+		await expect(notice).toContainText("Showing data from 11:45.");
 	});
 
 	test("a device clock 20 minutes fast causes no notice", async ({ page }) => {
@@ -746,9 +891,11 @@ test.describe("the age of the sessions", () => {
 		answer = good(sample, { at: berlin("12:04") });
 		await openApp(page);
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
-		await page.clock.fastForward(6000);
+		await roundTrip(page);
+		await pass(page, MINUTE);
 		await roundTrip(page);
 		await expect(problems(page)).toHaveCount(0);
+		await expectFooter(page, "70 sessions · data from 12:24");
 		expect(requests()).toBe(1);
 	});
 
@@ -756,23 +903,81 @@ test.describe("the age of the sessions", () => {
 		page,
 	}) => {
 		await page.clock.setSystemTime(berlin("11:45"));
-		answer = good(sample, OLD);
+		answer = good(sample, { at: berlin("11:50") });
 		await openApp(page);
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
-		await page.clock.fastForward(5000);
+		for (const seconds of [5, 15, 40]) await checkAfter(page, seconds);
 		await expect(
-			message(page, "The schedule could not be refreshed."),
+			message(
+				page,
+				"The schedule could not be refreshed. Showing data from 11:30.",
+			),
 		).toBeVisible();
 	});
+
+	const withoutAge: [string, Record<string, string>, number][] = [
+		[
+			"old by its Date header is checked again",
+			{
+				Date: berlin("12:25").toUTCString(),
+				"X-Generated-At": berlin("12:04").toISOString(),
+			},
+			2,
+		],
+		[
+			"new by its Date header is not checked again",
+			{
+				Date: berlin("11:41").toUTCString(),
+				"X-Generated-At": berlin("11:40").toISOString(),
+			},
+			1,
+		],
+		[
+			"old by the device clock is checked again",
+			{ "X-Generated-At": berlin("11:40").toISOString() },
+			2,
+		],
+		["without any time counts as new", {}, 1],
+	];
+	for (const [what, times, count] of withoutAge) {
+		test(`an answer without Age, ${what}`, async ({ page }) => {
+			answer = good(sample, { at: berlin("12:04"), times });
+			await openApp(page);
+			await expect(session(page, FIRST_TITLE)).toBeVisible();
+			await roundTrip(page);
+			await pass(page, 5000);
+			await expect.poll(requests).toBe(count);
+			await roundTrip(page);
+			expect(requests()).toBe(count);
+			await expect(problems(page)).toHaveCount(0);
+		});
+	}
+});
+
+test("asks for the sessions without a query string", async ({ page }) => {
+	const plain = (count: number) =>
+		expect
+			.poll(() => exchanges.map(({ request }) => request.url))
+			.toEqual(Array(count).fill("/api/sessions"));
+	answer = status(502);
+	await openApp(page, "?view=table&q=chaos");
+	await plain(1);
+	answer = challenge;
+	await press(message(page, FAILED_HEAD), "Try again");
+	await plain(2);
+	await expect(message(page, "This page has to be reloaded")).toBeVisible();
+	await comeBack(page);
+	await plain(3);
+	expect(pageLoads).toBe(2);
 });
 
 test.describe("a slow connection", () => {
-	test("a first request without an answer is given up after 30 seconds", async ({
+	test("a first request without an answer is given up after 55 seconds", async ({
 		page,
 	}) => {
 		await openApp(page);
 		await expect.poll(requests).toBe(1);
-		await page.clock.pauseAt(new Date(Date.parse(NOON) + 28_000));
+		await page.clock.pauseAt(new Date(Date.parse(NOON) + 50_000));
 		await roundTrip(page);
 		await expect(message(page, "Loading sessions")).toBeVisible();
 
@@ -795,7 +1000,7 @@ test.describe("a slow connection", () => {
 		await roundTrip(page);
 		await expect(problems(page)).toHaveCount(0);
 
-		await page.clock.fastForward(31_000);
+		await pass(page, 56_000);
 		const notice = message(
 			page,
 			"The schedule could not be refreshed. Showing data from 11:40.",
@@ -807,7 +1012,7 @@ test.describe("a slow connection", () => {
 		await expect(session(page, NEW_TITLE)).toBeVisible();
 	});
 
-	test("a download that keeps moving succeeds after more than 30 seconds", async ({
+	test("a download that keeps moving succeeds, however long it takes", async ({
 		page,
 	}) => {
 		await page.addInitScript(() => {
@@ -837,7 +1042,7 @@ test.describe("a slow connection", () => {
 				String(sent),
 			);
 			await expect(message(page, "Loading sessions")).toBeVisible();
-			await page.clock.fastForward(20_000);
+			await pass(page, 40_000);
 		}
 		download?.end();
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
@@ -876,7 +1081,7 @@ test.describe("a slow connection", () => {
 
 test.describe("the day and the clock", () => {
 	test("a finished day says so and can show its sessions", async ({ page }) => {
-		await page.clock.setSystemTime(berlin("05:30", 28));
+		await setTime(page, berlin("05:30", 28));
 		answer = good(sample, { at: berlin("05:29", 28) });
 		await openApp(page);
 		await expect(
@@ -894,7 +1099,7 @@ test.describe("the day and the clock", () => {
 	test("a day that has not started begins with its first sessions", async ({
 		page,
 	}) => {
-		await page.clock.setSystemTime(berlin("08:00"));
+		await setTime(page, berlin("08:00"));
 		answer = good(sample, { at: berlin("07:59") });
 		await openApp(page);
 		await expect(session(page, FIRST_TITLE)).toBeVisible();
@@ -935,7 +1140,7 @@ test.describe("the day and the clock", () => {
 			await row.scrollIntoViewIfNeeded();
 			const place = await row.boundingBox();
 
-			await page.clock.fastForward(1.5 * MINUTE);
+			await pass(page, 1.5 * MINUTE);
 			await expect(page.getByText(/^in [34] min$/)).toHaveCount(1);
 			await expect(more).toHaveCount(opened ? 0 : 1);
 			expect(await row.boundingBox()).toEqual(place);
@@ -991,16 +1196,13 @@ test.describe("WebKit", () => {
 		webkitTest(
 			`recovers from a stalled request after a slow download, round ${round}`,
 			async ({ page }) => {
-				answer = slow(sample, { at: berlin("11:56") });
-				await openApp(page);
-				await expect(session(page, FIRST_TITLE)).toBeVisible();
-				await expectStored(page, berlin("11:56"));
+				await openWithStoredCopy(page, berlin("11:56"), slow);
 
 				answer = stall;
 				await page.reload();
 				await expect.poll(requests).toBe(2);
 				await expect(session(page, FIRST_TITLE)).toBeVisible();
-				await page.clock.fastForward(31_000);
+				await pass(page, 56_000);
 				const notice = message(page, "Showing data from 11:56.");
 				await expect(notice).toBeVisible();
 
@@ -1022,7 +1224,7 @@ test.describe("WebKit", () => {
 				answer = stall;
 				await page.reload();
 				await expect.poll(requests).toBe(2);
-				await page.clock.fastForward(31_000);
+				await pass(page, 56_000);
 				const notice = message(page, FAILED_HEAD);
 				await expect(notice).toBeVisible();
 
