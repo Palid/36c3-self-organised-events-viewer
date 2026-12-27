@@ -25,6 +25,7 @@ const LISTED_TWICE = "listed twice";
 const UNREADABLE = "unreadable entry";
 
 const DAY_MS = 24 * 60 * 60_000;
+const SHORTEST_DESCRIPTION = 15;
 
 const TYPES = new Map<string, SessionType>([
 	["official", "official"],
@@ -89,13 +90,24 @@ const nameOf = (
 const languagesOf = (codes: string[]): string[] =>
 	normalizeLanguages(codes).filter((code) => code !== "");
 
+const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
+
+// Some hosts fill the description with ".", "(see abstract)" or the like.
+const descriptionOf = ({ description, abstract }: FeedEvent): string => {
+	const text = [description.en, description.de].find(hasWords) ?? "";
+	return text.length < SHORTEST_DESCRIPTION &&
+		abstract.length > text.length &&
+		hasWords(abstract)
+		? abstract
+		: text;
+};
+
 const toSession = (
 	conference: FeedConference,
 	event: FeedEvent,
 	day: number,
 ): WireSession => {
-	const description =
-		event.description.en || event.description.de || event.abstract;
+	const description = descriptionOf(event);
 	const trackSlug = event.track.slug;
 	const track = nameOf(conference.tracks, trackSlug) ?? trackSlug;
 	const host = nameOf(conference.meta.assemblies, event.meta.assembly);

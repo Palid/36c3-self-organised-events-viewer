@@ -182,20 +182,45 @@ describe("the mapping", () => {
 	});
 
 	it.each([
-		[{ en: " English ", de: "Deutsch" }, "Abstract", "English"],
-		[{ en: " ", de: " Deutsch " }, "Abstract", "Deutsch"],
-		[{ de: "Deutsch" }, "Abstract", "Deutsch"],
+		[{ en: " English ", de: "Deutsch" }, "Short", "English"],
+		[{ en: " ", de: " Deutsch " }, "Short", "Deutsch"],
+		[{ de: "Deutsch" }, "Short", "Deutsch"],
 		[{ en: null, de: null }, " Abstract ", "Abstract"],
 		[null, "Abstract", "Abstract"],
+		[{ en: ". \n", de: ". \n" }, "Abstract", "Abstract"],
+		[{ en: "." }, "42", "42"],
+		[
+			{ en: ".", de: "Über Knoten und Seile" },
+			"Abstract",
+			"Über Knoten und Seile",
+		],
+		[{ en: "Кто" }, "...", "Кто"],
 	])("takes the description from %p and %p", (description, abstract, text) => {
 		expect(session({ description, abstract })?.description).toBe(text);
 	});
 
-	it("leaves a blank description out", () => {
-		expect(
-			session({ description: { en: " " }, abstract: " " }),
-		).not.toHaveProperty("description");
+	it.each([
+		["Beschreibung", "All about knots", "All about knots"],
+		["(see abstract)", "All about knots", "All about knots"],
+		["(see abstract)", "Knots for all.", "(see abstract)"],
+		["(see abstract)", "...............", "(see abstract)"],
+		["Knots for all..", "Bring your own rope", "Knots for all.."],
+	])("chooses between the short %p and %p", (en, abstract, text) => {
+		expect(session({ description: { en }, abstract })?.description).toBe(text);
 	});
+
+	it.each([
+		[" ", " "],
+		[".", "****"],
+		["-", null],
+	])(
+		"leaves out the description when %p and %p say nothing",
+		(en, abstract) => {
+			expect(session({ description: { en }, abstract })).not.toHaveProperty(
+				"description",
+			);
+		},
+	);
 
 	it.each([
 		["2026-12-27T06:00:00+01:00", 1],
