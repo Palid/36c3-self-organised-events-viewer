@@ -42,13 +42,14 @@ export default defineConfig({
 			use: { ...phone, browserName: "webkit" },
 		},
 	],
+	// --no-orphans misses a parent that ended before the server started, so the shell checks for it after the build.
 	webServer: [
 		{
-			command: `bun run --silent build && bun run --silent preview -- --port ${PREVIEW_PORT}`,
+			command: `bun run --silent build && kill -0 $PPID && exec bun --no-orphans scripts/preview.ts --port ${PREVIEW_PORT}`,
 			url: PREVIEW_URL,
 		},
 		{
-			command: `bun run --silent build:debug && bun run --silent preview -- --dir dist-debug --port ${DEBUG_PORT}`,
+			command: `bun run --silent build:debug && kill -0 $PPID && exec bun --no-orphans scripts/preview.ts --dir dist-debug --port ${DEBUG_PORT}`,
 			url: DEBUG_URL,
 		},
 	],
