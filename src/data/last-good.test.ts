@@ -465,15 +465,35 @@ describe("storage that hangs", () => {
 		},
 	);
 
-	it("does not write a late copy when the look before it is slow too", async () => {
-		await slowReading();
-		const copy = { body, schedule, etag, dataAt, fromSnapshot: false };
-		writeLateCopy(copy, () => true);
-		await settle();
-		await pass(2_000);
-		await pass(1_000);
-		expect([...(stores.get("sessions-data-v1")?.keys() ?? [])]).toEqual([]);
-	});
+	it.each([
+		["nothing", etag, true, null],
+		["an older answer", etag, true, -1],
+		["a newer answer", '"b"', true, 1],
+		["an older answer, but the copy is no longer shown", '"b"', false, -1],
+	])(
+		"decides about a late copy when a slow look ends: %s",
+		async (_, kept, shown, newer) => {
+			if (newer !== null) {
+				const time = new Date(dataAt.getTime() + newer);
+				await writeLastGood(body, '"b"', time);
+			}
+			await slowReading();
+			const copy = { body, schedule, etag, dataAt, fromSnapshot: false };
+			writeLateCopy(copy, () => shown);
+			await settle();
+			const keptEtag = () =>
+				stores
+					.get("sessions-data-v1")
+					?.get("/api/sessions")
+					?.headers.get("etag");
+			const before = keptEtag();
+			await pass(2_000);
+			await pass(999);
+			expect(keptEtag()).toBe(before);
+			await pass(1);
+			expect(keptEtag()).toBe(kept);
+		},
+	);
 
 	it("writes an answer while the look before a snapshot is pending", async () => {
 		await slowReading();

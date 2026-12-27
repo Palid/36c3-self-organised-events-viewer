@@ -1693,6 +1693,23 @@ describe("a stored copy that is read late", () => {
 		expect(sentTag()).toBe('"a"');
 	});
 
+	it("is stored again although every look at storage is slow", async () => {
+		keepPartial(2 * MINUTE);
+		const { caches: fast } = globalThis;
+		await startSlowly(3, good('"b"', { age: 20 * HOUR }));
+		await until(3);
+		expect(showsCopy()).toBe(true);
+		expect(keptEtag()).toBe('"b"');
+		reply = unchanged({ age: "0" });
+		await until(5);
+		await until(6);
+		expect(keptEtag()).toBe('"a"');
+		await pass(25 * MINUTE);
+		replace("caches", fast);
+		await reopen(offline);
+		expect(showsCopy()).toBe(true);
+	});
+
 	it("does not replace the newer answer that another tab has stored since", async () => {
 		keepPartial(2 * MINUTE);
 		const { caches: fast } = globalThis;
@@ -2122,7 +2139,8 @@ const randomFrom = (seed: number) => {
 };
 
 describe("a long random run", () => {
-	it.each(Array.from({ length: 40 }, (_, seed) => seed + 1))(
+	// In the last run a late copy has to be stored again while every look is slow.
+	it.each([...Array.from({ length: 40 }, (_, seed) => seed + 1), 1034])(
 		"keeps its promises: seed %i",
 		async (seed) => {
 			const random = randomFrom(seed);
@@ -2135,11 +2153,12 @@ describe("a long random run", () => {
 				return ms === 0 ? undefined : Bun.sleep(ms);
 			};
 			const cache = await caches.open("");
+			if (seed % 2 === 0) keepCopy('"early"', random(30) * MINUTE);
 			let lostAnswers = 0;
 			replace("caches", {
 				open: async () => ({
 					put: async (key: string, response: Response) => {
-						await wait();
+						if (key === "/api/sessions") await wait();
 						const isSnapshot = (of: Response | undefined) =>
 							of?.headers.get("x-snapshot") === "1";
 						if (key === "/api/sessions" && isSnapshot(response)) {
@@ -2189,7 +2208,9 @@ describe("a long random run", () => {
 
 			let shownAt = Number.NEGATIVE_INFINITY;
 			await start(answer);
-			for (let step = 0; step < 300; step++) {
+			// A short run ends before a later answer can hide what went wrong.
+			const steps = pick(5, 300);
+			for (let step = 0; step < steps; step++) {
 				await pass(pick(100, 1_000, 4_000, 11_000, 30_000));
 				const event = random(8);
 				if (event === 0) device.dispatchEvent(new Event("online"));
@@ -2212,8 +2233,21 @@ describe("a long random run", () => {
 			expect(most).toBe(1);
 			expect(lostAnswers).toBe(0);
 
-			quick = true;
+			reply = broken;
 			await show("visible");
+			for (let i = 0; i < 20; i++) await pass(MINUTE);
+			const keptAt = Math.max(
+				Date.parse(String(keptTime())),
+				stored.get("/api/sessions/confirmed-at")?.headers.get("etag") ===
+					keptEtag()
+					? Date.parse(String(confirmedTime()))
+					: 0,
+			);
+			if (schedule.value !== null) {
+				expect(keptAt).toBeGreaterThanOrEqual(Number(dataStatus.value.dataAt));
+			}
+
+			quick = true;
 			reply = good('"last"');
 			for (let i = 0; i < 20; i++) await pass(MINUTE);
 			expect(keptEtag()).toBe('"last"');
