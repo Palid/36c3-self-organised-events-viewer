@@ -65,9 +65,7 @@ export const emptyState = (input: EmptyInput): EmptyState | null => {
 			`Go to Day ${otherDay}`,
 			"go-to-day",
 		);
-	const noCardInRooms =
-		cardGroups !== null && (visible > 0 || gridHeight === 0);
-	if (grid || noCardInRooms)
+	if (grid || (cardGroups !== null && gridHeight === 0))
 		return input.roomsChosen
 			? nothing(
 					`None of the rooms you chose has a session on Day ${day}.`,
@@ -79,6 +77,12 @@ export const emptyState = (input: EmptyInput): EmptyState | null => {
 					"Show the list",
 					"show-list",
 				);
+	if (visible > 0)
+		return nothing(
+			"None of the sessions that match is in the main halls.",
+			"Show the list",
+			"show-list",
+		);
 	if (hiddenByFilters > 0)
 		return nothing(
 			`${hiddenByFilters} ${hiddenByFilters === 1 ? "match is" : "matches are"} hidden by your filters.`,

@@ -52,6 +52,11 @@ const noneInMainHalls = nothing(
 	"Show the list",
 	"show-list",
 );
+const noMatchInMainHalls = nothing(
+	"None of the sessions that match is in the main halls.",
+	"Show the list",
+	"show-list",
+);
 const hidesEverything = nothing(
 	"Your filters hide every session.",
 	"Show all sessions",
@@ -100,12 +105,11 @@ describe("emptyState", () => {
 		expect(empty({ cardGroups: 1, visible: 1, gridHeight: 100 })).toBeNull();
 	});
 
-	it("offers the main halls or the list when no match is in the rooms", () => {
-		const cards = { cardGroups: 0, visible: 2, gridHeight: 100, text: "x" };
-		expect(empty({ ...cards, roomsChosen: true })).toEqual(noneInChosenRooms);
-		expect(empty(cards)).toEqual(noneInMainHalls);
-		expect(empty({ ...cards, visible: 1, hiddenByFilters: 1 })).toEqual(
-			noneInMainHalls,
+	it("offers the list when every match is outside the main halls", () => {
+		const cards = { cardGroups: 0, visible: 1, gridHeight: 1 };
+		expect(empty(cards)).toEqual(noMatchInMainHalls);
+		expect(empty({ ...cards, text: "x", hiddenByFilters: 1 })).toEqual(
+			noMatchInMainHalls,
 		);
 	});
 
@@ -113,6 +117,7 @@ describe("emptyState", () => {
 		const cards = { cardGroups: 0, hiddenByFilters: 1, text: "x" };
 		expect(empty({ ...cards, roomsChosen: true })).toEqual(noneInChosenRooms);
 		expect(empty(cards)).toEqual(noneInMainHalls);
+		expect(empty({ ...cards, visible: 1 })).toEqual(noneInMainHalls);
 	});
 
 	it("explains a phone's Fahrplan without any match like the list", () => {
