@@ -36,7 +36,7 @@ function DesktopPanel() {
 	}, []);
 
 	return (
-		<>
+		<div class="fields-panel__place">
 			<dialog
 				ref={ref}
 				class="fields-panel is-desktop thin-scrollbar"
@@ -75,7 +75,7 @@ function DesktopPanel() {
 				onMouseDown={(event) => event.preventDefault()}
 				onClick={closeFieldsPanel}
 			/>
-		</>
+		</div>
 	);
 }
 

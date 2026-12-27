@@ -8,7 +8,7 @@
 .fields-panel.is-desktop {
 	position: absolute;
 	z-index: 8;
-	inset: 134px 24px auto auto;
+	inset: 3px 24px auto auto;
 	width: 452px;
 	max-width: calc(100% - 48px);
 	max-height: calc(100vh - 158px);
@@ -16,6 +16,18 @@
 	border: 2px solid var(--ink);
 	background: var(--field);
 	overflow-y: auto;
+}
+
+/* Room for the second row of the search bar above the panel. */
+@media (max-width: 75rem) {
+	.is-details-open .fields-panel.is-desktop {
+		max-height: calc(100vh - 216px);
+	}
+}
+
+.fields-panel__place {
+	position: relative;
+	flex: none;
 }
 
 .fields-panel.is-phone {

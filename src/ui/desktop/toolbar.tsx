@@ -38,23 +38,28 @@ export function Toolbar() {
 					<ChevronIcon />
 				</button>
 			</div>
-			<button
-				type="button"
-				class="toolbar__saved button toggle hoverable"
-				aria-pressed={savedOnly.value}
-				onClick={toggleSavedOnly}
-			>
-				<StarIcon filled={savedOnly.value} />
-				Saved {savedSessions.value.length}
-			</button>
-			<button
-				type="button"
-				class="toolbar__theme hoverable"
-				aria-label="Switch between light and dark"
-				onClick={toggleTheme}
-			>
-				<ThemeIcon />
-			</button>
+			<div class="toolbar__buttons">
+				<button
+					type="button"
+					class="toolbar__saved button toggle hoverable"
+					aria-pressed={savedOnly.value}
+					onClick={toggleSavedOnly}
+				>
+					<StarIcon filled={savedOnly.value} />
+					<span>
+						<span class="toolbar__saved-word">Saved </span>
+						{savedSessions.value.length}
+					</span>
+				</button>
+				<button
+					type="button"
+					class="toolbar__theme hoverable"
+					aria-label="Switch between light and dark"
+					onClick={toggleTheme}
+				>
+					<ThemeIcon />
+				</button>
+			</div>
 		</div>
 	);
 }

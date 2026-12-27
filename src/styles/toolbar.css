@@ -1,6 +1,8 @@
 .toolbar {
 	display: flex;
 	flex: none;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: 8px;
 	padding: 24px 24px 0 28px;
 }
@@ -14,40 +16,63 @@
 	display: flex;
 	flex: 1;
 	align-items: center;
-	min-width: 0;
+	height: 50px;
+	border: 2px solid var(--ink);
+	background: var(--field);
+}
+
+.toolbar__search:has(.toolbar__input:focus-visible) {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
 }
 
 .toolbar__search > svg {
 	position: absolute;
-	left: 14px;
+	left: 12px;
 	width: 22px;
 	height: 22px;
 	pointer-events: none;
 }
 
 .toolbar__input {
-	width: 100%;
-	height: 50px;
-	padding: 0 150px 0 48px;
+	flex: 1;
+	width: 248px;
+	min-width: 248px;
+	height: 100%;
+	padding: 0 0 0 48px;
+	border: 0;
+	background: transparent;
 	font-size: 1.0625rem;
 }
 
+.toolbar__input:focus-visible {
+	outline: 0;
+}
+
 .toolbar__scope {
-	position: absolute;
-	right: 7px;
+	position: relative;
 	z-index: 7;
 	display: flex;
+	flex: none;
 	align-items: center;
 	gap: 4px;
 	height: 36px;
+	margin-right: 5px;
 	padding: 0 8px 0 12px;
 	font-weight: 700;
+	white-space: nowrap;
 }
 
 .toolbar__scope svg,
 .view-bar__fields svg {
 	width: 18px;
 	height: 18px;
+}
+
+.toolbar__buttons {
+	display: flex;
+	flex: none;
+	gap: 8px;
 }
 
 .toolbar__saved {
@@ -73,4 +98,18 @@
 .toolbar__theme svg {
 	width: 24px;
 	height: 24px;
+}
+
+/* Narrower windows put the button in a second row, where the word fits again. */
+@media (min-width: 72rem) and (max-width: 80rem) {
+	.is-details-open .toolbar__saved {
+		position: relative;
+		gap: 6px;
+		padding: 0 12px;
+	}
+
+	.is-details-open .toolbar__saved-word {
+		position: absolute;
+		clip-path: inset(50%);
+	}
 }
