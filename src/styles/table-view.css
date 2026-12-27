@@ -100,7 +100,7 @@
 
 /* With only the start and the title beside it, 7% is too narrow for both buttons. */
 .table-view .is-date + .is-title + .table-view__actions {
-	width: 9%;
+	width: 8%;
 }
 
 .table-view__actions > div {
