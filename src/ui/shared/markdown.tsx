@@ -56,19 +56,15 @@ function BlockNode({ block }: { block: Block }) {
 				</blockquote>
 			);
 		case "list": {
-			const items = block.items.map(({ children, lists }) =>
+			const items = block.items.map(({ number, children, lists }) =>
 				createElement(
 					"li",
-					null,
+					number === null ? null : { value: number },
 					<Inlines nodes={children} />,
 					<Blocks blocks={lists} />,
 				),
 			);
-			return block.start === null ? (
-				<ul>{items}</ul>
-			) : (
-				<ol start={block.start}>{items}</ol>
-			);
+			return block.ordered ? <ol>{items}</ol> : <ul>{items}</ul>;
 		}
 	}
 }

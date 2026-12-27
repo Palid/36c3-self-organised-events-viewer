@@ -38,9 +38,9 @@ test.each([
 	],
 	[
 		"- a\n  1. b\n- c",
-		'<ul><li>a<ol start="1"><li>b</li></ol></li><li>c</li></ul>',
+		'<ul><li>a<ol><li value="1">b</li></ol></li><li>c</li></ul>',
 	],
-	["3. a", '<ol start="3"><li>a</li></ol>'],
+	["3. a\n5. b", '<ol><li value="3">a</li><li value="5">b</li></ol>'],
 	["> a", "<blockquote><p>a</p></blockquote>"],
 	["```\n*a*\n```", "<pre><code>*a*</code></pre>"],
 	["***", "<hr></hr>"],

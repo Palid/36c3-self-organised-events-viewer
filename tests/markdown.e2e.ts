@@ -31,7 +31,7 @@ See [the **page**](${PAGE}) or ${LONG}.
 - two
 
 3. third
-4. fourth
+5. fifth
 
 > A quoted line
 
@@ -147,7 +147,11 @@ test("the details show each kind of Markdown", async ({ page }) => {
 		"nested one",
 		"nested two",
 	]);
-	await expect(text.locator(":scope > ol")).toHaveAttribute("start", "3");
+	expect(
+		await text
+			.locator(":scope > ol > li")
+			.evaluateAll((all) => all.map((item) => (item as HTMLLIElement).value)),
+	).toEqual([3, 5]);
 	await expect(text.locator("blockquote")).toHaveText("A quoted line");
 	await expect(text.getByRole("separator")).toBeVisible();
 	await expect(text.locator("pre")).toContainText(/^\*\*kept\*\* wide_/);

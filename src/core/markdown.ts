@@ -8,8 +8,8 @@ export type Inline =
 
 interface List {
 	kind: "list";
-	start: number | null;
-	items: { children: Inline[]; lists: List[] }[];
+	ordered: boolean;
+	items: { number: number | null; children: Inline[]; lists: List[] }[];
 }
 
 export type Block =
@@ -201,19 +201,20 @@ const readLine = (raw: string): Line => ({
 });
 
 interface Entry {
-	start: number | null;
+	number: number | null;
 	text: string;
 	nested: Entry[];
 }
 
 const listsOf = (entries: Entry[]): List[] => {
 	const lists: List[] = [];
-	for (const { start, text, nested } of entries) {
-		const item = { children: readInline(text), lists: listsOf(nested) };
+	for (const { number, text, nested } of entries) {
+		const ordered = number !== null;
+		const item = { number, children: readInline(text), lists: listsOf(nested) };
 		const last = lists.at(-1);
-		if (last && (last.start === null) === (start === null)) {
+		if (last?.ordered === ordered) {
 			last.items.push(item);
-		} else lists.push({ kind: "list", start, items: [item] });
+		} else lists.push({ kind: "list", ordered, items: [item] });
 	}
 	return lists;
 };
@@ -239,7 +240,7 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 			const item = ITEM.exec(text);
 			if (item) {
 				current = {
-					start: item[1] === undefined ? null : Number(item[1]),
+					number: item[1] === undefined ? null : Number(item[1]),
 					text: text.replace(ITEM, ""),
 					nested: [],
 				};
@@ -305,8 +306,8 @@ export const readMarkdown = (text: string): Block[] =>
 
 const plainList = ({ items }: List): string =>
 	items
-		.flatMap(({ children, lists }) => [
-			textOf(children),
+		.flatMap(({ number, children, lists }) => [
+			`${number === null ? "" : `${number}. `}${textOf(children)}`,
 			...lists.map(plainList),
 		])
 		.join("\n");

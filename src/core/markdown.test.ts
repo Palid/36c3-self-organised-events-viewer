@@ -27,10 +27,10 @@ const outline = (blocks: Block[]): string[] =>
 			case "rule":
 				return "rule";
 			default: {
-				const items = block.items.map(({ children, lists }) =>
-					[inline(children), ...outline(lists)].join(" "),
+				const items = block.items.map(({ number, children, lists }) =>
+					[number ?? "-", inline(children), ...outline(lists)].join(" "),
 				);
-				return `list ${block.start ?? "-"}: [${items.join("] [")}]`;
+				return `${block.ordered ? "ol" : "ul"}: [${items.join("] [")}]`;
 			}
 		}
 	});
@@ -101,7 +101,7 @@ describe("marks within a line", () => {
 		["**a ** b", "{bold a } b"],
 		["**a **b", "**a **b"],
 		["b ** a**", "b ** a**"],
-		["* a*", "list -: [a*]"],
+		["* a*", "ul: [- a*]"],
 		["*a *", "*a *"],
 		["_ a_", "_ a_"],
 		["****a****", "****a****"],
@@ -297,7 +297,7 @@ describe("blocks", () => {
 		["a ---", ["a ---"]],
 		["> a\n>b\n> > c\n\n>\nd", ["quote: a\nb\nc", "quote: ", "d"]],
 		["a\n> b\nc", ["a", "quote: b", "c"]],
-		["  > - a\n  > - b", ["quote: list -: [a] [b]"]],
+		["  > - a\n  > - b", ["quote: ul: [- a] [- b]"]],
 	])("%p reads as %j", (text, expected) => {
 		expect(read(text)).toEqual(expected);
 	});
@@ -317,42 +317,43 @@ describe("blocks", () => {
 	});
 
 	test.each([
-		["- a\n* b\n+ c", ["list -: [a] [b] [c]"]],
-		["1. a\n2) b", ["list 1: [a] [b]"]],
-		["12. a", ["list 12: [a]"]],
+		["- a\n* b\n+ c", ["ul: [- a] [- b] [- c]"]],
+		["1. a\n2) b", ["ol: [1 a] [2 b]"]],
+		["12. a", ["ol: [12 a]"]],
 		["1234567890. a", ["1234567890. a"]],
-		["0. a", ["list 0: [a]"]],
+		["0. a", ["ol: [0 a]"]],
 		["1.a", ["1.a"]],
-		["-  **a**", ["list -: [{bold a}]"]],
-		["a\n- b", ["a", "list -: [b]"]],
-		["a\n1. b", ["a", "list 1: [b]"]],
+		["-  **a**", ["ul: [- {bold a}]"]],
+		["a\n- b", ["a", "ul: [- b]"]],
+		["a\n1. b", ["a", "ol: [1 b]"]],
 		["a\n10. b", ["a\n10. b"]],
-		["a\n\n10. b", ["a", "list 10: [b]"]],
-		["- a\n1. b", ["list -: [a]", "list 1: [b]"]],
-		["- a\n\n\n- b", ["list -: [a] [b]"]],
-		["- a\nb\n  c", ["list -: [a\nb\nc]"]],
-		["- a\n\n  b\nc", ["list -: [a\n\nb\nc]"]],
-		["- a\n\nb", ["list -: [a]", "b"]],
-		["- a\n\n b", ["list -: [a]", "b"]],
-		["- a\n\n- b\nc", ["list -: [a] [b\nc]"]],
-		["- a\n\n  b\n\nc", ["list -: [a\n\nb]", "c"]],
-		["- a\n# b\n- c", ["list -: [a]", "heading 1: b", "list -: [c]"]],
-		["- a\n---", ["list -: [a]", "rule"]],
+		["a\n\n10. b", ["a", "ol: [10 b]"]],
+		["27. a\n29. b\n29) c", ["ol: [27 a] [29 b] [29 c]"]],
+		["- a\n1. b", ["ul: [- a]", "ol: [1 b]"]],
+		["- a\n\n\n- b", ["ul: [- a] [- b]"]],
+		["- a\nb\n  c", ["ul: [- a\nb\nc]"]],
+		["- a\n\n  b\nc", ["ul: [- a\n\nb\nc]"]],
+		["- a\n\nb", ["ul: [- a]", "b"]],
+		["- a\n\n b", ["ul: [- a]", "b"]],
+		["- a\n\n- b\nc", ["ul: [- a] [- b\nc]"]],
+		["- a\n\n  b\n\nc", ["ul: [- a\n\nb]", "c"]],
+		["- a\n# b\n- c", ["ul: [- a]", "heading 1: b", "ul: [- c]"]],
+		["- a\n---", ["ul: [- a]", "rule"]],
 	])("%p has a list", (text, expected) => {
 		expect(read(text)).toEqual(expected);
 	});
 
 	test.each([
-		["- a\n  - b\n  - c\n- d", ["list -: [a list -: [b] [c]] [d]"]],
-		["- a\n - b", ["list -: [a] [b]"]],
-		["- a\n\t- b", ["list -: [a list -: [b]]"]],
-		["  - a\n  - b\n- c\n    - d", ["list -: [a] [b] [c list -: [d]]"]],
+		["- a\n  - b\n  - c\n- d", ["ul: [- a ul: [- b] [- c]] [- d]"]],
+		["- a\n - b", ["ul: [- a] [- b]"]],
+		["- a\n\t- b", ["ul: [- a ul: [- b]]"]],
+		["  - a\n  - b\n- c\n    - d", ["ul: [- a] [- b] [- c ul: [- d]]"]],
 		[
 			"1. a\n   - b\n   1. c\n   2. d\n2. e",
-			["list 1: [a list -: [b] list 1: [c] [d]] [e]"],
+			["ol: [1 a ul: [- b] ol: [1 c] [2 d]] [2 e]"],
 		],
-		["- a\n  - b\n    - c\n      - d", ["list -: [a list -: [b] [c] [d]]"]],
-		["- a\n  - b\n    c\n\n    d", ["list -: [a list -: [b\nc\n\nd]]"]],
+		["- a\n  - b\n    - c\n      - d", ["ul: [- a ul: [- b] [- c] [- d]]"]],
+		["- a\n  - b\n    c\n\n    d", ["ul: [- a ul: [- b\nc\n\nd]]"]],
 	])("%p has a list in a list", (text, expected) => {
 		expect(read(text)).toEqual(expected);
 	});
@@ -364,7 +365,9 @@ describe("plain text", () => {
 		[`[text](${C3})`, "text"],
 		[`![alt](${C3})`, "alt"],
 		["# a\n\n---\n\nb `c`", "a\n\nb c"],
-		["- a\n  1. b\n- **c**", "a\nb\nc"],
+		["- a\n  1. b\n- **c**", "a\n1. b\nc"],
+		["24. Dezember, 20 Uhr", "24. Dezember, 20 Uhr"],
+		["27. a\n29. b\n0. c", "27. a\n29. b\n0. c"],
 		["> a\n>\n> - b\n\n```\n# c\n```", "a\n\nb\n\n# c"],
 		["---\n***", ""],
 	])("%p gives %p", (text, expected) => {
