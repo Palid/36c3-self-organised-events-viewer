@@ -746,10 +746,6 @@ test.describe("larger browser text", () => {
 					hasTouch,
 				}) => {
 					test.skip(hasTouch !== touch, "other layout");
-					test.fixme(
-						layout === "desktop" && name.startsWith("Fahrplan"),
-						"timetable blocks cut a line of text in half with larger text",
-					);
 					await setBrowserTextSize(page, root);
 					await show(page);
 					await expect(page.locator("html")).toHaveCSS(
