@@ -32,7 +32,7 @@ aside.sidebar > * {
 .sidebar__finished {
 	display: flex;
 	align-items: center;
-	gap: 12px;
+	gap: 8px;
 	min-height: 38px;
 	padding: 0 12px;
 	cursor: pointer;
