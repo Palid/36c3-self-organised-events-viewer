@@ -1,6 +1,7 @@
 import { useComputed, useSignal } from "@preact/signals";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { TYPE_CLASS } from "../../core/colours";
+import { dayLabels } from "../../core/days";
 import { detailsLabel, hubLabel } from "../../core/details";
 import { TYPE_LABEL } from "../../core/fields";
 import { rowJumps } from "../../core/jump";
@@ -18,9 +19,11 @@ import {
 	activeFields,
 	activeSort,
 	current,
+	day,
 	detailsOpen,
 	now,
 	openSession,
+	schedule,
 	sortBy,
 	tableGroups,
 } from "../../state/store";
@@ -134,10 +137,18 @@ export function TableView() {
 		[groups, time, sort],
 	);
 	const selectedId = current.value?.id;
+	const shownDay = schedule.value?.days.find(
+		({ index }) => index === day.value,
+	);
 
 	return (
 		<div ref={container}>
 			<table class="table-view" style={{ minWidth: tableMinWidth(columns) }}>
+				{shownDay && (
+					<caption class="visually-hidden">
+						Sessions on {dayLabels(shownDay).long}
+					</caption>
+				)}
 				<thead>
 					<tr>
 						{columns.map(({ key, label, width }) => (
