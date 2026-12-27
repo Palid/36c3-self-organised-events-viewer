@@ -4,7 +4,6 @@ import {
 	DEBUG_URL,
 	expect,
 	fixClock,
-	isDelayedResize,
 	mockSessions,
 	NOON,
 	openApp,
@@ -426,9 +425,7 @@ test.describe("every control can be reached and shows the focus", () => {
 				});
 				const page = await context.newPage();
 				const errors: string[] = [];
-				page.on("pageerror", (error) => {
-					if (!isDelayedResize(error, page)) errors.push(String(error));
-				});
+				page.on("pageerror", (error) => errors.push(String(error)));
 				page.on("console", (message) => {
 					if (message.type() === "error") errors.push(message.text());
 				});
