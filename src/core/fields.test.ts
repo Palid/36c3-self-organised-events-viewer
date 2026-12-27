@@ -264,10 +264,26 @@ describe("option order and swatches", () => {
 	it("lists the main halls first, then the other rooms by name", () => {
 		expect(
 			fieldByKey("room").orderOptions?.(
-				["komonin", "modify", "Art space", "access"],
+				[
+					"komonin",
+					"modify",
+					"inspect",
+					"Art space",
+					"fork",
+					"distribute",
+					"access",
+				],
 				context,
 			),
-		).toEqual(["access", "modify", "Art space", "komonin"]);
+		).toEqual([
+			"access",
+			"distribute",
+			"fork",
+			"inspect",
+			"modify",
+			"Art space",
+			"komonin",
+		]);
 	});
 
 	it("lists tracks in the order of the schedule, unknown ones last", () => {
