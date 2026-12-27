@@ -1974,28 +1974,47 @@ describe("a request that hangs", () => {
 		expect(askingSnapshot).not.toHaveBeenCalled();
 	});
 
-	it("does not ask for a snapshot by itself", async () => {
+	it("does not start the wait for the snapshot again", async () => {
 		snapshotReply = taken(HOUR);
 		await start(untilAborted);
 		await pass(4 * SECOND);
 		await comeOnline();
-		await pass(5 * SECOND - 1);
+		await pass(SECOND - 1);
 		expect(askingSnapshot).not.toHaveBeenCalled();
 		await pass(1);
 		expect(askingSnapshot).toHaveBeenCalledTimes(1);
 		expect(dataStatus.value).toEqual(shownAs("failed"));
 	});
 
-	it("lets the next request ask again for a snapshot that has failed", async () => {
+	it("gets a snapshot although the connection comes back every 4 seconds", async () => {
+		snapshotReply = taken(HOUR);
+		await start(untilAborted);
+		for (let i = 0; i < 2; i++) {
+			await pass(4 * SECOND);
+			await comeOnline();
+		}
+		expect(dataStatus.value).toEqual(shownAs("failed", HOUR + 3 * SECOND));
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+	});
+
+	it("is followed at once by another try for a snapshot that has failed", async () => {
 		snapshotReply = offline;
 		await start(untilAborted);
 		await pass(20 * SECOND);
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
 		snapshotReply = taken(HOUR);
 		await comeOnline();
-		expect(askingSnapshot).toHaveBeenCalledTimes(1);
-		await pass(5 * SECOND);
 		expect(askingSnapshot).toHaveBeenCalledTimes(2);
-		expect(dataStatus.value.phase).toBe("ready");
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+	});
+
+	it("does not make a missing snapshot be asked for more than once per restart", async () => {
+		await start(untilAborted);
+		await pass(20 * SECOND);
+		await comeOnline();
+		await pass(ANSWER_LIMIT);
+		expect(dataStatus.value.phase).toBe("failed");
+		expect(askingSnapshot).toHaveBeenCalledTimes(2);
 	});
 
 	it("does not stop a snapshot that is on its way", async () => {

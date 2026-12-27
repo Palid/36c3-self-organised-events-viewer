@@ -240,17 +240,17 @@ async function refresh(): Promise<void> {
 		snapshot ??= showSnapshot(limit);
 		return snapshot;
 	};
+	const askWithoutSessions = () => {
+		if (schedule.value === null) askForSnapshot();
+	};
+	const timer = setTimeout(askWithoutSessions, SNAPSHOT_AFTER);
 	const ask = async (): Promise<DataProblem | null> => {
-		const timer = setTimeout(() => {
-			if (schedule.value === null) askForSnapshot();
-		}, SNAPSHOT_AFTER);
-		const stopWaiting = () => clearTimeout(timer);
-		const problem = await check(CHECK_AGAIN_AFTER, stopWaiting);
+		const problem = await check(CHECK_AGAIN_AFTER, () => clearTimeout(timer));
 		if (problem !== GIVEN_UP) return problem;
-		stopWaiting();
 		// A snapshot that failed on the lost connection can succeed on the new one.
 		snapshot?.then(() => {
 			snapshot = undefined;
+			askWithoutSessions();
 		});
 		return ask();
 	};
