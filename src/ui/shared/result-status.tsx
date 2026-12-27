@@ -9,9 +9,9 @@ const ANNOUNCE_AFTER = 500;
 
 // A status that appears later, in a dialog, does not repeat what was already said.
 function useNewClash() {
-	const [before] = useState(() => newClash.peek()?.save);
+	const [before] = useState(() => newClash.peek());
 	const clash = newClash.value;
-	return clash?.save === before ? null : clash;
+	return clash === before ? null : clash;
 }
 
 function Announcement({
@@ -44,7 +44,7 @@ export function ResultStatus() {
 		<div class="result-status visually-hidden" role="status">
 			<Announcement
 				text={clash ? savedNotice(clash.count) : text}
-				about={clash?.save.id}
+				about={clash?.id}
 			/>
 		</div>
 	);
@@ -57,7 +57,7 @@ export function SaveStatus() {
 		<div class="save-status visually-hidden" role="status">
 			<Announcement
 				text={clash ? savedNotice(clash.count) : ""}
-				about={clash?.save.id}
+				about={clash?.id}
 			/>
 		</div>
 	);

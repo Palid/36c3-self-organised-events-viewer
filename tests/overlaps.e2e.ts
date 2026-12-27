@@ -327,6 +327,21 @@ test.describe("saving a session", () => {
 		await expect(status(page)).toHaveText("6 sessions");
 	});
 
+	test("is not announced again when the visitor comes back to the same choices", async ({
+		page,
+	}) => {
+		await start(page, { settings: { saved: ids(radios) } });
+		await star(page, locks).click();
+		await expect(status(page)).toHaveText(
+			"Saved. Overlaps with 1 saved session.",
+		);
+		const search = page.getByRole("searchbox", { name: /^Search sessions/ });
+		await search.fill("maps");
+		await expect(status(page)).toHaveText("1 session");
+		await search.fill("");
+		await expect(status(page)).toHaveText("6 sessions");
+	});
+
 	test("the same words are said again for another session", async ({
 		page,
 	}) => {
@@ -374,6 +389,8 @@ test.describe("saving a session", () => {
 		await star(page, radios).click();
 		await expectMark(other, locks, ONE, "quiet");
 		await star(other, locks).click();
+		await expect(status(other)).toContainText("Saved.");
+		await expect(status(page)).not.toContainText("Saved.");
 		await expectMark(page, radios, ONE, "strong");
 		await expectMark(page, locks, ONE, "strong");
 		await star(other, radios).click();

@@ -1027,11 +1027,38 @@ describe("overlaps with saved sessions", () => {
 		expect(store.shownClashes.value).toBe(0);
 	});
 
+	test("are told once for the session just saved, with the count at that moment", () => {
+		store.saved.value = new Set(["first"]);
+		store.toggleSaved("second");
+		expect(spoken()).toBe(1);
+		load([first, second, unsaved, touching, make("new", first)]);
+		store.now.value = at("12:10");
+		expect(spoken()).toBe(1);
+		store.saved.value = new Set(["first", "second", "unsaved"]);
+		expect(spoken()).toBeUndefined();
+	});
+
+	test.each([
+		["the search", () => store.setSearch("talk"), () => store.setSearch("")],
+		["the day", () => store.selectDay(2), () => store.selectDay(1)],
+		["the view", () => store.setView("table"), () => store.setView("list")],
+		["a filter", () => store.toggleType("sos"), () => store.toggleType("sos")],
+		["Saved", store.toggleSavedOnly, store.toggleSavedOnly],
+	])("are not told again after a change of %s and back", (_, change, back) => {
+		store.saved.value = new Set(["first"]);
+		store.toggleSaved("second");
+		expect(spoken()).toBe(1);
+		change();
+		expect(spoken()).toBeUndefined();
+		back();
+		expect(spoken()).toBeUndefined();
+	});
+
 	test("are told for the session just saved, until something else is chosen", () => {
 		store.toggleSaved("first");
 		expect(store.newClash.value).toBeNull();
 		store.toggleSaved("second");
-		expect(store.newClash.value?.save.id).toBe("second");
+		expect(store.newClash.value?.id).toBe("second");
 		expect(spoken()).toBe(1);
 		store.setSearch("talk");
 		expect(store.newClash.value).toBeNull();

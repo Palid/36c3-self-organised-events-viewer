@@ -230,19 +230,14 @@ export const shownClashes: ReadonlySignal<number> = computed(() => {
 			: query.value.visible;
 	return countOverlaps(shown, shown).size;
 });
-interface Save {
-	id: string;
-	choices: string;
-}
-const lastSave: Signal<Save | null> = signal(null);
-// Holds until the visitor saves something else or chooses to see something else.
-export const newClash: ReadonlySignal<{ save: Save; count: number } | null> =
-	computed(() => {
-		const save = lastSave.value;
-		if (save?.choices !== listChoices.value) return null;
-		const count = savedClashes.value.get(save.id);
-		return count ? { save, count } : null;
-	});
+// Belongs to one save in this tab, with the count at that moment.
+export const newClash: Signal<{ id: string; count: number } | null> =
+	signal(null);
+const forgetSave = () => {
+	newClash.value = null;
+};
+listChoices.subscribe(forgetSave);
+saved.subscribe(forgetSave);
 export const resolvedTheme: ReadonlySignal<Theme> = computed(
 	() => theme.value ?? systemTheme.value,
 );
@@ -284,12 +279,10 @@ export function closeSession(): void {
 
 export function toggleSaved(id: string): void {
 	const next = new Set(saved.value);
-	const removed = next.delete(id);
-	if (!removed) next.add(id);
-	batch(() => {
-		saved.value = next;
-		lastSave.value = removed ? null : { id, choices: listChoices.value };
-	});
+	if (!next.delete(id)) next.add(id);
+	saved.value = next;
+	const count = savedClashes.value.get(id);
+	if (count) newClash.value = { id, count };
 }
 
 export function toggleSavedOnly(): void {
