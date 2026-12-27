@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { firstText, textsOf } from "./texts";
+import { firstText, searchableText, textsOf } from "./texts";
 import type { Session } from "./types";
 
 const short = "a".repeat(79);
@@ -43,4 +43,30 @@ describe("firstText", () => {
 		);
 		expect(firstText({} as Session)).toBe("");
 	});
+
+	it("leaves the marks out", () => {
+		expect(firstText({ description: "**a** b" } as Session)).toBe("a b");
+	});
+});
+
+describe("searchableText", () => {
+	it("holds both texts without their marks", () => {
+		const s = { description: "**a** b", abstract: "# c" } as Session;
+		expect(searchableText(s)).toBe("a b\nc");
+		expect(searchableText({} as Session)).toBe("\n");
+	});
+});
+
+it("reads the texts of a session once for the line and the search", () => {
+	let reads = 0;
+	const s = {
+		get description() {
+			reads++;
+			return "**a**";
+		},
+	} as Session;
+	expect(firstText(s)).toBe("a");
+	const before = reads;
+	expect([firstText(s), searchableText(s)]).toEqual(["a", "a\n"]);
+	expect(reads).toBe(before);
 });

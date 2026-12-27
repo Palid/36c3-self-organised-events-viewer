@@ -99,12 +99,7 @@
 }
 
 .details-body__description {
-	margin: 22px 0 0;
-	font-size: 1.125rem;
-	line-height: 1.5;
-	overflow-wrap: anywhere;
-	text-wrap: pretty;
-	white-space: pre-line;
+	margin-top: 22px;
 }
 
 .details-body__more {

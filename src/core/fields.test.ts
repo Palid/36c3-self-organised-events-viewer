@@ -132,7 +132,7 @@ describe("cells and values", () => {
 	it("shows what the session has", () => {
 		const s = make({
 			subtitle: "Sub",
-			description: "Text",
+			description: "**Te**xt",
 			room: "fork",
 			speakers: ["A", "B"],
 			track: "Hardware",

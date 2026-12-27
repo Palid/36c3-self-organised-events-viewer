@@ -1,0 +1,295 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Locator, Page } from "@playwright/test";
+import type { Payload, Settings, WireSession } from "../src/core/types";
+import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
+import {
+	expect,
+	fixClock,
+	mockSessions,
+	NOON,
+	openApp,
+	test,
+} from "./support/app";
+
+const real = sample as Payload;
+const HUB = "https://events.ccc.de/congress/2026/hub/en/event";
+const PAGE = "https://c3.example/page";
+const LONG = `${PAGE}/${"long-part-".repeat(20)}`;
+
+const TEXT = `A **bold**, *italic* and ~~struck~~ word with \`code_here\`.
+A second line for Bürger*innen.
+
+# First heading
+
+See [the **page**](${PAGE}) or ${LONG}.
+
+## Smaller heading
+
+- one
+  1. nested one
+  2. nested two
+- two
+
+3. third
+4. fourth
+
+> A quoted line
+
+---
+
+\`\`\`
+**kept** ${"wide_".repeat(40)}
+  as typed
+\`\`\`
+
+![A picture](https://c3.example/picture.png)`;
+
+const PLAIN =
+	"A bold, italic and struck word with code_here. A second line for Bürger*innen. First heading See the page or";
+
+const HOSTILE = `<script>window.hacked = true</script>
+<img src="https://c3.example/a.png" onerror="window.hacked = true">
+<iframe src="https://c3.example/"></iframe>
+<a href="javascript:window.hacked = true">raw link</a>
+![pixel](https://c3.example/pixel.png)
+[one](javascript:window.hacked=true)
+[two](JaVaScRiPt:window.hacked=true)
+[three](java\tscript:window.hacked=true)
+[four](&#106;avascript&colon;window.hacked=true)
+[five](data:text/html,<script>window.hacked=true</script>)
+[six](vbscript:hacked)
+[seven](//c3.example/)
+[eight]([url](javascript:window.hacked=true))
+**open [marks`;
+
+const session = (id: string, description: string): WireSession => ({
+	id,
+	title: `Session ${id}`,
+	start: "2026-12-27T12:10:00+01:00",
+	minutes: 40,
+	day: 1,
+	room: "access",
+	type: "official",
+	languages: ["en"],
+	speakers: [],
+	recorded: null,
+	interpretations: [],
+	format: "Talk",
+	url: `${HUB}/${id}/`,
+	description,
+});
+
+const isPhone = ({ viewport }: { viewport: { width: number } | null }) =>
+	(viewport?.width ?? 0) < 1080;
+
+async function start(
+	page: Page,
+	search: string,
+	settings: Partial<Settings> = {},
+): Promise<void> {
+	await page.addInitScript(
+		(value) => localStorage.setItem("sessions-settings", value),
+		JSON.stringify({ version: 1, ...settings }),
+	);
+	await fixClock(page, NOON);
+	await mockSessions(page, {
+		version: 1,
+		days: real.days,
+		tracks: real.tracks,
+		skipped: [],
+		sessions: [
+			session("marked", TEXT),
+			session("hostile", HOSTILE),
+			session("simple", "First line.\nSecond line.\n\nSecond paragraph."),
+		],
+	} satisfies Payload);
+	await openApp(page, search);
+}
+
+const textIn = (page: Page): Locator => page.locator(".markdown");
+
+const expectWithin = async (outer: Locator, inner: Locator): Promise<void> => {
+	const box = await outer.boundingBox();
+	if (!box) throw new Error("The text is not on screen");
+	for (const element of await inner.all()) {
+		const own = await element.boundingBox();
+		if (!own) throw new Error("An element of the text is not on screen");
+		expect(own.x).toBeGreaterThanOrEqual(box.x - 1);
+		expect(own.x + own.width).toBeLessThanOrEqual(box.x + box.width + 1);
+	}
+};
+
+test("the details show each kind of Markdown", async ({ page }) => {
+	await start(page, "?s=marked");
+	const text = textIn(page);
+
+	await expect(text.locator("p").first()).toHaveText(
+		"A bold, italic and struck word with code_here. A second line for Bürger*innen.",
+	);
+	await expect(text.locator("strong")).toHaveText(["bold", "page"]);
+	await expect(text.locator("em")).toHaveText("italic");
+	await expect(text.locator("s")).toHaveText("struck");
+	await expect(text.locator("p code")).toHaveText("code_here");
+
+	await expect(
+		text.getByRole("heading", { name: "First heading", level: 3 }),
+	).toBeVisible();
+	await expect(
+		text.getByRole("heading", { name: "Smaller heading", level: 4 }),
+	).toBeVisible();
+
+	await expect(text.locator(":scope > ul > li")).toHaveCount(2);
+	await expect(text.locator("ul ol > li")).toHaveText([
+		"nested one",
+		"nested two",
+	]);
+	await expect(text.locator(":scope > ol")).toHaveAttribute("start", "3");
+	await expect(text.locator("blockquote")).toHaveText("A quoted line");
+	await expect(text.getByRole("separator")).toBeVisible();
+	await expect(text.locator("pre")).toContainText(/^\*\*kept\*\* wide_/);
+
+	const links = text.getByRole("link");
+	await expect(links).toHaveText(["the page", LONG, "A picture"]);
+	const addresses = [PAGE, LONG, "https://c3.example/picture.png"];
+	for (const [index, address] of addresses.entries()) {
+		const link = links.nth(index);
+		await expect(link).toHaveAttribute("href", address);
+		await expect(link).toHaveAttribute("target", "_blank");
+		await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+	}
+	await expect(text.locator("img")).toHaveCount(0);
+});
+
+test("long addresses and code wrap inside the details", async ({ page }) => {
+	await start(page, "?s=marked");
+	const text = textIn(page);
+	await expect(text).toBeVisible();
+	await expectWithin(text, text.locator("p, a, pre, li, blockquote, hr"));
+	expect(
+		await text.evaluate((element) => {
+			const scroller = element.closest("dialog, .details-pane");
+			if (!scroller) throw new Error("The text is not in the details");
+			return scroller.scrollWidth - scroller.clientWidth;
+		}),
+	).toBe(0);
+});
+
+test("a text without marks keeps its paragraphs and lines", async ({
+	page,
+}) => {
+	await start(page, "?s=simple");
+	const paragraphs = textIn(page).locator("p");
+	await expect(paragraphs).toHaveCount(2);
+	const [first, second] = await paragraphs.evaluateAll((all) =>
+		all.map((element) => {
+			const { top, bottom } = element.getBoundingClientRect();
+			return {
+				top,
+				bottom,
+				line: parseFloat(getComputedStyle(element).lineHeight),
+			};
+		}),
+	);
+	if (!first || !second) throw new Error("A paragraph is missing");
+	expect(first.bottom - first.top).toBeCloseTo(2 * first.line, 0);
+	expect(second.top - first.bottom).toBeCloseTo(first.line, 0);
+});
+
+test("a hostile text stays text", async ({ page, baseURL }) => {
+	const foreign: string[] = [];
+	page.on("request", (request) => {
+		const url = request.url();
+		if (!url.startsWith(`${baseURL}/`)) foreign.push(url);
+	});
+	const dialogs: string[] = [];
+	page.on("dialog", async (dialog) => {
+		dialogs.push(dialog.message());
+		await dialog.dismiss();
+	});
+
+	await start(page, "?s=hostile");
+	const text = textIn(page);
+	await expect(text).toContainText("<script>window.hacked = true</script>");
+	await expect(text).toContainText('onerror="window.hacked = true"');
+	await expect(text.locator("script, img, iframe, [onerror]")).toHaveCount(0);
+	expect(
+		await text
+			.locator("a")
+			.evaluateAll((all) => all.map((link) => link.getAttribute("href"))),
+	).toEqual([
+		"https://c3.example/a.png",
+		"https://c3.example/",
+		"https://c3.example/pixel.png",
+	]);
+
+	for (const word of ["one", "two", "four", "six", "seven", "eight"]) {
+		await expect(text.getByRole("link", { name: word })).toHaveCount(0);
+	}
+	await text.click({ position: { x: 5, y: 5 } });
+	await page.waitForLoadState("networkidle");
+	expect(await page.evaluate(() => "hacked" in window)).toBe(false);
+	expect(foreign).toEqual([]);
+	expect(dialogs).toEqual([]);
+});
+
+test("a link has a focus ring", async ({ page }) => {
+	await start(page, "?s=marked");
+	const link = textIn(page).getByRole("link", { name: "the page" });
+	await page.keyboard.press("Tab");
+	await link.focus();
+	await expect(link).toBeFocused();
+	await expect(link).toHaveCSS("outline-style", "solid");
+	await expect(link).toHaveCSS("outline-width", "3px");
+});
+
+for (const theme of ["light", "dark"] as const) {
+	test(`axe finds nothing in the text, ${theme} theme`, async ({ page }) => {
+		await start(page, "?s=marked", { theme });
+		await expect(textIn(page)).toBeVisible();
+		const { violations } = await new AxeBuilder({ page })
+			.withTags([
+				"wcag2a",
+				"wcag2aa",
+				"wcag21a",
+				"wcag21aa",
+				"wcag22aa",
+				"best-practice",
+			])
+			.analyze();
+		expect(
+			violations.map(({ id, nodes }) => [id, ...nodes.map((n) => n.target)]),
+		).toEqual([]);
+	});
+}
+
+test.describe("wide screen", () => {
+	test.skip(isPhone, "The phone's lists show no description");
+
+	const oneLine = (text: string) => text.replaceAll(/\s+/g, " ");
+
+	test("the List shows the description without marks", async ({ page }) => {
+		await start(page, "?view=list");
+		const line = page
+			.locator("article", { hasText: "Session marked" })
+			.locator(".list-view__line");
+		expect(oneLine(await line.innerText())).toContain(PLAIN);
+	});
+
+	test("the Table shows the description without marks", async ({ page }) => {
+		await start(page, "?view=table");
+		const cell = page
+			.getByRole("row", { name: "Session marked" })
+			.locator(".is-description");
+		await expect(cell).toContainText("A bold, italic and struck word");
+		const title = (await cell.getAttribute("title")) ?? "";
+		expect(oneLine(title)).toContain(PLAIN);
+		expect(title).not.toContain("](");
+	});
+
+	test("the search finds words that marks interrupt", async ({ page }) => {
+		await start(page, "?view=list&q=the%20page%20or");
+		await expect(page.locator(".list-view__title")).toHaveText([
+			"Session marked",
+		]);
+	});
+});

@@ -1,3 +1,4 @@
+import { plainText } from "./markdown";
 import type { Session } from "./types";
 
 const ONE_LINER = 80;
@@ -20,4 +21,25 @@ export const textsOf = ({
 		: { shown };
 };
 
-export const firstText = (s: Session): string => textsOf(s).shown[0] ?? "";
+interface PlainTexts {
+	first: string;
+	all: string;
+}
+
+const plainTexts = new WeakMap<Session, PlainTexts>();
+
+// The search asks for every session on every key press.
+const plainTextsOf = (s: Session): PlainTexts => {
+	const known = plainTexts.get(s);
+	if (known) return known;
+	const plain = {
+		first: plainText(textsOf(s).shown[0] ?? ""),
+		all: [s.description ?? "", s.abstract ?? ""].map(plainText).join("\n"),
+	};
+	plainTexts.set(s, plain);
+	return plain;
+};
+
+export const firstText = (s: Session): string => plainTextsOf(s).first;
+
+export const searchableText = (s: Session): string => plainTextsOf(s).all;

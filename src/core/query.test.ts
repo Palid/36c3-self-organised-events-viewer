@@ -549,4 +549,13 @@ describe("details", () => {
 		);
 		expect(cardLine(bare)).toBe("");
 	});
+
+	it("shows and searches the description without its marks", () => {
+		const description = "**Rail**way [radios](https://c3.example/station)";
+		const s = make("s", { subtitle: "", description });
+		expect(cardLine(s)).toBe("Railway radios");
+		const finds = (text: string) => matchesSearch(s, text, ["description"]);
+		expect(finds("railway radios")).toBe(true);
+		expect(finds("station")).toBe(false);
+	});
 });

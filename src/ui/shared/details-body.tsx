@@ -24,6 +24,7 @@ import {
 import { Citizen } from "./citizen";
 import { Disclosure } from "./disclosure";
 import { ArrowIcon } from "./icons";
+import { Markdown } from "./markdown";
 
 interface DetailsBodyProps {
 	session: Session;
@@ -31,7 +32,11 @@ interface DetailsBodyProps {
 }
 
 function SessionText({ text }: { text: string }) {
-	return <p class="details-body__description">{text}</p>;
+	return (
+		<div class="details-body__description">
+			<Markdown text={text} />
+		</div>
+	);
 }
 
 export function DetailsBody({ session, variant }: DetailsBodyProps) {

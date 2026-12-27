@@ -1,0 +1,65 @@
+.markdown {
+	font-size: 1.125rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+	text-wrap: pretty;
+	white-space: pre-line;
+}
+
+.markdown :where(p, h3, h4, h5, h6, ul, ol, blockquote, pre, hr) {
+	margin: 0;
+}
+
+/* As tall as an empty line. */
+.markdown > * + *,
+.markdown blockquote > * + * {
+	margin-top: 1.6875rem;
+}
+
+.markdown :where(h3, h4, h5, h6) {
+	font-size: 1.125rem;
+	line-height: 1.35;
+}
+
+.markdown h3 {
+	font-size: 1.3125rem;
+	line-height: 1.25;
+}
+
+.markdown :is(h3, h4, h5, h6) + * {
+	margin-top: 8px;
+}
+
+.markdown :is(ul, ol) {
+	padding-left: 1.5em;
+}
+
+.markdown li + li,
+.markdown li > :is(ul, ol) {
+	margin-top: 4px;
+}
+
+.markdown blockquote {
+	padding-left: 14px;
+	border-left: 3px solid currentColor;
+}
+
+.markdown hr {
+	border: 0;
+	border-top: 2px solid var(--line);
+}
+
+.markdown code {
+	font-family: ui-monospace, Menlo, Consolas, monospace;
+	font-size: 0.875em;
+}
+
+.markdown pre {
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	white-space: pre-wrap;
+}
+
+.markdown a {
+	text-underline-offset: 3px;
+}
