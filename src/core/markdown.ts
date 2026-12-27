@@ -177,7 +177,8 @@ const readInline = (text: string): Inline[] => {
 const FENCE = /^(`{3,}|~{3,}(?!~))[^`]*$/;
 const HEADING = /^(#{1,6})\s+/;
 const RULE = /^([-*_])(?:\s*\1){2,}$/;
-const QUOTE = /^(?:>\s*)+/;
+// ">18 only" is a comparison, not a quote.
+const QUOTE = /^(?:>(?:\s+|$))+/;
 const ITEM = /^(?:[-*+]|(\d{1,9})[.)])\s+/;
 
 const startsOther = (line: string): boolean =>
