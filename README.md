@@ -35,7 +35,7 @@ bun run build:debug
 bun run preview -- --dir dist-debug
 ```
 
-The dev server always serves the debug build. It rebuilds `dist-debug/` on each page load, so do not run `bun run build:debug` beside it. The production build fails if debug code gets into it.
+The dev server always serves the debug build. It rebuilds `dist-debug/` on each page load, so do not run `bun run build:debug` beside it. The production build fails if debug code or test data gets into it.
 
 | Address | What it shows |
 | --- | --- |
@@ -68,7 +68,7 @@ Install the browsers once:
 bunx playwright install --only-shell chromium webkit
 ```
 
-The tests make both builds and serve them on ports 24173 and 24174. To run one suite on other ports, set the first one. The tests also use the port after it.
+The tests make both builds and serve them on ports 24173 and 24174. To run one suite on other ports, set the first one. The tests also use the three ports after it.
 
 ```sh
 E2E_PORT=25000 bun run test:e2e -- tests/smoke.e2e.ts
@@ -122,9 +122,11 @@ The browser does not read it directly. It asks `/api/sessions`, a function that 
 
 ### Caching
 
+- The function waits up to 45 seconds for the feed. It reuses a good answer for 60 seconds, so it does not ask the feed again in that time.
 - Vercel's CDN keeps a good answer fresh for 5 minutes. For up to a day after that, it can serve the old answer while it fetches a new one, or when the function fails.
-- The browser checks with the server each time and stores the last schedule it got.
-- The app refreshes every 5 minutes while its tab is visible. It also refreshes when you return to the tab or the connection comes back.
+- The browser checks with the server each time and stores the last schedule it got. It gives up when no data arrives for 55 seconds.
+- The app refreshes every 5 minutes while its tab is visible. It also refreshes when the connection comes back, or when you return to the tab more than a minute after the last refresh.
+- If the data is more than 10 minutes old, the app checks again after about 5, 20 and 60 seconds. It stops as soon as an answer is less than 10 minutes old.
 - The production build installs a service worker, so the page also loads without a connection.
 
 ### When something fails
@@ -144,6 +146,7 @@ The function answers with status 502 if it cannot fetch or read the feed, or if 
 A push to `master` releases the app on Vercel. `vercel.json` sets:
 
 - the install and build commands, the output folder `dist` and the Bun version on Vercel (1.4.x);
+- Fluid compute for the function, so that one running copy can answer several requests at once;
 - a time limit of 60 seconds for `api/sessions.ts`;
 - a rewrite that serves the app for page addresses;
 - a Content Security Policy that allows only the app's own host (and `data:` images), `nosniff` and no referrer;
