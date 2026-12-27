@@ -64,7 +64,7 @@
 .data-footer {
 	margin: 12px 0 0;
 	color: var(--muted);
-	font-size: 14px;
+	font-size: 0.875rem;
 }
 
 .data-footer__button {
@@ -113,7 +113,7 @@
 
 .skipped-dialog__title {
 	margin: 0;
-	font-size: 36px;
+	font-size: 2.25rem;
 }
 
 .skipped-dialog__close {

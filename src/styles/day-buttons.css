@@ -23,7 +23,7 @@
 .day-buttons__date {
 	display: block;
 	color: var(--muted);
-	font-size: 14px;
+	font-size: 0.875rem;
 	white-space: nowrap;
 }
 
