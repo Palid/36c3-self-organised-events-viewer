@@ -122,7 +122,7 @@ The browser does not read it directly. It asks `/api/sessions`, a function that 
 
 ### Caching
 
-- The function waits up to 45 seconds for the feed. It reuses a good answer for 60 seconds, so it does not ask the feed again in that time.
+- The function waits up to 100 seconds for the feed. It reuses a good answer for 60 seconds, so it does not ask the feed again in that time.
 - Vercel's CDN keeps a good answer fresh for 5 minutes. For up to a day after that, it can serve the old answer while it fetches a new one, or when the function fails.
 - The browser checks with the server each time and stores the last schedule it got. It gives up when no data arrives for 55 seconds.
 - Each release on Vercel can carry a snapshot, `sessions-snapshot.json`: the sessions as they were at build time. The app asks for it only when it has no sessions to show, and `/api/sessions` has failed or not answered for 5 seconds. It stores the snapshot like any other schedule. An answer from the function always replaces it.
@@ -150,7 +150,7 @@ A push to `master` releases the app on Vercel. `vercel.json` sets:
 - the install command, the output folder `dist` and the Bun version on Vercel (1.4.x);
 - Fluid compute for the function, so that one running copy can answer several requests at once;
 - the build command, which also runs `bun run snapshot`. That reads the feed for up to 3 minutes. If the feed does not answer, the release has no snapshot, and the build goes on;
-- a time limit of 60 seconds for `api/sessions.ts`;
+- a time limit of 120 seconds for `api/sessions.ts`;
 - a rewrite that serves the app for page addresses;
 - a Content Security Policy that allows only the app's own host (and `data:` images), `nosniff` and no referrer;
 - a browser lifetime of one hour for the files in `/assets/`, and a check on every load for the page, the service worker and the snapshot.

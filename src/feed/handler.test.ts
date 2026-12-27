@@ -68,11 +68,11 @@ const expectBroken = async (reason: string) => {
 };
 
 describe("the request to the feed", () => {
-	it("names nobody and gives up after 45 seconds", async () => {
+	it("names nobody and gives up after 100 seconds", async () => {
 		const { signal } = new AbortController();
 		const timeout = spyOn(AbortSignal, "timeout").mockReturnValue(signal);
 		await ask({ headers: { Cookie: "a=b", "User-Agent": "visitor" } });
-		expect(timeout.mock.calls).toEqual([[45_000]]);
+		expect(timeout.mock.calls).toEqual([[100_000]]);
 		expect(upstream.mock.calls).toEqual([
 			[
 				"https://api.events.ccc.de/congress/2026/schedule.v2.json",
@@ -131,7 +131,7 @@ describe("the hosting configuration", () => {
 	});
 
 	it("lets the function outlast its wait for the feed", () => {
-		expect(config.functions["api/sessions.ts"].maxDuration).toBe(60);
+		expect(config.functions["api/sessions.ts"].maxDuration).toBe(120);
 	});
 
 	it("lets browsers keep an asset, or its absence, for an hour", () => {

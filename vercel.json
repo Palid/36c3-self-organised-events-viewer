@@ -7,7 +7,7 @@
 	"buildCommand": "bun run build && (bun run snapshot || true)",
 	"outputDirectory": "dist",
 	"functions": {
-		"api/sessions.ts": { "maxDuration": 60 }
+		"api/sessions.ts": { "maxDuration": 120 }
 	},
 	"rewrites": [
 		{ "source": "/((?!api/|assets/)[^.]*)", "destination": "/index.html" }

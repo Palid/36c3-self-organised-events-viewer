@@ -4,7 +4,7 @@ import { toPayload } from "./adapter";
 const FEED_URL = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
 
 const KEEP_MS = 60_000;
-const GIVE_UP_AFTER_MS = 45_000;
+const GIVE_UP_AFTER_MS = 100_000;
 
 interface Answer {
 	status: number;
