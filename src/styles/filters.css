@@ -18,9 +18,9 @@
 .filters__row {
 	display: flex;
 	align-items: center;
-	gap: 12px;
+	gap: 8px;
 	min-height: 38px;
-	padding: 0 12px;
+	padding: 0 10px 0 12px;
 	cursor: pointer;
 }
 
@@ -35,20 +35,10 @@
 }
 
 .filters__count {
+	/* Leaves "Self-organized" on one line beside a count of three digits. */
+	margin-left: -5px;
 	color: var(--muted);
 	font-variant-numeric: tabular-nums;
-}
-
-/* "Self-organized" leaves little room, so a count of three digits comes closer and runs a little into the row's padding. */
-.filter-type .filters__name {
-	flex: 1 1 auto;
-}
-
-.filter-type .filters__count {
-	flex-shrink: 99999;
-	min-width: calc(3ch - 9px);
-	margin-left: -8px;
-	text-align: end;
 }
 
 .filter-facets {
@@ -120,11 +110,7 @@
 	line-height: 1.25;
 }
 
-/* A third digit runs into the gap, so that the name keeps its line breaks. */
 .filter-facets__option .filters__count {
-	display: flex;
-	justify-content: flex-end;
-	max-width: 1.125rem;
 	font-variant-numeric: normal;
 }
 

@@ -384,7 +384,7 @@ async function expectSidebar(
 		],
 		[
 			side.getByText("English"),
-			[58, 232.2, null, 22.4],
+			[54, 232.2, null, 22.4],
 			letters(16, 400, DARK.ink),
 		],
 		[side.getByText("44"), null, letters(16, 400, DARK.muted)],
@@ -397,8 +397,8 @@ async function expectSidebar(
 		[checkbox(side, /^Assembly/), [24, 433.8, 22, 22], fill(GREEN)],
 		[checkbox(side, /^Self-organized/), [24, 473.8, 22, 22], fill(GREEN)],
 		[checkbox(side, /^Other ?4/), [24, 513.8, 22, 22], fill(GREEN)],
-		[side.locator(".citizen").nth(0), [58, 391.8, 26, 26]],
-		[side.locator(".citizen").nth(3), [58, 511.8, 26, 26]],
+		[side.locator(".citizen").nth(0), [54, 391.8, 26, 26]],
+		[side.locator(".citizen").nth(3), [54, 511.8, 26, 26]],
 		[side.locator(".filter-facets"), [12, 560.8, 224, 169]],
 		[side.locator(".filter-facets"), null, edge("top", 1, DARK.line)],
 		[facet("Duration"), [12, 569.8, 224, 40]],
@@ -1334,7 +1334,7 @@ test.describe("desktop, 1440 by 1000", () => {
 			[/^Art, Culture and Beauty ?6$/, 795.8, TRACKS.art, false],
 			[/^Ethics, Society and Politics ?9$/, 847.8, TRACKS.ethics, false],
 			[/^Science ?4$/, 892.8, TRACKS.science, false],
-			[/^Security and Hacking ?6$/, 937.8, TRACKS.security, true],
+			[/^Security and Hacking ?6$/, 930.8, TRACKS.security, true],
 		];
 		for (const [name, top, colour, ticked] of swatches) {
 			await expectLook([
@@ -2473,7 +2473,7 @@ test.describe("phone, 390 by 844", () => {
 			[checkbox(sheet, /^Other ?2/), [16, 249.4, 22, 22], ticked],
 			[
 				sheet.getByText("English"),
-				[50, 161.2, null, 22.4],
+				[46, 161.2, null, 22.4],
 				letters(16, 400, ink),
 			],
 			[sheet.getByText("44"), null, letters(16, 400, muted)],
@@ -2486,7 +2486,7 @@ test.describe("phone, 390 by 844", () => {
 			[checkbox(sheet, /^Assembly/), [16, 373.8, 22, 22], ticked],
 			[checkbox(sheet, /^Self-organized/), [16, 417.8, 22, 22], ticked],
 			[checkbox(sheet, /^Other ?4/), [16, 461.8, 22, 22], ticked],
-			[sheet.locator(".citizen").nth(0), [50, 327.8, 26, 26]],
+			[sheet.locator(".citizen").nth(0), [46, 327.8, 26, 26]],
 			[face(sheet), null, { fill: rgb(GREEN), stroke: rgb(NEAR_BLACK) }],
 			[
 				sheet.locator(".filter-facets"),
