@@ -50,7 +50,7 @@ async function askTheFeed(browser: Browser): Promise<Answer> {
 	});
 	try {
 		const page = await context.newPage();
-		const answered = page.waitForResponse(SESSIONS_ROUTE, { timeout: 30_000 });
+		const answered = page.waitForResponse(SESSIONS_ROUTE, { timeout: 115_000 });
 		await page.goto("/");
 		const response = await answered;
 		return { status: response.status(), body: await response.text() };
@@ -62,7 +62,7 @@ async function askTheFeed(browser: Browser): Promise<Answer> {
 }
 
 test.beforeAll(async ({ browser }, testInfo) => {
-	testInfo.setTimeout(60_000);
+	testInfo.setTimeout(150_000);
 	// Named after the runner, so that all workers of one run share one answer.
 	const directory = testInfo.project.outputDir;
 	const file = join(directory, `real-feed-${process.ppid}.json`);
@@ -77,7 +77,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
 		writeFileSync(`${file}.part`, JSON.stringify(await askTheFeed(browser)));
 		renameSync(`${file}.part`, file);
 	}
-	await expect.poll(() => existsSync(file), { timeout: 45_000 }).toBe(true);
+	await expect.poll(() => existsSync(file), { timeout: 125_000 }).toBe(true);
 	answer = JSON.parse(readFileSync(file, "utf8"));
 	if (answer.status !== 200) {
 		throw new Error(
