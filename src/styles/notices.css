@@ -144,7 +144,8 @@
 	}
 
 	.data-notice__line {
-		padding: 4px 16px;
+		padding: 4px calc(16px + env(safe-area-inset-right)) 4px
+			calc(16px + env(safe-area-inset-left));
 	}
 
 	.data-footer__button {
