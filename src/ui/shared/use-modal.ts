@@ -16,6 +16,8 @@ document.addEventListener(
 	true,
 );
 
+export const clickedButton = (): HTMLElement | null => clicked;
+
 function focusList(): void {
 	const list = document.querySelector("main");
 	if (list === null) return;
@@ -25,6 +27,22 @@ function focusList(): void {
 	list.addEventListener("blur", () => list.removeAttribute("tabindex"), {
 		once: true,
 	});
+}
+
+export function returnFocus(
+	opener: HTMLElement | null,
+	findOpener?: () => HTMLElement | null,
+): void {
+	if (opener?.isConnected) {
+		opener.focus({ preventScroll: true });
+		return;
+	}
+	const control = findOpener?.();
+	if (!control) {
+		focusList();
+		return;
+	}
+	control.focus();
 }
 
 export function useModal(
@@ -71,13 +89,7 @@ export function useModal(
 			dialog.removeEventListener("mouseup", onMouseUp);
 			dialog.removeEventListener("click", onClick);
 			dialog.close();
-			if (opener?.isConnected) {
-				opener.focus({ preventScroll: true });
-				return;
-			}
-			const control = latestFindOpener.current?.();
-			if (control) control.focus();
-			else focusList();
+			returnFocus(opener, latestFindOpener.current);
 		};
 	}, [open]);
 

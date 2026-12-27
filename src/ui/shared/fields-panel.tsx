@@ -13,7 +13,7 @@ import {
 	searchOnlyTableFields,
 	toggleFieldUse,
 } from "../../state/store";
-import { useModal } from "./use-modal";
+import { clickedButton, returnFocus, useModal } from "./use-modal";
 
 export function FieldsPanel() {
 	if (!fieldsPanelOpen.value) return null;
@@ -27,7 +27,7 @@ function DesktopPanel() {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") closeFieldsPanel();
 		};
-		const opener = document.activeElement;
+		const opener = clickedButton();
 		const onFocusIn = ({ target }: FocusEvent) => {
 			if (!(target instanceof Element) || target === opener) return;
 			if (target.closest(".fields-panel, [data-opens-fields]")) return;
@@ -40,6 +40,11 @@ function DesktopPanel() {
 			document.removeEventListener("keydown", onKeyDown);
 			document.removeEventListener("focusin", onFocusIn);
 			dialog?.close();
+			const focused = document.activeElement;
+			// WebKit leaves the focus in the closed dialog. Focus that has already moved on stays where the visitor put it.
+			if (focused === document.body || dialog?.contains(focused)) {
+				returnFocus(opener);
+			}
 		};
 	}, []);
 
