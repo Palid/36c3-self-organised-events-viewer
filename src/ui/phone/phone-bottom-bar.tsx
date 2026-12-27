@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { openFilters, searchText, setSearch } from "../../state/store";
 import { CloseIcon, SearchIcon } from "../shared/icons";
+import { useSearchField } from "../shared/use-search-field";
 
 // Leaving the field closes the on-screen keyboard. Without a new place for the focus, WebKit starts again at the top of the page.
 function showResults(input: HTMLInputElement) {
@@ -18,7 +19,7 @@ function showResults(input: HTMLInputElement) {
 
 export function PhoneBottomBar() {
 	const bar = useRef<HTMLElement>(null);
-	const input = useRef<HTMLInputElement>(null);
+	const input = useSearchField();
 	const [covered, setCovered] = useState(0);
 
 	// The on-screen keyboard shrinks only the visual viewport, so the bar would stay behind it.

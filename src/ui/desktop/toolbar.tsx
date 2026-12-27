@@ -1,4 +1,3 @@
-import { useRef } from "preact/hooks";
 import { scopeLabel } from "../../core/summaries";
 import {
 	activeFields,
@@ -19,9 +18,10 @@ import {
 	StarIcon,
 	ThemeIcon,
 } from "../shared/icons";
+import { useSearchField } from "../shared/use-search-field";
 
 export function Toolbar() {
-	const input = useRef<HTMLInputElement>(null);
+	const input = useSearchField();
 	return (
 		<div class="toolbar">
 			<div class="toolbar__search">
