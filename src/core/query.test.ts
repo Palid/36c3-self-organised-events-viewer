@@ -403,6 +403,14 @@ describe("groupForList", () => {
 		]);
 	});
 
+	it("says earlier today only while the day is not over", () => {
+		const list = [make("over", { start: at("10:00") })];
+		const note = (dayOver: boolean) =>
+			groupForList(list, now, { dayOver })[0]?.note;
+		expect(note(false)).toBe("earlier today");
+		expect(note(true)).toBe("");
+	});
+
 	it("shows one minute until sessions that are about to start", () => {
 		const soon = make("soon", { start: new Date(now.getTime() + 20_000) });
 		expect(groupForList([soon], now)[0]?.note).toBe("in 1 min");

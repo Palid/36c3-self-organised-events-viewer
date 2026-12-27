@@ -134,6 +134,9 @@ export const listGroups: ReadonlySignal<Group[]> = computed(() =>
 	groupForList(query.value.visible, now.value, {
 		first: layout.value === "desktop" ? 4 : 3,
 		expanded: nowExpanded.value || looking.value,
+		dayOver: schedule.value?.days.some(
+			({ index, end }) => index === day.value && end <= now.value,
+		),
 	}),
 );
 export const activeSort: ReadonlySignal<Sort> = computed(() =>

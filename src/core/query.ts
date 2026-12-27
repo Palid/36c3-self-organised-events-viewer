@@ -168,9 +168,13 @@ const DROP_IN = 120;
 export const groupForList = (
 	sessions: Session[],
 	now: Date,
-	options: { first?: number; expanded?: boolean } = {},
+	options: {
+		first?: number;
+		expanded?: boolean;
+		dayOver?: boolean | undefined;
+	} = {},
 ): Group[] => {
-	const { first = 4, expanded = false } = options;
+	const { first = 4, expanded = false, dayOver = false } = options;
 	const sorted = sessions.toSorted(byStart);
 	// Most time left first, because you can still catch those; day-long sessions go last.
 	const live = sorted
@@ -210,7 +214,7 @@ export const groupForList = (
 		groups.push({
 			id: "over",
 			heading: "Finished",
-			note: "earlier today",
+			note: dayOver ? "" : "earlier today",
 			sessions: over,
 			more: 0,
 		});

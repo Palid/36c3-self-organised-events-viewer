@@ -529,6 +529,19 @@ describe("list groups", () => {
 			note: "in 5 min",
 		});
 	});
+
+	test("says earlier today until the day shown is over", () => {
+		load([finished, tomorrow]);
+		store.filters.value = { ...DEFAULT_FILTERS, showFinished: true };
+		const note = () => store.listGroups.value.at(-1)?.note;
+		store.now.value = at("05:59", "2026-12-28");
+		expect(note()).toBe("earlier today");
+		store.now.value = at("06:00", "2026-12-28");
+		expect(note()).toBe("");
+		store.day.value = 2;
+		store.now.value = at("13:00", "2026-12-28");
+		expect(note()).toBe("earlier today");
+	});
 });
 
 describe("table groups", () => {
