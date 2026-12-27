@@ -84,12 +84,18 @@ export function useModal(
 		dialog.addEventListener("mousedown", onMouseDown);
 		dialog.addEventListener("mouseup", onMouseUp);
 		dialog.addEventListener("click", onClick);
+		// WebKit lets the focus move from a modal dialog into another one below it.
+		const below = document.querySelectorAll<HTMLDialogElement>(
+			"dialog[open]:not([inert])",
+		);
 		dialog.showModal();
+		for (const layer of below) layer.inert = true;
 		return () => {
 			dialog.removeEventListener("cancel", onCancel);
 			dialog.removeEventListener("mousedown", onMouseDown);
 			dialog.removeEventListener("mouseup", onMouseUp);
 			dialog.removeEventListener("click", onClick);
+			for (const layer of below) layer.inert = false;
 			dialog.close();
 			returnFocus(opener, latestFindOpener.current);
 		};
