@@ -6,6 +6,7 @@ import { readLastGood, writeLastGood } from "./last-good";
 
 const REFRESH_EVERY = 5 * 60_000;
 const RETRY_ON_RETURN_AFTER = 60_000;
+const GIVE_UP_AFTER = 30_000;
 const OLD_AFTER = 10 * 60_000;
 const SECOND_CHECK_AFTER = 5_000;
 const RELOAD_AT_MOST_EVERY = 10 * 60_000;
@@ -31,14 +32,19 @@ function generatedAt(headers: Headers): Date {
 }
 
 async function fetchSessions(): Promise<Answer | DataProblem> {
+	const limit = new AbortController();
+	setTimeout(() => limit.abort(), GIVE_UP_AFTER);
 	let response: Response;
 	let body: string;
 	try {
-		response = await fetch("/api/sessions", { cache: "no-cache" });
+		response = await fetch("/api/sessions", {
+			cache: "no-cache",
+			signal: limit.signal,
+		});
 		// The connection can also drop here, halfway through the body.
 		body = await response.text();
 	} catch {
-		return "offline";
+		return limit.signal.aborted ? "failed" : "offline";
 	}
 	const { headers } = response;
 	if (response.status === 429 || headers.has("x-vercel-mitigated")) {
@@ -62,36 +68,40 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 	};
 }
 
-async function check(): Promise<DataProblem | "old" | null> {
-	const answer = await fetchSessions();
-	if (typeof answer === "string") return answer;
-
-	const { body, payload, etag, dataAt } = answer;
+function apply({ body, payload, etag, dataAt }: Answer): boolean {
+	// Another location of the CDN can still hold an older copy than the one shown.
+	if (dataAt.getTime() < Number(dataStatus.value.dataAt)) return false;
 	batch(() => {
 		if (etag === "" || etag !== appliedEtag) {
 			schedule.value = reviveSchedule(payload);
 			appliedEtag = etag;
-			// Not awaited: slow storage must not hold up the next refresh.
-			writeLastGood(body, etag, dataAt);
 		}
 		dataStatus.value = { ...dataStatus.value, phase: "ready", dataAt };
 	});
-	return isOld(dataAt) ? "old" : null;
+	// Not awaited: slow storage must not hold up the next refresh.
+	writeLastGood(body, etag, dataAt);
+	return true;
+}
+
+function report(problem: DataProblem | null): void {
+	dataStatus.value = {
+		...dataStatus.value,
+		phase: schedule.value === null ? "failed" : "ready",
+		problem,
+	};
 }
 
 async function refresh(): Promise<void> {
 	lastAttempt = Date.now();
-	let result = await check();
-	if (result === "old") {
+	let answer = await fetchSessions();
+	if (typeof answer !== "string" && isOld(answer.dataAt)) {
+		apply(answer);
 		// The CDN answers with its old copy first and fetches a new one meanwhile.
 		await new Promise((resolve) => setTimeout(resolve, SECOND_CHECK_AFTER));
-		result = await check();
+		answer = await fetchSessions();
 	}
-	dataStatus.value = {
-		...dataStatus.value,
-		phase: schedule.value === null ? "failed" : "ready",
-		problem: result === "old" ? "failed" : result,
-	};
+	if (typeof answer === "string") report(answer);
+	else if (apply(answer)) report(isOld(answer.dataAt) ? "failed" : null);
 }
 
 export function refreshData(): Promise<void> {

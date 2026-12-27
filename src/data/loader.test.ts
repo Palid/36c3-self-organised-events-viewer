@@ -23,7 +23,7 @@ const partial: Payload = {
 	skipped: [{ label: "Broken entry", reason: "no start time" }],
 };
 
-type Reply = () => Response | Promise<Response>;
+type Reply = (signal: AbortSignal) => Response | Promise<Response>;
 
 const ago = (ms: number) => new Date(Date.now() - ms);
 
@@ -36,6 +36,12 @@ const good =
 		new Response(JSON.stringify(data), {
 			headers: { etag, "x-generated-at": ago(age).toISOString() },
 		});
+const answered = (from: Reply) =>
+	from(new AbortController().signal) as Response;
+const untilAborted: Reply = (signal) =>
+	new Promise((_, reject) => {
+		signal.addEventListener("abort", () => reject(signal.reason));
+	});
 const offline: Reply = () => Promise.reject(new TypeError("Failed to fetch"));
 const challenge: Reply = () =>
 	new Response("<html>", {
@@ -120,14 +126,21 @@ const refresh = async (next: Reply) => {
 	await settle();
 	return done;
 };
+const refreshLater = async (next: Reply) => {
+	reply = next;
+	loader.refreshData();
+	await settle();
+};
 const show = async (visibilityState: string) => {
 	page.visibilityState = visibilityState;
 	page.dispatchEvent(new Event("visibilitychange"));
 	await settle();
 };
 const keepCopy = (etag: string, age: number) => {
-	stored.set("/api/sessions", good(etag, { age })() as Response);
+	stored.set("/api/sessions", answered(good(etag, { age })));
 };
+const keptTime = () =>
+	stored.get("/api/sessions")?.headers.get("x-generated-at");
 const keptEtag = () => stored.get("/api/sessions")?.headers.get("etag");
 
 beforeEach(async () => {
@@ -156,8 +169,10 @@ beforeEach(async () => {
 	replace("window", device);
 	reload = jest.fn();
 	replace("location", { reload });
-	fetching = spyOn(globalThis, "fetch").mockImplementation((async () =>
-		reply()) as never) as never;
+	fetching = spyOn(globalThis, "fetch").mockImplementation((async (
+		_: string,
+		{ signal }: { signal: AbortSignal },
+	) => reply(signal)) as never) as never;
 
 	// The loader remembers what it applied, so every test gets a new one.
 	loader = await import(`./loader?copy=${copies++}`);
@@ -173,7 +188,7 @@ describe("startData", () => {
 	it("loads the sessions on the first visit and keeps a copy", async () => {
 		await start(good('"a"'));
 		expect(fetching.mock.calls).toEqual([
-			["/api/sessions", { cache: "no-cache" }],
+			["/api/sessions", { cache: "no-cache", signal: expect.any(AbortSignal) }],
 		]);
 		expect(schedule.value).toEqual(reviveSchedule(payload));
 		expect(dataStatus.value).toEqual({
@@ -183,9 +198,7 @@ describe("startData", () => {
 		});
 		expect(keptEtag()).toBe('"a"');
 		expect(await stored.get("/api/sessions")?.json()).toEqual(sample);
-		expect(stored.get("/api/sessions")?.headers.get("x-generated-at")).toBe(
-			START.toISOString(),
-		);
+		expect(keptTime()).toBe(START.toISOString());
 	});
 
 	it("shows the last good copy before the answer arrives", async () => {
@@ -200,15 +213,16 @@ describe("startData", () => {
 		expect(fetching).toHaveBeenCalledTimes(1);
 	});
 
-	it("does not replace the copy when the server has the same data", async () => {
+	it("updates only the time of the copy when the server has the same data", async () => {
 		keepCopy('"a"', 30 * MINUTE);
-		const copy = stored.get("/api/sessions");
 		const shown: unknown[] = [];
 		const stop = schedule.subscribe((value) => shown.push(value));
 		await start(good('"a"'));
 		stop();
 		expect(shown).toHaveLength(2);
-		expect(stored.get("/api/sessions")).toBe(copy as Response);
+		expect(keptEtag()).toBe('"a"');
+		expect(keptTime()).toBe(START.toISOString());
+		expect(await stored.get("/api/sessions")?.json()).toEqual(sample);
 		expect(dataStatus.value.dataAt).toEqual(START);
 	});
 
@@ -262,6 +276,108 @@ describe("an answer", () => {
 	])("with %s counts as made now", async (_, headers) => {
 		await start(() => new Response(JSON.stringify(payload), { headers }));
 		expect(dataStatus.value.dataAt).toEqual(START);
+	});
+});
+
+describe("an answer older than the data on screen", () => {
+	const older = (age: number) => good('"b"', { data: partial, age });
+
+	it("changes neither the data, the status nor the copy", async () => {
+		await start(good('"a"'));
+		await refresh(offline);
+		const before = schedule.value;
+		const status = dataStatus.value;
+		await refresh(older(1));
+		expect(schedule.value).toBe(before);
+		expect(dataStatus.value).toBe(status);
+		expect(keptEtag()).toBe('"a"');
+		expect(keptTime()).toBe(START.toISOString());
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(3);
+	});
+
+	it("does not replace a newer stored copy", async () => {
+		keepCopy('"a"', MINUTE);
+		await start(older(MINUTE + 1));
+		expect(schedule.value?.skipped).toEqual([]);
+		expect(dataStatus.value.dataAt).toEqual(ago(MINUTE));
+		expect(keptEtag()).toBe('"a"');
+	});
+
+	it("is applied when it is exactly as old", async () => {
+		await start(good('"a"'));
+		await refresh(older(0));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+	});
+
+	it("is followed by the second check when it is over 10 minutes old", async () => {
+		await start(good('"a"'));
+		const before = schedule.value;
+		await refreshLater(older(20 * MINUTE));
+		expect(schedule.value).toBe(before);
+		reply = older(0);
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(3);
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+	});
+
+	it("keeps the status when the second one is older too", async () => {
+		await start(good('"a"'));
+		const status = dataStatus.value;
+		await refreshLater(older(20 * MINUTE));
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(3);
+		expect(dataStatus.value).toBe(status);
+	});
+});
+
+describe("a stalled connection", () => {
+	const STALLS: [string, Reply][] = [
+		["before the answer", untilAborted],
+		[
+			"halfway through the answer",
+			(signal) =>
+				new Response(
+					new ReadableStream({
+						start: (controller) => {
+							signal.addEventListener("abort", () =>
+								controller.error(signal.reason),
+							);
+						},
+					}),
+				),
+		],
+	];
+
+	it.each(STALLS)("%s is a failure after 30 seconds", async (_, stalled) => {
+		await start(stalled);
+		await pass(30 * SECOND - 1);
+		expect(dataStatus.value.phase).toBe("loading");
+		await pass(1);
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem: "failed",
+		});
+		reply = good('"a"');
+		loader.retryData();
+		await settle();
+		expect(fetching).toHaveBeenCalledTimes(2);
+		expect(dataStatus.value.phase).toBe("ready");
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it("keeps good data", async () => {
+		await start(good('"a"'));
+		const before = schedule.value;
+		await refreshLater(untilAborted);
+		await pass(30 * SECOND);
+		expect(schedule.value).toBe(before);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: START,
+			problem: "failed",
+		});
 	});
 });
 
@@ -356,7 +472,7 @@ describe("refreshing", () => {
 		const first = loader.refreshData();
 		expect(loader.refreshData()).toBe(first);
 		expect(fetching).toHaveBeenCalledTimes(1);
-		answer(good('"a"')() as Response);
+		answer(answered(good('"a"')));
 		await settle();
 		await first;
 		await refresh(good('"a"'));
