@@ -114,6 +114,10 @@ describe("a request the function does not answer", () => {
 });
 
 describe("the hosting configuration", () => {
+	it("runs the function on Fluid compute", () => {
+		expect(config.fluid).toBe(true);
+	});
+
 	it("lets the function outlast its wait for the feed", () => {
 		expect(config.functions["api/sessions.ts"].maxDuration).toBe(60);
 	});
