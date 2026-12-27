@@ -29,6 +29,7 @@ export interface EmptyInput {
 	foundElsewhere: number;
 	gridHeight: number;
 	gridMatches: number;
+	listAddsFinished: boolean;
 	cardGroups: number | null;
 	roomsChosen: boolean;
 	otherDay: number | null;
@@ -59,6 +60,9 @@ const nothing = (text: string, action: string, fix: EmptyFix): EmptyState => ({
 export const emptyState = (input: EmptyInput): EmptyState | null => {
 	const { grid, day, visible, gridHeight, gridMatches, cardGroups } = input;
 	const { hiddenByFilters, foundElsewhere, otherDay } = input;
+	const showList = input.listAddsFinished
+		? "Show the list with finished sessions"
+		: "Show the list";
 	if ((cardGroups ?? (grid ? gridMatches : visible)) > 0) return null;
 	if (input.phase === "empty" && otherDay !== null)
 		return nothing(
@@ -75,13 +79,13 @@ export const emptyState = (input: EmptyInput): EmptyState | null => {
 				)
 			: nothing(
 					`The main halls have no sessions on Day ${day}.`,
-					"Show the list",
+					showList,
 					"show-list",
 				);
 	if (visible > 0)
 		return nothing(
 			"None of the sessions that match is in the main halls.",
-			"Show the list",
+			showList,
 			"show-list",
 		);
 	if (hiddenByFilters > 0)

@@ -11,6 +11,7 @@ import {
 	daySessions,
 	gridMatches,
 	layout,
+	listAddsFinished,
 	now,
 	planCardGroups,
 	planRooms,
@@ -91,6 +92,7 @@ const currentEmptyState = () =>
 		gridMatches: gridMatches.value.filter((s) =>
 			planRooms.value.includes(s.room),
 		).length,
+		listAddsFinished: listAddsFinished.value,
 		cardGroups:
 			layout.value === "phone" && view.value === "plan"
 				? planCardGroups.value.length

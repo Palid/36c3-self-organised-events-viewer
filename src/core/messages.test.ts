@@ -31,6 +31,7 @@ const nothingVisible: EmptyInput = {
 	foundElsewhere: 0,
 	gridHeight: 0,
 	gridMatches: 0,
+	listAddsFinished: false,
 	cardGroups: null,
 	roomsChosen: false,
 	otherDay: 3,
@@ -126,6 +127,16 @@ describe("emptyState", () => {
 		expect(empty({ ...grid, roomsChosen: true })).toEqual(noneInChosenRooms);
 		expect(empty(grid)).toEqual(noneInMainHalls);
 		expect(empty({ roomsChosen: true })).toEqual(hidesEverything);
+	});
+
+	it("says when the list will also show finished sessions", () => {
+		const grid = { grid: true, listAddsFinished: true };
+		const action = "Show the list with finished sessions";
+		expect(empty(grid)).toEqual({ ...noneInMainHalls, action });
+		expect(empty({ ...grid, gridHeight: 100, visible: 1 })).toEqual({
+			...noMatchInMainHalls,
+			action,
+		});
 	});
 
 	it("says nothing while the phone's Fahrplan has cards", () => {

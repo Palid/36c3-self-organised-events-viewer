@@ -627,7 +627,9 @@ test.describe("fahrplan", () => {
 
 			await search(page).fill("Hacking LLMs for Feminism");
 			await expectReason(page, reason);
-			await main(page).getByRole("button", { name: "Show the list" }).click();
+			await main(page)
+				.getByRole("button", { name: "Show the list", exact: true })
+				.click();
 			await expect(viewButton(page, "List")).toHaveAttribute(
 				"aria-pressed",
 				"true",
@@ -645,7 +647,9 @@ test.describe("fahrplan", () => {
 				page,
 				"None of the sessions that match is in the main halls.",
 			);
-			await main(page).getByRole("button", { name: "Show the list" }).click();
+			await main(page)
+				.getByRole("button", { name: "Show the list with finished sessions" })
+				.click();
 			await expect(groupHeadings(page)).toHaveText(["Finished"]);
 			await expect(titles(page).first()).toBeFocused();
 		});
@@ -662,7 +666,9 @@ test.describe("fahrplan", () => {
 				"None of the sessions that match is in the main halls.",
 			);
 
-			await main(page).getByRole("button", { name: "Show the list" }).click();
+			await main(page)
+				.getByRole("button", { name: "Show the list", exact: true })
+				.click();
 			await page
 				.getByRole("button", { name: /^Save: Frikadellendiplom/ })
 				.click();

@@ -980,18 +980,22 @@ describe("showing the list instead of the Fahrplan", () => {
 
 	test("includes finished sessions when every match is finished", () => {
 		load([lounge]);
+		expect(store.listAddsFinished.value).toBe(true);
 		store.showList();
+		expect(store.listAddsFinished.value).toBe(false);
 		expect(shown()).toEqual(["list", true, ["lounge"]]);
 	});
 
 	test("keeps finished sessions hidden while another one matches", () => {
 		load([lounge, make("next", { room: "lounge", start: at("13:00") })]);
+		expect(store.listAddsFinished.value).toBe(false);
 		store.showList();
 		expect(shown()).toEqual(["list", false, ["next"]]);
 	});
 
 	test("changes no filter when nothing matches", () => {
 		load([{ ...lounge, languages: ["de"] }]);
+		expect(store.listAddsFinished.value).toBe(false);
 		store.showList();
 		expect(shown()).toEqual(["list", false, []]);
 	});

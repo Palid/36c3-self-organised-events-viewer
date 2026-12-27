@@ -165,6 +165,10 @@ export const gridMatches: ReadonlySignal<Session[]> = computed(() =>
 		? query.value.visible
 		: daySessions.value.filter((s) => passesFilters(s, activeFilters.value)),
 );
+// The grid counts finished sessions as matches, and the List would hide them.
+export const listAddsFinished: ReadonlySignal<boolean> = computed(
+	() => gridMatches.value.length > 0 && query.value.visible.length === 0,
+);
 export const planCardGroups: ReadonlySignal<Group[]> = computed(() =>
 	groupForTable(
 		query.value.visible.filter((s) => planRooms.value.includes(s.room)),
@@ -274,10 +278,7 @@ export function setView(next: View): void {
 
 export function showList(): void {
 	batch(() => {
-		// The grid counts finished sessions as matches, and the List would hide them.
-		if (gridMatches.value.length > 0 && query.value.visible.length === 0) {
-			setShowFinished(true);
-		}
+		if (listAddsFinished.value) setShowFinished(true);
 		setView("list");
 	});
 }
