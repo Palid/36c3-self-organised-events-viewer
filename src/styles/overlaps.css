@@ -26,9 +26,13 @@
 	font-weight: 700;
 }
 
+/*
+ * In the oldest supported browsers a container is a stacking context too, so a star inside one must share it with the cover it is raised above.
+ * The whole block is therefore the container in the Fahrplan grid, and its limits add the 16px beside the line with the star.
+ */
 .list-view__line,
 .table-view__title,
-.plan-block__head,
+.plan-block,
 .phone-list__meta,
 .phone-condensed__meta,
 .phone-plan__meta {
@@ -64,6 +68,13 @@
 	}
 }
 
+@container (max-width: calc(14rem + 15px)) {
+	.plan-block .overlap-mark__words {
+		position: absolute;
+		clip-path: inset(50%);
+	}
+}
+
 @container (min-width: 23rem) {
 	.list-view__line .is-clash .overlap-mark__rest {
 		position: static;
@@ -77,7 +88,7 @@
 }
 
 /* Side by side with other sessions a block has only room for the icon and the star. */
-@container (max-width: 4rem) {
+@container (max-width: calc(4rem + 16px)) {
 	.plan-block .overlap-mark {
 		margin-left: 0;
 	}
@@ -89,7 +100,7 @@
 }
 
 /* In the narrowest lanes the icon moves to the edge, so that the star stays inside the block. */
-@container (max-width: 2.5rem) {
+@container (max-width: calc(2.5rem + 16px)) {
 	.plan-block .overlap-mark {
 		margin: 0 -5px 0 -8px;
 	}

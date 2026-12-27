@@ -10,7 +10,7 @@ import {
 } from "./support/app";
 
 // The oldest supported browsers are Safari 16.4, Chrome and Edge 111, and Firefox 115.
-// This suite takes away the built-ins that at least one of them lacks. It covers scripts only: a browser cannot forget CSS.
+// This suite takes away the built-ins that at least one of them lacks. A browser cannot forget CSS, so of the styles it covers only what it can bring back: the layout containment of size containers.
 const NEWER: Record<string, string[]> = {
 	"": [
 		"AsyncDisposableStack",
@@ -176,6 +176,45 @@ test.describe("without the built-ins that the oldest supported browsers lack", (
 			await expect(opener(page, TALK)).toBeVisible();
 		}
 	});
+});
+
+test("with layout containment on every size container, the star and the block of the Fahrplan grid both take clicks", async ({
+	page,
+}) => {
+	test.skip(isPhone(page), "the phone has cards");
+	await fixClock(page, NOON);
+	await mockSessions(page, sample);
+	await openApp(page, "?view=plan");
+	await expect(opener(page, TALK)).toBeVisible();
+	const containers = await page.evaluate(() => {
+		let found = 0;
+		for (const sheet of document.styleSheets) {
+			for (const rule of [...sheet.cssRules]) {
+				if (!(rule instanceof CSSStyleRule)) continue;
+				if (!rule.style.containerType) continue;
+				sheet.insertRule(
+					`${rule.selectorText} { contain: layout; }`,
+					sheet.cssRules.length,
+				);
+				found++;
+			}
+		}
+		return found;
+	});
+	expect(containers).toBeGreaterThan(0);
+
+	const star = main(page).getByRole("button", {
+		name: `Save: ${TALK}`,
+		exact: true,
+	});
+	await star.click();
+	await expect(star).toHaveAttribute("aria-pressed", "true");
+	await expect(details(page)).toHaveCount(0);
+
+	await main(page).getByRole("article").filter({ hasText: TALK }).click();
+	await expect(
+		details(page).getByRole("heading", { level: 2, name: TALK }),
+	).toBeVisible();
 });
 
 test.describe("without JavaScript", () => {
