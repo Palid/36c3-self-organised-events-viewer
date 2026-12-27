@@ -82,6 +82,15 @@ describe("the list of fields", () => {
 		expect(keysOf(FIELDS.filter((f) => f.inHeadline))).toEqual(["language"]);
 	});
 
+	it("gives the type and the language their own filter sections", () => {
+		expect(
+			FIELDS.filter((f) => f.ownSection).map((f) => [f.key, f.ownSection]),
+		).toEqual([
+			["type", "types"],
+			["language", "languages"],
+		]);
+	});
+
 	it("has usable defaults", () => {
 		for (const list of Object.values(DEFAULT_FIELDS)) {
 			expect(list).not.toBeEmpty();
@@ -251,11 +260,14 @@ describe("cells and values", () => {
 describe("option order and swatches", () => {
 	const context = { tracks };
 
-	it("lists parts of the day, recordings and formats in a fixed order", () => {
+	it("lists parts of the day, lengths, recordings and formats in a fixed order", () => {
 		expect(
-			["date", "recording", "format"].map((key) => fieldByKey(key).options),
+			["date", "duration", "recording", "format"].map(
+				(key) => fieldByKey(key).options,
+			),
 		).toEqual([
 			["Before 12:00", "12:00 to 15:00", "15:00 to 18:00", "After 18:00"],
+			["Up to 30 min", "31 to 60 min", "61 min to 2 h", "Over 2 h"],
 			["Recorded", "Not recorded", "Not stated"],
 			["Talk", "Workshop", "Concert", "Ceremony", "Other"],
 		]);
