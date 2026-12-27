@@ -3,6 +3,9 @@ import { parseArgs } from "node:util";
 
 const root = join(import.meta.dir, "..");
 
+// The whole unit suite uses under a second of CPU time, and Stryker gives up on a mutant after about 5 seconds; this limit stops loops that Stryker no longer watches.
+const CPU_SECONDS = 10;
+
 const { positionals } = parseArgs({ allowPositionals: true });
 
 let sources: string[];
@@ -38,8 +41,22 @@ const stryker = Bun.spawn(
 		"--mutate",
 		sources.join(","),
 		"--commandRunner.command",
-		`bun test --feature=DEBUG --bail ${tests.map((path) => `./${path}`).join(" ")}`,
+		`ulimit -t ${CPU_SECONDS} && bun test --feature=DEBUG --bail ${tests.map((path) => `./${path}`).join(" ")}`,
 	],
-	{ cwd: root, stdio: ["inherit", "inherit", "inherit"] },
+	{ cwd: root, stdio: ["inherit", "inherit", "inherit"], detached: true },
 );
-process.exit(await stryker.exited);
+
+// Test processes caught in an endless loop outlive Stryker, so the whole group goes.
+function killGroup(): void {
+	try {
+		process.kill(-stryker.pid, "SIGKILL");
+	} catch {
+		// Nothing in the group is left to stop.
+	}
+}
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+	process.on(signal, killGroup);
+}
+const exitCode = await stryker.exited;
+killGroup();
+process.exit(exitCode);
