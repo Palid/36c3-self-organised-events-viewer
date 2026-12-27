@@ -569,8 +569,7 @@ test.describe("fahrplan", () => {
 		expect(await lookOf(page, "Celestial navigation")).toBe("outline");
 	});
 
-	test.fixme("says in words which blocks are finished or do not match", async ({
-		// The blocks do not carry the hidden status text yet.
+	test("says in words which blocks are finished or do not match", async ({
 		page,
 	}) => {
 		await open(page, "?view=plan", { time: AFTERNOON });
@@ -598,10 +597,7 @@ test.describe("fahrplan", () => {
 		await expect(details(page)).toHaveCount(0);
 	});
 
-	test.fixme("marks only the open session's button as current", async ({
-		// The Fahrplan grid does not set aria-current yet.
-		page,
-	}) => {
+	test("marks only the open session's button as current", async ({ page }) => {
 		await open(page, "?view=plan");
 		const current = main(page).locator('[aria-current="true"]');
 		await expect(current).toHaveCount(0);
