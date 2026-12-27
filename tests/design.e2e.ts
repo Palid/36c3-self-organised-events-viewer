@@ -11,8 +11,18 @@ import {
 	openApp,
 } from "./support/app";
 
-// Positions and sizes are x, y, width and height in CSS pixels; null leaves out what only the width of a text decides.
-type Box = [number | null, number | null, number | null, number | null];
+/**
+ * Linux gives every letter a whole number of pixels at normal screen density, macOS does not, so a short label is up
+ * to 2px wider or narrower there. Only values that follow from the width of a text get this tolerance, through
+ * `byText`; all others allow for rounding only.
+ */
+const TEXT_TOLERANCE = 2;
+const ROUNDING = 1;
+
+// Positions and sizes are x, y, width and height in CSS pixels; null leaves out what a longer text decides.
+type Size = number | { byText: number } | null;
+type Box = [Size, Size, Size, Size];
+type Look = [Locator, Box | null, Css?];
 type Css = Record<string, string | RegExp>;
 type Theme = "light" | "dark";
 
@@ -60,6 +70,8 @@ const FAKE_DEVS =
 	"Fake Devs, Real Threat: Disrupting the DPRK IT Worker Pipeline";
 
 const HOURS = [12, 13, 14, 15, 16, 17, 18, 19].map((hour) => `${hour}:00`);
+
+const check = expect.configure({ soft: true });
 
 const test = base.extend<{ ownHostOnly: undefined }>({
 	ownHostOnly: [
@@ -168,36 +180,97 @@ const frame = (width: number, colour: string): Css => ({
 });
 const pressed: Css = { ...fill(GREEN), color: rgb(NEAR_BLACK) };
 
-async function expectBox(locator: Locator, expected: Box): Promise<void> {
-	await expect
-		.poll(async () => {
-			const found = await locator.boundingBox();
-			if (!found) return "not on screen";
-			const seen = [found.x, found.y, found.width, found.height];
-			return expected.map((value, at) => {
-				const actual = seen[at] ?? Number.NaN;
-				if (value === null || Math.abs(actual - value) <= 1) return value;
-				return Math.round(actual * 10) / 10;
-			});
-		}, `x, y, width and height of ${locator}`)
-		.toEqual(expected);
+const byText = (size: number): Size => ({ byText: size });
+const wrong = (value: number, size: Size): boolean => {
+	if (size === null) return false;
+	if (typeof size === "number") return Math.abs(value - size) > ROUNDING;
+	return Math.abs(value - size.byText) > TEXT_TOLERANCE;
+};
+
+async function differences([locator, box, css = {}]: Look): Promise<string[]> {
+	if ((await locator.count()) === 0) return [`${locator}: not on screen`];
+	const found = await locator
+		.evaluate(
+			(element, properties) => {
+				const { x, y, width, height } = element.getBoundingClientRect();
+				const style = getComputedStyle(element);
+				return {
+					box: [x, y, width, height],
+					css: properties.map((name) => style.getPropertyValue(name)),
+				};
+			},
+			Object.keys(css),
+			{ timeout: 1000 },
+		)
+		.catch((error: Error) => error.message.split("\n")[0] ?? "");
+	if (typeof found === "string") return [`${locator}: ${found}`];
+	const boxes = (box ?? []).flatMap((size, at) => {
+		const value = found.box[at] ?? Number.NaN;
+		if (!wrong(value, size)) return [];
+		const expected = typeof size === "object" ? size?.byText : size;
+		const name = ["x", "y", "width", "height"][at];
+		return `${locator}: ${name} is ${value.toFixed(1)}, not ${expected?.toFixed(1)}`;
+	});
+	const styles = Object.entries(css).flatMap(([name, expected], at) => {
+		const value = found.css[at] ?? "";
+		const fits =
+			typeof expected === "string" ? value === expected : expected.test(value);
+		return fits ? [] : `${locator}: ${name} is ${value}, not ${expected}`;
+	});
+	return [...boxes, ...styles];
 }
 
-async function expectCss(locator: Locator, css: Css): Promise<void> {
-	for (const [property, value] of Object.entries(css)) {
-		await expect(locator).toHaveCSS(property, value);
-	}
+// Checks go on after a difference, so that one run lists them all. After the first one the screen has long settled.
+const settleTime = () => (base.info().errors.length === 0 ? 5000 : 1000);
+
+async function expectLook(parts: Look[]): Promise<void> {
+	await check
+		.poll(async () => (await Promise.all(parts.map(differences))).flat(), {
+			message: "differences from the design",
+			timeout: settleTime(),
+		})
+		.toEqual([]);
 }
 
-async function expectLook(parts: [Locator, Box | null, Css?][]): Promise<void> {
-	for (const [locator, box, css] of parts) {
-		if (box) await expectBox(locator, box);
-		if (css) await expectCss(locator, css);
-	}
+// Boxes beside each other, the same gap between them, the last one ending at a fixed place.
+async function expectRow(
+	end: number,
+	gap: number,
+	boxes: Locator[],
+): Promise<void> {
+	await check
+		.poll(
+			async () => {
+				const found = await Promise.all(
+					boxes.map((one) =>
+						one.boundingBox({ timeout: 500 }).catch(() => null),
+					),
+				);
+				const edges = found.map((box) => [
+					box?.x ?? Number.NaN,
+					(box?.x ?? Number.NaN) + (box?.width ?? Number.NaN),
+				]);
+				return edges.flatMap(([, right = Number.NaN], at) => {
+					const next = edges[at + 1]?.[0];
+					const wanted = next === undefined ? end : next - gap;
+					if (Math.abs(right - wanted) <= ROUNDING) return [];
+					return `${boxes[at]}: ends at ${right.toFixed(1)}, not ${wanted.toFixed(1)}`;
+				});
+			},
+			{
+				message: "edges and gaps of a row",
+				timeout: settleTime(),
+			},
+		)
+		.toEqual([]);
 }
+
+const expectBox = (locator: Locator, box: Box) => expectLook([[locator, box]]);
+const expectCss = (locator: Locator, css: Css) =>
+	expectLook([[locator, null, css]]);
 
 async function expectInOrder(scope: Locator, parts: string[]): Promise<void> {
-	await expect
+	await check
 		.poll(async () => {
 			const text = (await scope.textContent()) ?? "";
 			let from = 0;
@@ -272,7 +345,7 @@ async function expectSidebar(
 		// The design has no line about the data; it was added between the buttons and the drawing.
 		"70 sessions · data from 12:05",
 	]);
-	await expect(button(side, "Reset")).toHaveCount(reset ? 1 : 0);
+	await check(button(side, "Reset")).toHaveCount(reset ? 1 : 0);
 	const height = page.viewportSize()?.height ?? 0;
 	await expectLook([
 		[side, [0, 0, 248, height], fill(NEAR_BLACK)],
@@ -354,7 +427,7 @@ async function expectSidebar(
 		],
 	]);
 	for (const [at, colour] of Object.values(TYPES).entries()) {
-		await expect(side.locator(".citizen__body").nth(at)).toHaveCSS(
+		await check(side.locator(".citizen__body").nth(at)).toHaveCSS(
 			"fill",
 			rgb(colour),
 		);
@@ -381,31 +454,29 @@ async function expectBars(
 ): Promise<void> {
 	const { ink, muted, line, field, bg } = COLOURS[theme];
 	const search = page.getByRole("searchbox", { name: "Search sessions" });
+	const searchBar = main(page).locator(".toolbar__search");
 	const scope = main(page).getByTitle("Choose which fields search looks in");
 	const saved = button(page, /^Saved 3$/);
 	const jumps = jumpBar(page).getByRole("button");
-	const savedWidth = savedWord ? 125.6 : 57.6;
-	const savedLeft = right - 82 - savedWidth;
-	const viewsLeft = right - 24 - 222.3;
+	const themeButton = button(page, "Switch between light and dark");
+	const [list, table, plan] = ["List", "Table", "Fahrplan"].map((name) =>
+		button(views(page), name),
+	) as [Locator, Locator, Locator];
 	const state = (on: boolean) => (on ? pressed : CLEAR);
-	await expect(search).toHaveAttribute("placeholder", "Search sessions");
-	await expect(button(page, "Clear search")).toHaveCount(0);
-	await expect(scope).toHaveText("In 5 fields");
-	await expect(saved).toHaveText("Saved 3");
-	await expect(jumps).toHaveText(times);
-	await expect(jumps.first()).toHaveAttribute("aria-pressed", "true");
-	await expect(views(page).getByRole("button")).toHaveText([
+	await check(search).toHaveAttribute("placeholder", "Search sessions");
+	await check(button(page, "Clear search")).toHaveCount(0);
+	await check(scope).toHaveText("In 5 fields");
+	await check(saved).toHaveText("Saved 3");
+	await check(jumps).toHaveText(times);
+	await check(jumps.first()).toHaveAttribute("aria-pressed", "true");
+	await check(views(page).getByRole("button")).toHaveText([
 		"List",
 		"Table",
 		"Fahrplan",
 	]);
 	await expectLook([
 		[page.locator("html"), null, fill(bg)],
-		[
-			main(page).locator(".toolbar__search"),
-			[276, 24, savedLeft - 8 - 276, 50],
-			{ ...fill(field), ...frame(2, ink) },
-		],
+		[searchBar, [276, 24, null, 50], { ...fill(field), ...frame(2, ink) }],
 		[search, null, { ...letters(17, 400, ink), "padding-left": "48px" }],
 		[
 			scope,
@@ -414,17 +485,13 @@ async function expectBars(
 		],
 		[
 			saved,
-			[savedLeft, 24, savedWidth, 50],
+			[null, 24, byText(savedWord ? 125.6 : 57.6), 50],
 			{ ...letters(16, 700, ink), ...frame(2, ink), ...CLEAR },
 		],
-		[
-			button(page, "Switch between light and dark"),
-			[right - 74, 24, 50, 50],
-			{ color: rgb(ink) },
-		],
+		[themeButton, [right - 74, 24, 50, 50], { color: rgb(ink) }],
 		[
 			jumps.nth(0),
-			[266, 86, times[0] === "Now" ? 52.3 : 64.8, 44],
+			[266, 86, byText(times[0] === "Now" ? 52.3 : 64.8), 44],
 			letters(16, 700, muted),
 		],
 		[
@@ -432,7 +499,7 @@ async function expectBars(
 			null,
 			{ "box-shadow": `${rgb(ink)} 0px -3px 0px 0px inset` },
 		],
-		[jumps.nth(1), [null, 86, 64.8, 44], letters(16, 700, muted)],
+		[jumps.nth(1), [null, 86, byText(64.8), 44], letters(16, 700, muted)],
 		[jumps.nth(1), null, { "box-shadow": "none" }],
 		// The design cuts the last label off hard. The bar fades it, so that "23:00" never reads as "23".
 		[jumpBar(page), [266, 86, null, 44], { "mask-image": /linear-gradient/ }],
@@ -441,35 +508,32 @@ async function expectBars(
 			[248, 74, right - 248, 57],
 			edge("bottom", 1, line),
 		],
-		[views(page), [viewsLeft, 84, 222.3, 38], frame(2, ink)],
+		[views(page), [null, 84, byText(222.3), 38], frame(2, ink)],
 		[
-			button(views(page), "List"),
-			[viewsLeft + 2, 86, 55.5, 34],
+			list,
+			[null, 86, byText(55.5), 34],
 			{ ...letters(16, 700, view === "List" ? NEAR_BLACK : ink) },
 		],
-		[button(views(page), "List"), null, state(view === "List")],
-		[
-			button(views(page), "Table"),
-			[viewsLeft + 57.6, 86, 69, 34],
-			state(view === "Table"),
-		],
-		[
-			button(views(page), "Fahrplan"),
-			[viewsLeft + 126.5, 86, 93.8, 34],
-			state(view === "Fahrplan"),
-		],
+		[list, null, state(view === "List")],
+		[table, [null, 86, byText(69), 34], state(view === "Table")],
+		[plan, [null, 86, byText(93.8), 34], state(view === "Fahrplan")],
 	]);
+	await expectRow(right - 24, 8, [searchBar, saved, themeButton]);
+	await expectRow(right - 82, 15, [scope, saved]);
+	await expectRow(right - 26, 0, [list, table, plan]);
 	const fields = button(page, "Fields");
 	if (view === "Table") {
 		await expectLook([
 			[
 				fields,
-				[viewsLeft - 103.4, 84, 95.4, 38],
+				[null, 84, byText(95.4), 38],
 				{ ...letters(16, 700, ink), ...frame(2, ink), ...state(fieldsOpen) },
 			],
 		]);
+		await expectRow(right - 24, 8, [fields, views(page)]);
 	} else {
-		await expect(fields).toHaveCount(0);
+		await expectRow(right - 24, 8, [views(page)]);
+		await check(fields).toHaveCount(0);
 	}
 }
 
@@ -522,16 +586,16 @@ async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 		...look.facts.flat(),
 		...look.related.flatMap(([heading, rows]) => [heading, ...rows.flat()]),
 	]);
-	await expect(details.getByRole("term")).toHaveText(
+	await check(details.getByRole("term")).toHaveText(
 		look.facts.map(([label]) => label),
 	);
-	await expect(details.getByRole("definition")).toHaveText(
+	await check(details.getByRole("definition")).toHaveText(
 		look.facts.map(([, value]) => value),
 	);
-	await expect(details.getByRole("heading", { level: 3 })).toHaveText(
+	await check(details.getByRole("heading", { level: 3 })).toHaveText(
 		look.related.map(([heading]) => heading),
 	);
-	await expect(button(details, "Close details")).toHaveCount(
+	await check(button(details, "Close details")).toHaveCount(
 		look.closable ? 1 : 0,
 	);
 	const right = x + width;
@@ -781,7 +845,7 @@ test.describe("tokens", () => {
 		scope: Locator,
 		expected: Record<string, string>,
 	): Promise<void> {
-		await expect
+		await check
 			.poll(() => colours(scope, Object.keys(expected)))
 			.toEqual(
 				Object.fromEntries(
@@ -841,7 +905,7 @@ test.describe("tokens", () => {
 				probe.remove();
 				return seen;
 			});
-		expect(await sizes()).toEqual([
+		check(await sizes()).toEqual([
 			"48px",
 			"46px",
 			"18px",
@@ -860,7 +924,7 @@ test.describe("tokens", () => {
 		await page.evaluate(() => {
 			document.documentElement.style.fontSize = "20px";
 		});
-		expect(await sizes()).toEqual([
+		check(await sizes()).toEqual([
 			"60px",
 			"57.5px",
 			"22.5px",
@@ -892,8 +956,8 @@ test.describe("desktop, 1440 by 1000", () => {
 			const headings = list.getByRole("heading", { level: 2 });
 			const first = rows.nth(0);
 			const more = button(list, "Show 8 more on now");
-			await expect(headings.nth(2)).toHaveText("12:30");
-			await expect(
+			await check(headings.nth(2)).toHaveText("12:30");
+			await check(
 				list.locator("section").first().getByRole("heading", { level: 3 }),
 			).toHaveText([...ON_NOW]);
 			await expectInOrder(list, [
@@ -974,7 +1038,7 @@ test.describe("desktop, 1440 by 1000", () => {
 				],
 				[first.locator(".progress-pie"), [730, 262.4, 14, 14]],
 				[first.getByText("50 min left"), null, letters(16, 400, muted)],
-				[first.getByText("DE EN"), [869.5, 258.2, 44.5, 22.4]],
+				[first.getByText("DE EN"), [byText(869.5), 258.2, byText(44.5), 22.4]],
 				[starOf(first, ON_NOW[0]), [928, 234.7, 44, 44]],
 				[
 					more,
@@ -982,11 +1046,11 @@ test.describe("desktop, 1440 by 1000", () => {
 					{ ...letters(16, 700, ink), ...edge("top", 1, line) },
 				],
 			]);
-			await expect(starOf(rows.nth(4), LOBBY).locator("path")).toHaveCSS(
+			await check(starOf(rows.nth(4), LOBBY).locator("path")).toHaveCSS(
 				"fill",
 				"none",
 			);
-			await expect(starOf(rows.nth(5), RAILWAY).locator("path")).toHaveCSS(
+			await check(starOf(rows.nth(5), RAILWAY).locator("path")).toHaveCSS(
 				"fill",
 				rgb(ink),
 			);
@@ -1107,11 +1171,11 @@ test.describe("desktop, 1440 by 1000", () => {
 		const lines = table.locator("tbody tr").filter({
 			has: page.locator("[data-session]"),
 		});
-		await expect(heads).toHaveText([
+		await check(heads).toHaveText([
 			...columns.map(([label]) => new RegExp(`^${label}`)),
 			"Save and open",
 		]);
-		await expect(heads.first()).toHaveText("Date ↑");
+		await check(heads.first()).toHaveText("Date ↑");
 		for (const [at, [label, x, width]] of columns.entries()) {
 			await expectLook([
 				[
@@ -1137,7 +1201,7 @@ test.describe("desktop, 1440 by 1000", () => {
 		}
 		for (const [at, texts] of rows.entries()) {
 			const line = lines.nth(at);
-			await expect(line.locator("th, td")).toContainText(texts);
+			await check(line.locator("th, td")).toContainText(texts);
 			const repeated = at > 0 && rows[at - 1]?.[0] === texts[0];
 			await expectCss(
 				line.locator("td").first(),
@@ -1150,7 +1214,7 @@ test.describe("desktop, 1440 by 1000", () => {
 		await show(page, { theme: "light", view: "table" });
 		await expectSidebar(page);
 		await expectBars(page, { right: 1440, view: "Table" });
-		await expect(pane(page)).toHaveCount(0);
+		await check(pane(page)).toHaveCount(0);
 		await expectTable(page, {
 			columns: [
 				["Date", 248, 90.1],
@@ -1182,8 +1246,8 @@ test.describe("desktop, 1440 by 1000", () => {
 			[cells.nth(5), null, letters(15, 400, LIGHT.muted)],
 			[starOf(tea, ON_NOW[0]), [1369.8, 320, 34, 34]],
 		]);
-		await expect(cells.nth(5)).toHaveText("Hygiene training.");
-		await expect(
+		await check(cells.nth(5)).toHaveText("Hygiene training.");
+		await check(
 			starOf(row(main(page), "row", RAILWAY), RAILWAY).locator("path"),
 		).toHaveCSS("fill", rgb(LIGHT.ink));
 		await picture(page, "table");
@@ -1307,13 +1371,13 @@ test.describe("desktop, 1440 by 1000", () => {
 			["Recording", 586.4, "□□■"],
 			["Format", 622.4, "□□□"],
 		];
-		await expect(panel.getByRole("columnheader")).toHaveText([
+		await check(panel.getByRole("columnheader")).toHaveText([
 			"Fields",
 			"Show in table",
 			"Search in",
 			"Filter by",
 		]);
-		await expect(panel.locator("tbody th")).toHaveText([
+		await check(panel.locator("tbody th")).toHaveText([
 			"Session",
 			...switches.slice(0, 6).map(([label]) => label),
 			"More fields",
@@ -1334,10 +1398,10 @@ test.describe("desktop, 1440 by 1000", () => {
 			for (const [at, mark] of [...marks].entries()) {
 				const box = panel.getByRole("checkbox", { name: names[at] ?? "" });
 				if (mark === " ") {
-					await expect(box).toHaveCount(0);
+					await check(box).toHaveCount(0);
 					continue;
 				}
-				await expect(box).toBeChecked({ checked: mark === "■" });
+				await check(box).toBeChecked({ checked: mark === "■" });
 				await expectLook([
 					[
 						box,
@@ -1627,7 +1691,7 @@ test.describe("desktop, 1440 by 1000", () => {
 		const halls = ["access", "distribute", "fork", "inspect", "modify"];
 		const mark = (time: string) => grid.getByText(time, { exact: true });
 		const names = grid.getByRole("heading", { level: 2 });
-		await expect(names).toHaveText(halls);
+		await check(names).toHaveText(halls);
 		for (const at of halls.keys()) {
 			await expectLook([
 				[
@@ -1661,7 +1725,7 @@ test.describe("desktop, 1440 by 1000", () => {
 			[mark("12:05").locator(".."), [248, 455, 5 * step + 74, 3], fill(ink)],
 			[
 				mark("12:05"),
-				[262, null, 56.4, 26],
+				[262, null, byText(56.4), 26],
 				{ ...letters(15, 700, bg), ...fill(ink) },
 			],
 		]);
@@ -1714,11 +1778,11 @@ test.describe("desktop, 1440 by 1000", () => {
 					letters(14, 400, dark && !quiet ? colour : text),
 				);
 			}
-			await expect(
-				block.getByRole("img", { name: "Not recorded" }),
-			).toHaveCount(one.unrecorded ? 1 : 0);
+			await check(block.getByRole("img", { name: "Not recorded" })).toHaveCount(
+				one.unrecorded ? 1 : 0,
+			);
 			const saved = SAVED.includes(idOf(title));
-			await expect(starOf(block, title).locator("path")).toHaveCSS(
+			await check(starOf(block, title).locator("path")).toHaveCSS(
 				"fill",
 				saved ? rgb(text) : "none",
 			);
@@ -1737,7 +1801,7 @@ test.describe("desktop, 1440 by 1000", () => {
 			view: "Fahrplan",
 			times: PLAN_TIMES,
 		});
-		await expect(pane(page)).toHaveCount(0);
+		await check(pane(page)).toHaveCount(0);
 		await expectGrid(page, {
 			theme: "light",
 			step: 221,
@@ -1845,7 +1909,7 @@ test.describe("desktop, 1440 by 1000", () => {
 		const block = row(main(page), "article", title);
 		const text = block.getByText(title, { exact: true });
 		await expectCss(text, { "overflow-wrap": "anywhere" });
-		await expect
+		await check
 			.poll(() => text.evaluate((e) => e.scrollWidth - e.clientWidth))
 			.toBe(0);
 	});
@@ -1867,7 +1931,7 @@ test.describe("laptop, 1200 by 780", () => {
 		const headings = list.getByRole("heading", { level: 2 });
 		const first = rows.nth(0);
 		const { ink, muted, line } = LIGHT;
-		await expect(
+		await check(
 			list.locator("section").first().getByRole("heading", { level: 3 }),
 		).toHaveText([...ON_NOW]);
 		await expectLook([
@@ -1898,7 +1962,7 @@ test.describe("laptop, 1200 by 780", () => {
 				[null, 295.5, null, 22.4],
 				letters(16, 400, muted),
 			],
-			[first.getByText("DE EN"), [673.5, 295.5, 44.5, 22.4]],
+			[first.getByText("DE EN"), [byText(673.5), 295.5, byText(44.5), 22.4]],
 			[starOf(first, ON_NOW[0]), [732, 221, 44, 44]],
 			[
 				button(list, "Show 8 more on now"),
@@ -1932,13 +1996,13 @@ test.describe("phone, 390 by 844", () => {
 			"Day 4",
 			"Wed 30",
 		]);
-		await expect(jumps).toHaveText(["Now", ...HOURS]);
-		await expect(jumps.first()).toHaveAttribute("aria-pressed", "true");
-		await expect(bottom.getByRole("searchbox")).toHaveAttribute(
+		await check(jumps).toHaveText(["Now", ...HOURS]);
+		await check(jumps.first()).toHaveAttribute("aria-pressed", "true");
+		await check(bottom.getByRole("searchbox")).toHaveAttribute(
 			"placeholder",
 			"Search sessions",
 		);
-		await expect(button(bottom, "Clear search")).toHaveCount(0);
+		await check(button(bottom, "Clear search")).toHaveCount(0);
 		await expectLook([
 			[page.locator("html"), null, fill(bg)],
 			[header, [0, 0, 390, 122], fill(NEAR_BLACK)],
@@ -2024,7 +2088,7 @@ test.describe("phone, 390 by 844", () => {
 				LOBBY,
 				"fork",
 			]);
-			await expect(list.getByText("Hygiene training.")).toHaveCount(0);
+			await check(list.getByText("Hygiene training.")).toHaveCount(0);
 			await expectLook([
 				[headings.nth(0).locator(".."), [0, 167, 390, 64], fill(bg)],
 				[
@@ -2131,7 +2195,7 @@ test.describe("phone, 390 by 844", () => {
 				],
 				[entry.getByText(when), null, letters(15, 400, muted)],
 			]);
-			await expect(entry.locator(".phone-condensed__saved")).toHaveCount(
+			await check(entry.locator(".phone-condensed__saved")).toHaveCount(
 				title === "Notes from AI Hell" ? 1 : 0,
 			);
 		}
@@ -2197,7 +2261,7 @@ test.describe("phone, 390 by 844", () => {
 				colour: TRACKS.ethics,
 			},
 		];
-		await expect(
+		await check(
 			list.locator("section").first().getByRole("heading", { level: 3 }),
 		).toHaveText(cards.map(({ title }) => title));
 		await expectLook([
@@ -2257,10 +2321,10 @@ test.describe("phone, 390 by 844", () => {
 				[article.getByText(room), null, letters(15, 700, ink)],
 				[starOf(article, title), [331, top + 3, 44, 44]],
 			]);
-			await expect(
+			await check(
 				article.getByRole("img", { name: "Not recorded" }),
 			).toHaveCount(title === FAKE_DEVS ? 1 : 0);
-			await expect(starOf(article, title).locator("path")).toHaveCSS(
+			await check(starOf(article, title).locator("path")).toHaveCSS(
 				"fill",
 				title === "Notes from AI Hell" ? rgb(ink) : "none",
 			);
@@ -2299,7 +2363,7 @@ test.describe("phone, 390 by 844", () => {
 			SENSORS,
 			"Open on the hub",
 		]);
-		await expect(screen.getByRole("term")).toHaveText(["Speakers"]);
+		await check(screen.getByRole("term")).toHaveText(["Speakers"]);
 		await expectLook([
 			[screen, [0, 0, 390, 844], fill(TYPES.assembly)],
 			[button(screen, "All sessions"), [8, 8, null, 44], letters(16, 700, ink)],
@@ -2389,7 +2453,7 @@ test.describe("phone, 390 by 844", () => {
 			"Show finished sessions",
 			"Show 45 sessions",
 		]);
-		await expect(button(sheet, "Reset filters")).toHaveCount(0);
+		await check(button(sheet, "Reset filters")).toHaveCount(0);
 		const ticked = { ...fill(GREEN), ...frame(2, GREEN) };
 		const empty = { ...CLEAR, ...frame(2, muted) };
 		await expectLook([
@@ -2444,7 +2508,7 @@ test.describe("phone, 390 by 844", () => {
 			],
 		]);
 		// The dimmed page above the sheet.
-		await expect
+		await check
 			.poll(() =>
 				sheet.evaluate(
 					(dialog) => getComputedStyle(dialog, "::backdrop").backgroundColor,
