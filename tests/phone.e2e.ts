@@ -409,7 +409,6 @@ test.describe("Fahrplan", () => {
 	test("moves focus to the first session after Show the list", async ({
 		page,
 	}) => {
-		test.fixme(true, "Show the list leaves focus on the page");
 		await start(page, "&view=plan");
 		await search(page).fill(OUTSIDE_HALLS);
 
