@@ -502,7 +502,13 @@ test.describe("fahrplan", () => {
 		await expect(block(page, "Hacking LLMs for Feminism")).toBeVisible();
 
 		await filters.getByRole("checkbox", { name: /^fork/ }).check();
-		await expect(groupHeadings(page)).toHaveText(["Hexenhaus", "fork"]);
+		await expect(groupHeadings(page)).toHaveText(["fork", "Hexenhaus"]);
+		await filters.getByRole("checkbox", { name: /^access/ }).check();
+		await expect(groupHeadings(page)).toHaveText([
+			"access",
+			"fork",
+			"Hexenhaus",
+		]);
 		await expect(block(page, "The big lobby hack?")).toBeVisible();
 		await expect(block(page, "Notes from AI Hell")).toHaveCount(0);
 	});

@@ -1,4 +1,4 @@
-import { MAIN_HALLS } from "./fields";
+import { knownFirst, MAIN_HALLS } from "./fields";
 import { endOf, endsOnLaterDay, formatTime, minutesBetween } from "./time";
 import type { Session } from "./types";
 
@@ -28,7 +28,7 @@ const BLOCK_GAP = 4;
 const HOUR = 3_600_000;
 
 export const timelineRooms = (chosen: string[]): string[] =>
-	chosen.length ? chosen : MAIN_HALLS;
+	chosen.length ? knownFirst(chosen, MAIN_HALLS) : MAIN_HALLS;
 
 const layoutRoom = (
 	room: string,

@@ -44,7 +44,7 @@ const longDate = new Intl.DateTimeFormat("en-GB", {
 	timeZone: TIME_ZONE,
 });
 
-const knownFirst = (values: string[], known: string[]): string[] => [
+export const knownFirst = (values: string[], known: string[]): string[] => [
 	...known.filter((v) => values.includes(v)),
 	...values
 		.filter((v) => !known.includes(v))

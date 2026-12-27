@@ -26,6 +26,17 @@ describe("timelineRooms", () => {
 		]);
 		expect(timelineRooms(["komonin"])).toEqual(["komonin"]);
 	});
+
+	it("puts the main halls first in their own order, then the others by name", () => {
+		const chosen = ["komonin", "modify", "Bar", "access"];
+		expect(timelineRooms(chosen)).toEqual([
+			"access",
+			"modify",
+			"Bar",
+			"komonin",
+		]);
+		expect(chosen).toEqual(["komonin", "modify", "Bar", "access"]);
+	});
 });
 
 describe("layoutTimeline", () => {

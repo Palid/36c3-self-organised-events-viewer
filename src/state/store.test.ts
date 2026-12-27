@@ -660,6 +660,13 @@ describe("Fahrplan", () => {
 		expect(blocks("komonin").length).toBeGreaterThan(0);
 	});
 
+	test("orders the chosen rooms and keeps the stored choice as it was made", () => {
+		const chosen = ["komonin", "fork", "access"];
+		for (const room of chosen) store.toggleFacetValue("room", room);
+		expect(store.planRooms.value).toEqual(["access", "fork", "komonin"]);
+		expect(store.currentSettings().filters.facets.room).toEqual(chosen);
+	});
+
 	test("counts finished sessions as matches while browsing, and all results while looking", () => {
 		const over = make("over", { start: at("11:00") });
 		const german = make("german", { languages: ["de"] });
