@@ -96,13 +96,19 @@ const languagesOf = (codes: string[]): string[] =>
 
 const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 
+const normalAddress = (address: string): string =>
+	URL.canParse(address) ? new URL(address).href : address;
+
 const flat = (text: string): string =>
-	plainText(text).replace(/\s+/g, " ").toLowerCase();
+	plainText(text)
+		.replace(/https?:\/\/\S*(?:[^\s\p{P}]|\/)/giu, normalAddress)
+		.replace(/\s+/g, " ")
+		.toLowerCase();
 
 const linksOf = (text: string): Set<string> => {
 	const links = new Set<string>();
 	JSON.stringify(readMarkdown(text), (key, value) => {
-		if (key === "href") links.add(value);
+		if (key === "href") links.add(normalAddress(value));
 		return value;
 	});
 	return links;
