@@ -247,13 +247,15 @@ test.describe("debug build", () => {
 		expect(apiRequests(page)).toEqual([]);
 	});
 
-	// The sample keeps the device clock running unless now= is in the address.
-	test.fixme("the sample opens at 12:05 on Day 1 without now=", async ({
-		page,
-	}) => {
-		await fixClock(page, "2026-12-28T05:30:00+01:00");
+	test("the sample opens at 12:05 on Day 1 without now=", async ({ page }) => {
+		await page.clock.install({ time: "2026-12-28T05:30:00+01:00" });
 		await openDebug(page, "/?debug=sample");
 		await expect(heading(page, "On now")).toBeVisible();
+		await page.clock.runFor("02:00");
+		await expect(heading(page, "On now")).toBeVisible();
+		await expect(page.getByText("data from 12:05")).toHaveCount(
+			wide(page) ? 1 : 0,
+		);
 	});
 
 	for (const name of ["failed", "offline"]) {
