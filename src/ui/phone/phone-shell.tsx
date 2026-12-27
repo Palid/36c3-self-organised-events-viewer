@@ -1,4 +1,5 @@
 import type { ComponentType } from "preact";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { View } from "../../core/types";
 import { dataStatus, view } from "../../state/store";
 import { DataNotice } from "../shared/data-notice";
@@ -24,15 +25,35 @@ const VIEWS: Record<View, ComponentType> = {
 	plan: PhonePlan,
 };
 
+// The same condition as in the stylesheets.
+const LOW = "(max-height: 480px)";
+// Below this height the header would leave less room than one session needs.
+const VERY_LOW = "(max-height: 18.75em)";
+
+function useMedia(query: string): boolean {
+	const [matches, setMatches] = useState(() => matchMedia(query).matches);
+	useLayoutEffect(() => {
+		const media = matchMedia(query);
+		const onChange = () => setMatches(media.matches);
+		media.addEventListener("change", onChange);
+		return () => media.removeEventListener("change", onChange);
+	}, [query]);
+	return matches;
+}
+
 export function PhoneShell() {
 	const Sessions = VIEWS[view.value];
+	const noticeScrolls = useMedia(LOW);
+	const headerScrolls = useMedia(VERY_LOW);
 	return (
 		<div class="phone-shell">
-			<PhoneHeader />
+			{!headerScrolls && <PhoneHeader />}
 			<PhoneViewBar />
-			<DataNotice />
+			{!noticeScrolls && <DataNotice />}
 			<ResultStatus />
 			<main class="phone-shell__list no-scrollbar" ref={setListElement}>
+				{headerScrolls && <PhoneHeader />}
+				{noticeScrolls && <DataNotice />}
 				{dataStatus.value.phase === "ready" ? (
 					<>
 						<Sessions />

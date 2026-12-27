@@ -280,3 +280,29 @@
 .phone-plan__room {
 	min-width: 0;
 }
+
+@media (max-height: 480px) {
+	.phone-list__head,
+	.phone-condensed__heading,
+	.phone-plan__heading {
+		position: static;
+	}
+
+	.phone-list__head {
+		padding-block: 6px 4px;
+	}
+
+	.phone-list__heading {
+		font-size: 2rem;
+	}
+
+	.phone-list button,
+	.phone-condensed button,
+	.phone-plan button {
+		scroll-margin-top: 0.5rem;
+	}
+
+	.phone-list__row {
+		padding-block: 6px;
+	}
+}

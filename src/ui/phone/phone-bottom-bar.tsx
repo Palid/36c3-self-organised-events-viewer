@@ -25,7 +25,9 @@ export function PhoneBottomBar() {
 
 	useLayoutEffect(() => {
 		const shell = bar.current?.parentElement;
-		if (covered === 0 || !bar.current || !shell) return;
+		if (!bar.current || !shell) return;
+		shell.style.setProperty("--covered", `${covered}px`);
+		if (covered === 0) return;
 		// The browser has moved the page up to show the field, which hides the first results.
 		const bottom = bar.current.offsetTop + bar.current.offsetHeight;
 		window.scrollTo(0, bottom - shell.clientHeight);
@@ -37,7 +39,6 @@ export function PhoneBottomBar() {
 			// biome-ignore lint/a11y/noRedundantRoles: browsers that do not know the element take the landmark from the role
 			role="search"
 			class="phone-bottom-bar"
-			style={{ "--covered": `${covered}px` }}
 		>
 			<div class="phone-bottom-bar__search">
 				<SearchIcon />

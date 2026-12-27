@@ -143,3 +143,47 @@
 	padding: 12px 20px max(24px, env(safe-area-inset-bottom));
 	border-top: 1px solid var(--line);
 }
+
+@media (max-height: 480px) {
+	.phone-filters {
+		max-height: 100dvh;
+	}
+
+	.phone-filters__head,
+	.is-phone .fields-panel__bar {
+		min-height: 50px;
+		padding-block: 3px;
+	}
+
+	.phone-filters__head button:focus-visible,
+	.fields-panel__bar button:focus-visible,
+	.phone-details__bar button:focus-visible {
+		outline-offset: 0;
+	}
+
+	.phone-filters__title,
+	.is-phone .fields-panel__title {
+		font-size: 2rem;
+	}
+
+	.phone-filters__foot {
+		padding-block: 5px max(5px, env(safe-area-inset-bottom));
+	}
+
+	.phone-filters__show,
+	.phone-details__foot .button-main {
+		height: 44px;
+	}
+
+	.phone-details {
+		scroll-padding: 56px 0 60px;
+	}
+
+	.phone-details__bar {
+		padding-block: calc(3px + env(safe-area-inset-top)) 3px;
+	}
+
+	.phone-details__foot {
+		padding-block: 5px max(5px, env(safe-area-inset-bottom));
+	}
+}
