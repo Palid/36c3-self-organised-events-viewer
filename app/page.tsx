@@ -13,6 +13,9 @@ import { scheduleFeedEventSchema, scheduleFeedSchema } from "./_schema";
 import { SCHEDULE_URI } from "./congress";
 
 type FeedEvent = z.infer<typeof scheduleFeedEventSchema>;
+type FeedDay = z.infer<
+  typeof scheduleFeedSchema
+>["schedule"]["conference"]["days"][number];
 
 type Schedules = {
   schedule: PresentableEvent;
@@ -24,32 +27,42 @@ const emptySchedules = (version: string): Schedules => ({
   selfOrganizedSchedule: { data: [], version: "unavailable" },
 });
 
-// schedule.json has no session kind (the hub API that does needs a token), so infer it:
-// the official programme is imported from the CCC's own pretalx, SoS sessions run in the "SoS …" rooms
-const sessionKind = (event: FeedEvent) => {
-  if (event.origin_url?.startsWith("https://cfp.cccv.de/")) return "official";
-  if (/^sos\b/i.test(event.room)) return "sos";
-  return "assembly";
+const formatDuration = (start: string, end: string) => {
+  const minutes = Math.round((Date.parse(end) - Date.parse(start)) / 60_000);
+  if (!Number.isFinite(minutes) || minutes < 0) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+};
+
+// A schedule day runs until 06:00 the next morning, the day filter goes by calendar date
+const dayIndex = (start: string, days: FeedDay[]) => {
+  const calendarDay = days.findIndex((day) => day.date === start.slice(0, 10));
+  if (calendarDay !== -1) return calendarDay;
+  const time = Date.parse(start);
+  return days.findIndex(
+    (day) => Date.parse(day.start) <= time && time < Date.parse(day.end)
+  );
 };
 
 const mapEvent = (event: FeedEvent, day: number): ExtendedEvent => {
-  const kind = sessionKind(event);
+  const kind = event.meta?.kind ?? "other";
   return {
-    id: event.id,
+    id: 0,
     guid: event.guid,
     title: event.title,
     subtitle: event.subtitle ?? null,
-    date: event.date,
-    start: event.start,
-    duration: event.duration,
-    room: event.room,
+    date: event.start,
+    start: event.start.slice(11, 16),
+    duration: formatDuration(event.start, event.end),
+    room: event.room?.name ?? event.location?.name ?? "[MISSING LOCATION]",
     slug: event.slug,
     url: event.url,
-    language: event.language ?? null,
-    track: event.track ?? null,
+    language: event.languages?.join(", ") || null,
+    track: event.track?.slug ?? null,
     type: kind,
     abstract: "",
-    description: event.description || event.abstract || "",
+    description:
+      event.description?.en || event.description?.de || event.abstract || "",
     logo: null,
     persons: [],
     links: [],
@@ -70,24 +83,19 @@ const parseSchedule = (json: unknown): Schedules => {
   }
 
   const { version, conference } = feed.data.schedule;
-  const dates = conference.days.map((day) => day.date);
   const events: ExtendedEvent[] = [];
   let skipped = 0;
 
-  conference.days.forEach((day, scheduleDay) => {
-    for (const rawEvent of Object.values(day.rooms).flat()) {
-      const event = scheduleFeedEventSchema.safeParse(rawEvent);
-      if (!event.success) {
-        skipped++;
-        continue;
-      }
-      // A schedule day runs until 06:00 the next morning, the day filter goes by calendar date
-      const calendarDay = dates.indexOf(event.data.date.slice(0, 10));
-      events.push(
-        mapEvent(event.data, calendarDay === -1 ? scheduleDay : calendarDay)
-      );
+  for (const rawEvent of feed.data.schedule.events) {
+    const event = scheduleFeedEventSchema.safeParse(rawEvent);
+    if (!event.success) {
+      skipped++;
+      continue;
     }
-  });
+    events.push(
+      mapEvent(event.data, dayIndex(event.data.start, conference.days))
+    );
+  }
 
   if (skipped > 0) {
     console.warn(`Skipped ${skipped} malformed schedule events`);

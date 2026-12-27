@@ -107,20 +107,21 @@ export const dataSchema = z.object({
 // Only what the app reads from the live feed, so drift in fields it ignores can't blank the page
 export const scheduleFeedEventSchema = z.object({
   guid: z.string(),
-  id: z.number(),
-  date: z.string(),
   start: z.string(),
-  duration: z.string(),
-  room: z.string(),
+  end: z.string(),
   slug: z.string(),
   url: z.string(),
   title: z.string(),
   subtitle: z.string().nullish(),
-  language: z.string().nullish(),
-  track: z.string().nullish(),
+  languages: z.array(z.string()).nullish(),
   abstract: z.string().nullish(),
-  description: z.string().nullish(),
-  origin_url: z.string().nullish(),
+  description: z
+    .object({ en: z.string().nullish(), de: z.string().nullish() })
+    .nullish(),
+  room: z.object({ name: z.string() }).nullish(),
+  location: z.object({ name: z.string() }).nullish(),
+  track: z.object({ slug: z.string() }).nullish(),
+  meta: z.object({ kind: z.string().nullish() }).nullish(),
 });
 
 export const scheduleFeedSchema = z.object({
@@ -128,11 +129,9 @@ export const scheduleFeedSchema = z.object({
     version: z.string(),
     conference: z.object({
       days: z.array(
-        z.object({
-          date: z.string(),
-          rooms: z.record(z.array(z.unknown())),
-        })
+        z.object({ date: z.string(), start: z.string(), end: z.string() })
       ),
     }),
+    events: z.array(z.unknown()),
   }),
 });
