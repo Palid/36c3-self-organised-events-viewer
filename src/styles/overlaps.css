@@ -57,7 +57,7 @@
 }
 
 @container (min-width: 23rem) {
-	.list-view__line .overlap-mark__rest {
+	.list-view__line .is-clash .overlap-mark__rest {
 		position: static;
 		clip-path: none;
 	}

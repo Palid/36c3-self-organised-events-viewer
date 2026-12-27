@@ -3,6 +3,7 @@ import { TYPE_CLASS } from "../../core/colours";
 import { roomLabel, hubLabel } from "../../core/details";
 import { fieldByKey, TYPE_LABEL } from "../../core/fields";
 import { groupJump } from "../../core/jump";
+import { overlapSentence } from "../../core/overlaps";
 import { cardLine } from "../../core/query";
 import { statusOf, whenLabel } from "../../core/time";
 import type { Session, Status } from "../../core/types";
@@ -12,6 +13,7 @@ import {
 	listGroups,
 	now,
 	openSession,
+	savedOverlaps,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon, ChevronIcon } from "../shared/icons";
@@ -29,6 +31,7 @@ interface RowProps {
 function Row({ session, status, when, selected }: RowProps) {
 	const room = roomLabel(session);
 	const line = cardLine(session);
+	const overlaps = savedOverlaps.value.get(session.id);
 	return (
 		<article
 			class={`list-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}`}
@@ -45,6 +48,7 @@ function Row({ session, status, when, selected }: RowProps) {
 						type="button"
 						class="cover"
 						data-session={session.id}
+						title={overlaps ? overlapSentence(overlaps) : undefined}
 						aria-current={selected ? "true" : undefined}
 						onClick={() => openSession(session.id)}
 					>

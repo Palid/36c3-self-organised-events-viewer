@@ -1030,7 +1030,7 @@ test.describe("desktop, 1440 by 1000", () => {
 				],
 				[
 					first.getByText("Hygiene training."),
-					[326, 270.1, byText(136.4), 22.4],
+					[326, 270.1, byText(293.3), 22.4],
 					letters(16, 400, muted),
 				],
 				[
@@ -1951,7 +1951,7 @@ test.describe("laptop, 1200 by 780", () => {
 			],
 			[
 				first.getByText("Hygiene training."),
-				[326, 270.1, byText(138.4), 22.4],
+				[326, 270.1, byText(295.3), 22.4],
 				letters(16, 400, muted),
 			],
 			[

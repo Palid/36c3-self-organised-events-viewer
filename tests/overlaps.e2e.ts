@@ -446,6 +446,67 @@ test("the Table without titles marks the first cell", async ({
 	);
 });
 
+test("the List writes the whole sentence only on saved sessions, and has it in the tooltip of the others", async ({
+	page,
+	viewport,
+}) => {
+	test.skip(isPhone({ viewport }), "the phone has only the short form");
+	await start(page, { settings: { saved: ids(radios, locks) } });
+	const rest = (one: WireSession) =>
+		mark(page, one)
+			.locator(".overlap-mark__rest")
+			.evaluate((element) => element.getBoundingClientRect().width);
+	expect(await rest(radios)).toBeGreaterThan(50);
+	expect(await rest(maps)).toBeLessThanOrEqual(1);
+	const button = row(page, maps).locator("[data-session]");
+	await expect(button).toHaveAttribute("title", TWO);
+	await expect(button).toHaveAccessibleDescription(TWO);
+	await expect(row(page, after).locator("[data-session]")).not.toHaveAttribute(
+		"title",
+	);
+});
+
+test("the Fahrplan grid never says that nothing matches and that saved sessions overlap", async ({
+	page,
+	viewport,
+}) => {
+	test.skip(isPhone({ viewport }), "the phone has cards");
+	const outside = [radios, locks].map((one) => ({ ...one, room: "Tent" }));
+	await start(page, {
+		sessions: [...outside, maps, after],
+		search: "?view=plan",
+		settings: { saved: ids(...outside) },
+	});
+	await savedToggle(page).click();
+	await expect(page.locator(".hidden-banner")).toHaveText(
+		/^None of the sessions that match is in the main halls\./,
+	);
+	await expect(notice(page)).toHaveCount(0);
+	await star(page, maps).click();
+	await star(page, after).click();
+	await expect(page.locator(".hidden-banner")).toHaveCount(0);
+	await expect(notice(page)).toHaveCount(0);
+});
+
+test("the details that stay beside an empty list keep the icon", async ({
+	page,
+	viewport,
+}) => {
+	test.skip(isPhone({ viewport }), "the phone's details cover the list");
+	await start(page, {
+		search: `?s=${radios.id}`,
+		settings: { saved: ids(radios, locks) },
+	});
+	await page.getByRole("searchbox").first().fill("no such session");
+	await expect(row(page, radios)).toHaveCount(0);
+	await expect(
+		page
+			.getByLabel("Session details")
+			.getByRole("heading", { name: "Overlaps with what you saved" })
+			.locator("svg"),
+	).toBeVisible();
+});
+
 test("the details show the same icon before what overlaps", async ({
 	page,
 }) => {
