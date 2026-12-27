@@ -87,7 +87,8 @@
 
 .phone-filters__show {
 	width: 100%;
-	height: 54px;
+	min-height: 54px;
+	padding: 4px 0;
 	background: var(--green);
 	color: var(--near-black);
 }
@@ -172,7 +173,7 @@
 
 	.phone-filters__show,
 	.phone-details__foot .button-main {
-		height: 44px;
+		min-height: 44px;
 	}
 
 	.phone-details {
