@@ -58,6 +58,11 @@ describe("the headline", () => {
 		expect(timeRange(make("a"))).toEqual({ from: "12:10", to: "12:50" });
 	});
 
+	it("names the day of the start only beside another day", () => {
+		expect(timeRange(make("a"), 1).from).toBe("12:10");
+		expect(timeRange(make("a"), 2)).toEqual({ from: "Sun 12:10", to: "12:50" });
+	});
+
 	it("says where the session stands", () => {
 		const s = make("a", { minutes: 90 });
 		expect(
@@ -188,11 +193,16 @@ describe("related sessions", () => {
 			make("first", { start: at("12:50") }),
 			make("elsewhere", { start: at("13:00"), room: "modify" }),
 			make("third", { start: at("15:00") }),
+			make("tomorrow", {
+				start: new Date("2026-12-28T12:00:00+01:00"),
+				day: 2,
+			}),
 		];
 		expect(nextRows(s, day)).toEqual([
 			{ id: "first", time: "12:50", title: "Title first" },
 			{ id: "second", time: "13:25", title: "Title second" },
 		]);
+		expect(nextRows(make("last", { start: at("16:00") }), day)).toEqual([]);
 	});
 });
 

@@ -16,10 +16,11 @@ import { endsOnLaterDay, formatLength, statusOf } from "../../core/time";
 import type { Session } from "../../core/types";
 import {
 	available,
-	daySessions,
+	day,
 	now,
 	openSession,
 	savedSessions,
+	sessions,
 } from "../../state/store";
 import { Citizen } from "./citizen";
 import { Disclosure } from "./disclosure";
@@ -55,11 +56,12 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 		openSession(id);
 	};
 
-	const { from, to } = timeRange(session);
+	const { from, to } = timeRange(session, day.value);
+	const namesDay = session.day !== day.value || endsOnLaterDay(session);
 	const { shown, more } = textsOf(session);
 	const known = facts(session, available.value);
 	const overlaps = overlapRows(session, savedSessions.value);
-	const next = nextRows(session, daySessions.value);
+	const next = nextRows(session, sessions.value);
 
 	return (
 		<div class={`details-body is-${variant}`}>
@@ -85,9 +87,7 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 			)}
 			<div class="details-body__when-where">
 				<div>
-					<div
-						class={`details-body__time${endsOnLaterDay(session) ? " is-long" : ""}`}
-					>
+					<div class={`details-body__time${namesDay ? " is-long" : ""}`}>
 						{from} to <span>{to}</span>
 					</div>
 					<div class="details-body__note">{stateLabel(session, now.value)}</div>

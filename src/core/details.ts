@@ -19,8 +19,11 @@ export const typeName = (s: Session): string =>
 
 export const titleIsLong = (title: string): boolean => title.length > 60;
 
-export const timeRange = (s: Session): { from: string; to: string } => ({
-	from: formatTime(s.start),
+export const timeRange = (
+	s: Session,
+	shownDay = s.day,
+): { from: string; to: string } => ({
+	from: s.day === shownDay ? formatTime(s.start) : formatWithDay(s.start),
 	to: formatEnd(s),
 });
 
@@ -67,9 +70,9 @@ export const overlapRows = (
 
 export const nextRows = (
 	s: Session,
-	daySessions: Session[],
+	sessions: Session[],
 ): { id: string; time: string; title: string }[] =>
-	nextInRoom(s, daySessions).map((next) => ({
+	nextInRoom(s, sessions).map((next) => ({
 		id: next.id,
 		time: formatTime(next.start),
 		title: next.title,

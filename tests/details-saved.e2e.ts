@@ -659,6 +659,41 @@ test.describe("overlaps and next in this room", () => {
 		}
 	});
 
+	test("beside another day the session names its own day and keeps what comes next", async ({
+		page,
+		viewport,
+	}) => {
+		test.skip(isPhone({ viewport }), "the phone's details cover the days");
+		await start(page, { search: "?view=table" });
+		await tableOpener(page, talk.title).click();
+		const time = details(page).locator(".details-body__time");
+		await expect(time).toHaveText("12:10 to 12:50");
+		await expect(relatedRow(page, "13:00", second.title)).toBeVisible();
+
+		await page
+			.getByRole("group", { name: "Day" })
+			.getByRole("button", { name: /^Day 2/ })
+			.click();
+		await expect(time).toHaveText("Sun 12:10 to 12:50");
+		const [text, room] = await Promise.all(
+			[".details-body__time span", ".details-body__room"].map((part) =>
+				details(page).locator(part).boundingBox(),
+			),
+		);
+		if (!text || !room) throw new Error("not on screen");
+		expect(
+			text.x + text.width <= room.x || text.y + text.height <= room.y,
+		).toBe(true);
+
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect(time).toHaveText("Sun 12:10 to 12:50");
+		await page.setViewportSize(viewport ?? { width: 1440, height: 1000 });
+
+		await relatedRow(page, "13:00", second.title).click();
+		await expect(detailsTitle(page, second.title)).toBeVisible();
+		await expect(time).toHaveText("13:00 to 13:30");
+	});
+
 	test("the next session in the room opens with focus on its title", async ({
 		page,
 	}) => {
