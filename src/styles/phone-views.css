@@ -145,7 +145,8 @@
 .phone-condensed__row {
 	position: relative;
 	display: grid;
-	grid-template-columns: 2.75rem 22px minmax(0, 1fr) 22px;
+	grid-template-columns: 2.75rem minmax(0, 1fr) 22px;
+	grid-template-rows: auto 1fr;
 	column-gap: 9px;
 	align-items: start;
 	padding: 7px 14px 8px 16px;
@@ -155,6 +156,16 @@
 
 .phone-condensed__row > .start-time {
 	font-variant-numeric: tabular-nums;
+}
+
+/* Closer to the time than its line height allows, so the row is no higher than its two lines of text. */
+.phone-condensed__row > .citizen {
+	grid-area: 2 / 1;
+	margin-top: -3px;
+}
+
+.phone-condensed__row > .phone-condensed__text {
+	grid-area: 1 / 2 / span 2;
 }
 
 .phone-condensed__title {

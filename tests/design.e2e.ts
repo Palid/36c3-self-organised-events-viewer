@@ -2184,15 +2184,15 @@ test.describe("phone, 390 by 844", () => {
 					[16, top + 8, 44, 20.8],
 					repeated ? letters(16, 400, muted) : letters(16, 700, ink),
 				],
-				[entry.locator(".citizen"), [69, top + 8, 22, 22]],
+				[entry.locator(".citizen"), [16, top + 25.8, 22, 22]],
 				[
 					entry.getByRole("heading").getByRole("button"),
-					[100, top + 8, 245, 20.8],
+					[69, top + 8, 276, 20.8],
 					letters(16, 700, ink),
 				],
 				[
 					entry.getByText(room),
-					[100, top + 28.8, null, 19.5],
+					[69, top + 28.8, null, 19.5],
 					letters(15, 400, muted),
 				],
 				[entry.getByText(when), null, letters(15, 400, muted)],

@@ -56,6 +56,14 @@
 	}
 }
 
+/* In the condensed rows the room name needs the width more than the word does. */
+@container (max-width: 16rem) {
+	.phone-condensed__meta .overlap-mark__words {
+		position: absolute;
+		clip-path: inset(50%);
+	}
+}
+
 @container (min-width: 23rem) {
 	.list-view__line .is-clash .overlap-mark__rest {
 		position: static;
