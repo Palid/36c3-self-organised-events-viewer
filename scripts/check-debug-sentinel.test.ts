@@ -62,3 +62,17 @@ test("a sentinel in a nested file fails the production check", async () => {
 		"assets/chunk.js",
 	);
 });
+
+test("the debug stylesheet fails the production check", async () => {
+	await build([]);
+	await Bun.write(join(outdir, "gallery.css"), "");
+	await expect(assertNoDebugSentinel(outdir)).rejects.toThrow("gallery.css");
+});
+
+test("a reference to the debug stylesheet fails the production check", async () => {
+	await build([]);
+	await Bun.write(join(outdir, "assets/chunk.js"), 'load("/gallery.css");');
+	await expect(assertNoDebugSentinel(outdir)).rejects.toThrow(
+		"assets/chunk.js",
+	);
+});

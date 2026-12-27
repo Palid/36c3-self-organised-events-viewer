@@ -17,6 +17,10 @@ startEnvironment();
 if (feature("DEBUG")) {
 	console.debug("debug-sentinel:40c3d3b9 debug build");
 	document.documentElement.dataset.build = "debug";
+	const galleryStyles = document.createElement("link");
+	galleryStyles.rel = "stylesheet";
+	galleryStyles.href = "/gallery.css";
+	document.head.append(galleryStyles);
 	const { bootDebug } = await import("./debug/boot");
 	const debug = await bootDebug();
 	startHistory();

@@ -29,10 +29,25 @@ const stylesheetAssets: Bun.BunPlugin = {
 	},
 };
 
+const debugStyles: Bun.BunPlugin = {
+	name: "debug-styles",
+	setup(build) {
+		build.onResolve({ filter: /gallery\.css$/ }, (args) => {
+			if (args.importer === "") return;
+			throw new Error(
+				`${args.importer} imports the debug-only gallery.css; src/main.tsx links it in debug builds`,
+			);
+		});
+	},
+};
+
 const result = await Bun.build({
-	entrypoints: [join(root, "index.html")],
+	entrypoints: [
+		join(root, "index.html"),
+		...(values.debug ? [join(root, "src/styles/gallery.css")] : []),
+	],
 	outdir,
-	plugins: [stylesheetAssets],
+	plugins: [stylesheetAssets, debugStyles],
 	target: "browser",
 	publicPath: "/",
 	minify: true,
