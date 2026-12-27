@@ -1,5 +1,5 @@
 import { cp, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const root = join(import.meta.dir, "..");
@@ -10,9 +10,29 @@ const { values } = parseArgs({
 const outdir = join(root, values.debug ? "dist-debug" : "dist");
 
 await rm(outdir, { recursive: true, force: true });
+// Bun writes files named in url() into the stylesheet as data: addresses, which delays the first paint and which the security policy forbids for fonts.
+const stylesheetAssets: Bun.BunPlugin = {
+	name: "stylesheet-assets",
+	setup(build) {
+		build.onResolve({ filter: /\.(?:woff2|svg)$/ }, async (args) => {
+			if (!args.importer.endsWith(".css")) return;
+			const file = Bun.file(resolve(dirname(args.importer), args.path));
+			const hash = new Bun.CryptoHasher("sha256")
+				.update(await file.arrayBuffer())
+				.digest("hex")
+				.slice(0, 8);
+			const extension = extname(args.path);
+			const name = `assets/${basename(args.path, extension)}-${hash}${extension}`;
+			await Bun.write(join(outdir, name), file);
+			return { path: `/${name}`, external: true };
+		});
+	},
+};
+
 const result = await Bun.build({
 	entrypoints: [join(root, "index.html")],
 	outdir,
+	plugins: [stylesheetAssets],
 	target: "browser",
 	publicPath: "/",
 	minify: true,

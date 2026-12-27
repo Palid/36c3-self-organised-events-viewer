@@ -1,0 +1,14 @@
+.phone-shell {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100dvh;
+}
+
+.phone-shell__list {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	padding-bottom: 32px;
+	overflow-y: auto;
+}

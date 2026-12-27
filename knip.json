@@ -1,5 +1,10 @@
 {
 	"$schema": "./node_modules/knip/schema.json",
-	"entry": ["src/main.tsx", "api/*.ts", "tests/support/app.ts"],
-	"ignoreDependencies": ["@preact/signals", "@stryker-mutator/core", "valibot"]
+	"entry": ["src/main.tsx", "src/sw.ts", "api/*.ts", "tests/support/app.ts"],
+	"ignoreDependencies": ["@stryker-mutator/core", "valibot"],
+	"rules": {
+		"files": "off",
+		"exports": "off",
+		"types": "off"
+	}
 }

@@ -1,0 +1,35 @@
+.desktop-shell {
+	--details-width: 404px;
+	position: relative;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr);
+	grid-template-columns: 248px minmax(0, 1fr);
+	height: 100vh;
+	min-height: 640px;
+}
+
+.desktop-shell.is-details-open {
+	grid-template-columns: 248px minmax(0, 1fr) var(--details-width);
+}
+
+.desktop-shell__main {
+	position: relative;
+	grid-column: 2;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.desktop-shell__list {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	padding-bottom: 64px;
+	overflow-y: auto;
+}
+
+@media (max-width: 1340px) {
+	.desktop-shell {
+		--details-width: 360px;
+	}
+}

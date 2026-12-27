@@ -1,0 +1,363 @@
+import {
+	batch,
+	computed,
+	type ReadonlySignal,
+	type Signal,
+	signal,
+} from "@preact/signals";
+import {
+	activeFieldState,
+	availableFields,
+	DEFAULT_FIELDS,
+	fieldByKey,
+	toggleField,
+} from "../core/fields";
+import {
+	BY_TIME,
+	clearFilter,
+	DEFAULT_FILTERS,
+	type Group,
+	groupForList,
+	groupForTable,
+	nextSort,
+	type QueryResult,
+	runQuery,
+	type Sort,
+	widenFilters,
+} from "../core/query";
+import { statusOf } from "../core/time";
+import { layoutTimeline, type Timeline, timelineRooms } from "../core/timeline";
+import type {
+	DataStatus,
+	FieldContext,
+	FieldDef,
+	FieldState,
+	Filters,
+	LanguageGroup,
+	Layout,
+	Schedule,
+	Session,
+	SessionType,
+	Settings,
+	Theme,
+	View,
+} from "../core/types";
+
+export const schedule: Signal<Schedule | null> = signal(null);
+export const dataStatus: Signal<DataStatus> = signal({
+	phase: "loading",
+	dataAt: null,
+	problem: null,
+});
+
+export const now: Signal<Date> = signal(new Date());
+export const layout: Signal<Layout> = signal("desktop");
+export const systemTheme: Signal<Theme> = signal("light");
+
+export const view: Signal<View> = signal("list");
+export const theme: Signal<Theme | null> = signal(null);
+export const fields: Signal<FieldState> = signal(DEFAULT_FIELDS);
+export const filters: Signal<Filters> = signal(DEFAULT_FILTERS);
+export const saved: Signal<ReadonlySet<string>> = signal(new Set());
+
+export const day: Signal<number> = signal(1);
+export const searchText: Signal<string> = signal("");
+export const selectedId: Signal<string | null> = signal(null);
+
+export const savedOnly: Signal<boolean> = signal(false);
+export const sort: Signal<Sort> = signal(BY_TIME);
+export const nowExpanded: Signal<boolean> = signal(false);
+export const fieldsPanelOpen: Signal<boolean> = signal(false);
+export const viewMenuOpen: Signal<boolean> = signal(false);
+export const filtersOpen: Signal<boolean> = signal(false);
+export const skippedOpen: Signal<boolean> = signal(false);
+export const openFacet: Signal<string> = signal("");
+export const facetSearch: Signal<Readonly<Record<string, string>>> = signal({});
+export const jumpSpy: Signal<string> = signal("");
+
+export const sessions: ReadonlySignal<Session[]> = computed(
+	() => schedule.value?.sessions ?? [],
+);
+export const fieldContext: ReadonlySignal<FieldContext> = computed(() => ({
+	tracks: schedule.value?.tracks ?? [],
+}));
+export const available: ReadonlySignal<FieldDef[]> = computed(() =>
+	availableFields(sessions.value),
+);
+export const activeFields: ReadonlySignal<FieldState> = computed(() =>
+	activeFieldState(fields.value, available.value),
+);
+export const daySessions: ReadonlySignal<Session[]> = computed(() =>
+	sessions.value.filter((s) => s.day === day.value),
+);
+export const looking: ReadonlySignal<boolean> = computed(
+	() => searchText.value.trim() !== "" || savedOnly.value,
+);
+export const query: ReadonlySignal<QueryResult> = computed(() =>
+	runQuery({
+		sessions: daySessions.value,
+		now: now.value,
+		text: searchText.value,
+		searchFields: activeFields.value.search,
+		allFields: available.value.map((f) => f.key),
+		filters: filters.value,
+		...(savedOnly.value && { savedOnly: saved.value }),
+	}),
+);
+export const countPool: ReadonlySignal<Session[]> = computed(() =>
+	filters.value.showFinished
+		? daySessions.value
+		: daySessions.value.filter((s) => statusOf(s, now.value) !== "over"),
+);
+export const listGroups: ReadonlySignal<Group[]> = computed(() =>
+	groupForList(query.value.visible, now.value, {
+		first: layout.value === "desktop" ? 4 : 3,
+		expanded: nowExpanded.value || looking.value,
+	}),
+);
+export const activeSort: ReadonlySignal<Sort> = computed(() =>
+	layout.value === "desktop" ? sort.value : BY_TIME,
+);
+export const tableGroups: ReadonlySignal<Group[]> = computed(() =>
+	groupForTable(query.value.visible, now.value, activeSort.value),
+);
+export const planRooms: ReadonlySignal<string[]> = computed(() =>
+	timelineRooms(filters.value.facets.room ?? []),
+);
+export const timeline: ReadonlySignal<Timeline> = computed(() =>
+	layoutTimeline(daySessions.value, planRooms.value),
+);
+export const planCardGroups: ReadonlySignal<Group[]> = computed(() =>
+	groupForTable(
+		query.value.visible.filter((s) => planRooms.value.includes(s.room)),
+		now.value,
+	),
+);
+export const current: ReadonlySignal<Session | null> = computed(() => {
+	const selected = sessions.value.find((s) => s.id === selectedId.value);
+	if (selected) return selected;
+	return layout.value === "desktop" && view.value === "list"
+		? (listGroups.value[0]?.sessions[0] ?? null)
+		: null;
+});
+export const detailsOpen: ReadonlySignal<boolean> = computed(
+	() => current.value !== null,
+);
+export const savedSessions: ReadonlySignal<Session[]> = computed(() =>
+	sessions.value.filter((s) => saved.value.has(s.id)),
+);
+export const resolvedTheme: ReadonlySignal<Theme> = computed(
+	() => theme.value ?? systemTheme.value,
+);
+
+export function selectDay(index: number): void {
+	batch(() => {
+		day.value = index;
+		selectedId.value = null;
+		jumpSpy.value = "";
+		nowExpanded.value = false;
+	});
+}
+
+export function setView(next: View): void {
+	batch(() => {
+		view.value = next;
+		jumpSpy.value = "";
+		fieldsPanelOpen.value = false;
+		viewMenuOpen.value = false;
+		if (next !== "list") selectedId.value = null;
+		if (next === "plan") sort.value = BY_TIME;
+	});
+}
+
+export function setSearch(text: string): void {
+	searchText.value = text;
+}
+
+export function openSession(id: string): void {
+	batch(() => {
+		selectedId.value = id;
+		const session = sessions.value.find((s) => s.id === id);
+		if (session) day.value = session.day;
+	});
+}
+
+export function closeSession(): void {
+	selectedId.value = null;
+}
+
+export function toggleSaved(id: string): void {
+	const next = new Set(saved.value);
+	if (!next.delete(id)) next.add(id);
+	saved.value = next;
+}
+
+export function toggleSavedOnly(): void {
+	batch(() => {
+		savedOnly.value = !savedOnly.value;
+		jumpSpy.value = "";
+	});
+}
+
+export function toggleLanguage(group: LanguageGroup): void {
+	const { languages } = filters.value;
+	filters.value = {
+		...filters.value,
+		languages: { ...languages, [group]: !languages[group] },
+	};
+}
+
+export function toggleType(type: SessionType): void {
+	const { types } = filters.value;
+	filters.value = {
+		...filters.value,
+		types: { ...types, [type]: !types[type] },
+	};
+}
+
+export function toggleFacetValue(key: string, value: string): void {
+	const { facets } = filters.value;
+	const chosen = facets[key] ?? [];
+	filters.value = {
+		...filters.value,
+		facets: {
+			...facets,
+			[key]: chosen.includes(value)
+				? chosen.filter((v) => v !== value)
+				: [...chosen, value],
+		},
+	};
+}
+
+export function clearFacet(key: string): void {
+	filters.value = clearFilter(filters.value, key);
+}
+
+export function setShowFinished(on: boolean): void {
+	filters.value = { ...filters.value, showFinished: on };
+}
+
+export function resetFilters(): void {
+	filters.value = DEFAULT_FILTERS;
+}
+
+export function showAllFilters(): void {
+	filters.value = widenFilters(filters.value);
+}
+
+export function showEverything(): void {
+	batch(() => {
+		searchText.value = "";
+		savedOnly.value = false;
+		showAllFilters();
+	});
+}
+
+export function toggleFieldUse(use: keyof FieldState, key: string): void {
+	batch(() => {
+		const active = activeFields.value;
+		fields.value = toggleField(active, use, key);
+		if (use !== "filter") return;
+		if (active.filter.includes(key)) {
+			filters.value = clearFilter(filters.value, key);
+		} else if (!fieldByKey(key).ownSection) {
+			openFacet.value = key;
+		}
+	});
+}
+
+export function resetFields(): void {
+	fields.value = DEFAULT_FIELDS;
+}
+
+export function searchOnlyTableFields(): void {
+	fields.value = { ...fields.value, search: activeFields.value.show };
+}
+
+export function searchEveryField(): void {
+	fields.value = {
+		...fields.value,
+		search: available.value.map((f) => f.key),
+	};
+}
+
+export function sortBy(key: string): void {
+	sort.value = nextSort(sort.value, key);
+}
+
+export function sortByTime(): void {
+	sort.value = BY_TIME;
+}
+
+export function expandNow(): void {
+	nowExpanded.value = true;
+}
+
+export function toggleTheme(): void {
+	theme.value = resolvedTheme.value === "dark" ? "light" : "dark";
+}
+
+export function toggleFieldsPanel(): void {
+	fieldsPanelOpen.value = !fieldsPanelOpen.value;
+}
+
+export function closeFieldsPanel(): void {
+	fieldsPanelOpen.value = false;
+}
+
+export function toggleViewMenu(): void {
+	viewMenuOpen.value = !viewMenuOpen.value;
+}
+
+export function closeViewMenu(): void {
+	viewMenuOpen.value = false;
+}
+
+export function openFilters(): void {
+	filtersOpen.value = true;
+}
+
+export function closeFilters(): void {
+	filtersOpen.value = false;
+}
+
+export function openSkipped(): void {
+	skippedOpen.value = true;
+}
+
+export function closeSkipped(): void {
+	skippedOpen.value = false;
+}
+
+export function toggleFacet(key: string): void {
+	openFacet.value = openFacet.value === key ? "" : key;
+}
+
+export function setFacetSearch(key: string, text: string): void {
+	facetSearch.value = { ...facetSearch.value, [key]: text };
+}
+
+export function setJumpSpy(label: string): void {
+	jumpSpy.value = label;
+}
+
+export function applySettings(settings: Settings): void {
+	batch(() => {
+		view.value = settings.view;
+		theme.value = settings.theme;
+		fields.value = settings.fields;
+		filters.value = settings.filters;
+		saved.value = new Set(settings.saved);
+	});
+}
+
+export function currentSettings(): Settings {
+	return {
+		version: 1,
+		view: view.value,
+		theme: theme.value,
+		fields: fields.value,
+		filters: filters.value,
+		saved: [...saved.value],
+	};
+}
