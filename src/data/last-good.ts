@@ -96,14 +96,15 @@ async function readCopy(response: Response): Promise<Copy | null> {
 	};
 }
 
-async function findCopy(): Promise<Copy | null> {
+async function findCopy(limit: AbortSignal): Promise<Copy | null> {
 	try {
 		const cache = await caches.open(CACHE);
 		const response = await cache.match(KEY);
 		if (response === undefined) return null;
 		const copy = await readCopy(response).catch(() => null);
 		if (copy === null) {
-			await cache.delete(KEY);
+			// Another copy can have been stored since a slow reading began.
+			if (!limit.aborted) await cache.delete(KEY);
 			return null;
 		}
 		const confirmed = await cache.match(CONFIRMED_KEY).catch(() => undefined);
@@ -128,14 +129,14 @@ export function readLastGood(
 	onLate?: (copy: Copy) => void,
 ): Promise<Copy | null | undefined> {
 	return new Promise((resolve) => {
-		let late = false;
+		const limit = new AbortController();
 		const timer = setTimeout(() => {
-			late = true;
+			limit.abort();
 			resolve(undefined);
 		}, READ_WITHIN);
-		findCopy().then((copy) => {
+		findCopy(limit.signal).then((copy) => {
 			clearTimeout(timer);
-			if (late && copy !== null) onLate?.(copy);
+			if (limit.signal.aborted && copy !== null) onLate?.(copy);
 			resolve(copy);
 		});
 	});

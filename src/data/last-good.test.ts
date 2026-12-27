@@ -381,6 +381,21 @@ describe("storage that hangs", () => {
 		expect(late).not.toHaveBeenCalled();
 	});
 
+	it("deletes nothing when a damaged copy is read late", async () => {
+		store(new Response("{}"));
+		const { open } = caches;
+		await slowReading();
+		const reading = readLastGood();
+		await settle();
+		await pass(2_000);
+		await reading;
+		await writeLastGood(body, etag, dataAt);
+		await pass(1_000);
+		expect(deleted).toEqual([]);
+		useCaches({ open });
+		expect((await readLastGood())?.etag).toBe(etag);
+	});
+
 	it("does not hand over a copy twice when it is read in time", async () => {
 		await writeLastGood(body, etag, dataAt);
 		const late = jest.fn();
