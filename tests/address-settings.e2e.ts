@@ -229,6 +229,23 @@ test.describe("the address", () => {
 		await expectAddress(page, { view: "table", day: "2", s: dayTwo.id });
 	});
 
+	test("opens the day a link names, also with a session of another day", async ({
+		page,
+	}) => {
+		for (const link of [
+			{ day: "1", view: "table", s: dayTwo.id },
+			{ day: "2", view: "table", s: railway.id },
+		]) {
+			await page.goto(`/?${new URLSearchParams(link)}`);
+			await expect(details(page).getByRole("heading").first()).toBeVisible();
+			await expect(dayButton(page, Number(link.day))).toHaveAttribute(
+				"aria-pressed",
+				"true",
+			);
+			await expectAddress(page, link);
+		}
+	});
+
 	test("ignores values it does not know", async ({ page }) => {
 		await page.goto("/?day=99&view=grid&s=no-such-session&q=");
 
@@ -404,11 +421,43 @@ test.describe("Back", () => {
 			"desktop layout only",
 		);
 
-		test("keeps the new day when a session was open", async ({ page }) => {
+		test("goes back and forward between days with a session open", async ({
+			page,
+		}) => {
+			await row(page, railway.title).click();
+			await expect.poll(() => entryLayer(page)).toBe("details");
+			await dayButton(page, 2).click();
+			await expect(detailsTitle(page, railway.title)).toBeVisible();
+			const both = { view: "table", day: "2", s: railway.id };
+			await expectAddress(page, both);
+
+			await page.goBack();
+			await expect(details(page)).toBeHidden();
+			await expectAddress(page, { view: "table" });
+			await expect(dayButton(page, 1)).toHaveAttribute("aria-pressed", "true");
+
+			await page.goForward();
+			await expect(detailsTitle(page, railway.title)).toBeVisible();
+			await expectAddress(page, both);
+			await expect(dayButton(page, 2)).toHaveAttribute("aria-pressed", "true");
+
+			await page.reload();
+			await expect(detailsTitle(page, railway.title)).toBeVisible();
+			await expectAddress(page, both);
+
+			await dayButton(page, 1).click();
+			await expectAddress(page, { view: "table", s: railway.id });
+		});
+
+		test("keeps the new day when the session is closed on screen", async ({
+			page,
+		}) => {
 			await row(page, railway.title).click();
 			await expect.poll(() => entryLayer(page)).toBe("details");
 
 			await dayButton(page, 2).click();
+			await expect(detailsTitle(page, railway.title)).toBeVisible();
+			await closeDetails(page);
 
 			await expect(details(page)).toBeHidden();
 			await expect.poll(() => entryLayer(page)).toBeNull();

@@ -48,6 +48,7 @@ export function startHistory(page: Page = window): void {
 	let lastLayer: Layer | null = null;
 	let typing: ReturnType<typeof setTimeout> | undefined;
 	let linkedId: string | null = null;
+	let dayWithoutLink: number | null = null;
 	let leftOutDay: number | null = null;
 
 	const layer = (): Layer | null => history.state?.sessions ?? null;
@@ -64,8 +65,9 @@ export function startHistory(page: Page = window): void {
 		}
 	};
 
-	const exists = (id: string | null) =>
-		schedule.value?.sessions.some((s) => s.id === id) ?? false;
+	const find = (id: string | null) =>
+		schedule.value?.sessions.find((s) => s.id === id);
+	const exists = (id: string | null) => find(id) !== undefined;
 
 	const followLink = () => {
 		if (linkedId === null) return;
@@ -77,7 +79,12 @@ export function startHistory(page: Page = window): void {
 		});
 		if (step === "wait") return;
 		linkedId = null;
-		if (step === "open") openSession(id);
+		if (step === "open") {
+			const shown = day.value;
+			openSession(id);
+			// The session brings its own day, unless the address or the visitor chose one.
+			if (shown !== dayWithoutLink) day.value = shown;
+		}
 		if (step === "remove") closeSession();
 		if (step === "abandon") {
 			// Without the old id in the address, the next session gets its own entry.
@@ -91,14 +98,13 @@ export function startHistory(page: Page = window): void {
 		if (schedule.value === null) return;
 		settled = true;
 		const id = selectedId.value;
-		if (!exists(id)) {
-			const wanted = parseUrl(location.search).day ?? leftOutDay;
-			const index = dayToOpen(wanted, schedule.value.days, now.value);
-			if (index !== day.value) selectDay(index);
-		}
+		const named = parseUrl(location.search).day;
+		const wanted = named ?? leftOutDay;
+		const index = dayToOpen(wanted, schedule.value.days, now.value);
+		if (index !== day.value) selectDay(index);
 		if (id === null) return;
-		openSession(id);
 		linkedId = id;
+		dayWithoutLink = index === named ? null : index;
 		followLink();
 	};
 
@@ -109,8 +115,7 @@ export function startHistory(page: Page = window): void {
 			setView(address.view);
 		}
 		setSearch(address.text);
-		if (address.session === null) closeSession();
-		else openSession(address.session);
+		selectedId.value = address.session;
 		if (layer() === "filters") openFilters();
 		else closeFilters();
 		settle();
@@ -119,7 +124,8 @@ export function startHistory(page: Page = window): void {
 	const writtenDay = () => {
 		if (schedule.value === null) return parseUrl(location.search).day;
 		const today = currentDay(schedule.value.days, now.value);
-		const written = dayToWrite(day.value, leftOutDay, today);
+		const sessionDay = find(selectedId.value)?.day;
+		const written = dayToWrite(day.value, leftOutDay, today, sessionDay);
 		leftOutDay = written === null ? day.value : null;
 		return written;
 	};

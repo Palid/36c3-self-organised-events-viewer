@@ -999,13 +999,13 @@ describe("moving around", () => {
 		store.toggleViewMenu();
 	});
 
-	test("selectDay starts the day afresh, in one step", () => {
+	test("selectDay starts the day afresh and keeps the open session, in one step", () => {
 		const count = updates(
 			() => [store.day.value, store.selectedId.value],
 			() => store.selectDay(2),
 		);
 		expect(store.day.value).toBe(2);
-		expect(store.selectedId.value).toBeNull();
+		expect(store.selectedId.value).toBe(talk.id);
 		expect(store.jumpSpy.value).toBe("");
 		expect(store.nowExpanded.value).toBe(false);
 		expect(count).toBe(1);

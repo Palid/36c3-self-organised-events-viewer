@@ -122,6 +122,12 @@ describe("dayToWrite", () => {
 		expect(dayToWrite(3, 2, 2)).toBe(3);
 	});
 
+	it("names the current day while a session of another day is open", () => {
+		expect(dayToWrite(2, null, 2, 1)).toBe(2);
+		expect(dayToWrite(1, 1, 2, 3)).toBe(1);
+		expect(dayToWrite(2, null, 2, 2)).toBeNull();
+	});
+
 	it("keeps leaving out a day that was the current one", () => {
 		expect(dayToWrite(1, 1, 2)).toBeNull();
 	});

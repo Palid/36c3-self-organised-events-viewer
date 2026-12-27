@@ -767,6 +767,35 @@ test.describe("fahrplan", () => {
 	});
 });
 
+test.describe("another day", () => {
+	for (const view of ["table", "plan"]) {
+		test(`leaves the open session open in the ${view} view`, async ({
+			page,
+		}) => {
+			await open(page, `?view=${view}`, { payload: withSecondDay() });
+			const title = "Securing Future Railway Radio";
+			await main(page)
+				.getByRole("button", { name: new RegExp(`^(Details: )?${title}`) })
+				.click();
+			const day = page
+				.getByRole("group", { name: "Day" })
+				.getByRole("button", { name: /^Day 2/ });
+			await day.click();
+			await expect(day).toHaveAttribute("aria-pressed", "true");
+			await expect(details(page).getByRole("heading", { level: 2 })).toHaveText(
+				new RegExp(`^${title}`),
+			);
+			await expect(main(page).locator('[aria-current="true"]')).toHaveCount(0);
+
+			await details(page)
+				.getByRole("button", { name: "Close details" })
+				.click();
+			await expect(details(page)).toHaveCount(0);
+			await expect(day).toHaveAttribute("aria-pressed", "true");
+		});
+	}
+});
+
 test.describe("jump bar", () => {
 	test("offers Now and each hour that has sessions, the first one marked", async ({
 		page,

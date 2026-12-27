@@ -224,7 +224,6 @@ export const resolvedTheme: ReadonlySignal<Theme> = computed(
 export function selectDay(index: number): void {
 	batch(() => {
 		day.value = index;
-		selectedId.value = null;
 		jumpSpy.value = "";
 		nowExpanded.value = false;
 	});

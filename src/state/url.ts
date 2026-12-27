@@ -52,7 +52,12 @@ export const dayToWrite = (
 	shown: number,
 	leftOut: number | null,
 	today: number,
-): number | null => (shown === today || shown === leftOut ? null : shown);
+	sessionDay = shown,
+): number | null => {
+	// An address without a day opens the day of its session.
+	if (sessionDay !== shown) return shown;
+	return shown === today || shown === leftOut ? null : shown;
+};
 
 export function linkStep(link: {
 	selected: boolean;
