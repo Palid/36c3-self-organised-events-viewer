@@ -153,6 +153,11 @@ export const planCardGroups: ReadonlySignal<Group[]> = computed(() =>
 		now.value,
 	),
 );
+export const shownCount: ReadonlySignal<number> = computed(() =>
+	view.value === "plan"
+		? planCardGroups.value.flatMap((group) => group.sessions).length
+		: query.value.visible.length,
+);
 export const current: ReadonlySignal<Session | null> = computed(() => {
 	const selected = sessions.value.find((s) => s.id === selectedId.value);
 	if (selected) return selected;

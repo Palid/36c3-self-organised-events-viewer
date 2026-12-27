@@ -4,9 +4,9 @@ import {
 	filters,
 	filtersMoved,
 	filtersOpen,
-	query,
 	resetFilters,
 	setShowFinished,
+	shownCount,
 	toggleFieldsPanel,
 } from "../../state/store";
 import { DataFooter } from "../shared/data-footer";
@@ -26,7 +26,7 @@ export function PhoneFilters() {
 
 function Sheet() {
 	const title = useRef<HTMLHeadingElement>(null);
-	const count = query.value.visible.length;
+	const count = shownCount.value;
 	return (
 		<div class="phone-filters__sheet">
 			<div class="phone-filters__head">

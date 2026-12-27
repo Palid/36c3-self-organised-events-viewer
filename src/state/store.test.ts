@@ -643,6 +643,34 @@ describe("Fahrplan", () => {
 	});
 });
 
+describe("count of the sessions the view shows", () => {
+	const soon = make("soon", { start: at("12:30") });
+	const live = make("live", { room: "access" });
+	const alsoLive = make("also live");
+	const bar = make("bar", { room: "Bar" });
+
+	beforeEach(() => load([soon, live, alsoLive, bar, tomorrow]));
+
+	test.each(["list", "table"] as const)(
+		"is every match in the %s view",
+		(view) => {
+			store.setView(view);
+			expect(store.shownCount.value).toBe(4);
+			store.setSearch("bar");
+			expect(store.shownCount.value).toBe(1);
+		},
+	);
+
+	test("is only what the planned rooms hold in the Fahrplan", () => {
+		store.setView("plan");
+		expect(store.shownCount.value).toBe(3);
+		store.setSearch("bar");
+		expect(store.shownCount.value).toBe(0);
+		store.toggleFacetValue("room", "Bar");
+		expect(store.shownCount.value).toBe(1);
+	});
+});
+
 describe("details", () => {
 	const shown = () => [store.current.value, store.detailsOpen.value];
 
