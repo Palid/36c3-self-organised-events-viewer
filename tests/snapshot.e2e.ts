@@ -269,7 +269,7 @@ test("a stored copy: the snapshot is never requested", async ({ page }) => {
 	await page.reload();
 	await expect(session(page, NEW_TITLE)).toBeVisible();
 	await expect.poll(() => asked.sessions.length).toBe(2);
-	await page.clock.fastForward(56_000);
+	await page.clock.fastForward(111_000);
 	await expect(
 		message(
 			page,

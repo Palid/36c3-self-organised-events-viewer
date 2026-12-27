@@ -972,12 +972,12 @@ test("asks for the sessions without a query string", async ({ page }) => {
 });
 
 test.describe("a slow connection", () => {
-	test("a first request without an answer is given up after 55 seconds", async ({
+	test("a first request without an answer is given up after 110 seconds", async ({
 		page,
 	}) => {
 		await openApp(page);
 		await expect.poll(requests).toBe(1);
-		await page.clock.pauseAt(new Date(Date.parse(NOON) + 50_000));
+		await page.clock.pauseAt(new Date(Date.parse(NOON) + 100_000));
 		await roundTrip(page);
 		await expect(message(page, "Loading sessions")).toBeVisible();
 
@@ -1202,7 +1202,7 @@ test.describe("WebKit", () => {
 				await page.reload();
 				await expect.poll(requests).toBe(2);
 				await expect(session(page, FIRST_TITLE)).toBeVisible();
-				await pass(page, 56_000);
+				await pass(page, 111_000);
 				const notice = message(page, "Showing data from 11:56.");
 				await expect(notice).toBeVisible();
 
@@ -1224,7 +1224,7 @@ test.describe("WebKit", () => {
 				answer = stall;
 				await page.reload();
 				await expect.poll(requests).toBe(2);
-				await pass(page, 56_000);
+				await pass(page, 111_000);
 				const notice = message(page, FAILED_HEAD);
 				await expect(notice).toBeVisible();
 

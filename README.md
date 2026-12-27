@@ -136,7 +136,7 @@ The browser does not read it directly. It asks `/api/sessions`, a function that 
 - Requests during an attempt wait for its answer. Between attempts the function repeats the result of the last one from memory. Every 502 has a `Retry-After` header with the seconds until the next attempt may start, at least 1.
 - Vercel can run several copies of the function at once. They do not share this limit.
 - Vercel's CDN keeps a good answer fresh for 5 minutes. For up to a day after that, it can serve the old answer while it fetches a new one, or when the function fails.
-- The browser checks with the server each time and stores the last schedule it got. It gives up when no data arrives for 55 seconds.
+- The browser checks with the server each time and stores the last schedule it got. It waits up to 110 seconds for an answer to begin, longer than the function waits for the feed. After that it gives up when no more data arrives for 55 seconds.
 - Each release on Vercel can carry a snapshot, `sessions-snapshot.json`: the sessions as they were at build time. The app asks for it only when it has no sessions to show, and `/api/sessions` has failed or not answered for 5 seconds. It stores the snapshot like any other schedule. An answer from the function always replaces it.
 - The app refreshes every 5 minutes while its tab is visible. It also refreshes when the connection comes back, or when you return to the tab more than a minute after the last refresh.
 - If the data is more than 10 minutes old, the app checks again after about 5, 20 and 60 seconds. It stops as soon as an answer is less than 10 minutes old.

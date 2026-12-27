@@ -11,6 +11,8 @@ import {
 } from "./last-good";
 import { readSnapshot } from "./snapshot";
 
+// Longer than the 100 seconds that the function waits for the feed.
+const ANSWER_WITHIN = 110_000;
 const REFRESH_EVERY = 5 * 60_000;
 const RETRY_ON_RETURN_AFTER = 60_000;
 const SNAPSHOT_AFTER = 5_000;
@@ -66,6 +68,7 @@ async function fetchSessions(
 		// Sent by the app, because then every browser passes the 304 on as it came.
 		appliedEtag === "" ? {} : { "If-None-Match": appliedEtag },
 		onAnswer,
+		ANSWER_WITHIN,
 	).catch(() => null);
 	if (answer === null) return limit.signal.aborted ? "failed" : "offline";
 	const { response, answeredAt, body } = answer;

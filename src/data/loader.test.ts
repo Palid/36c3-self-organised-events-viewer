@@ -16,6 +16,7 @@ import { dataStatus, schedule } from "../state/store";
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
 const LIMIT = 55 * SECOND;
+const ANSWER_LIMIT = 110 * SECOND;
 const START = new Date("2026-12-27T11:05:00Z");
 
 const payload = sample as Payload;
@@ -447,8 +448,8 @@ describe("an answer older than the data on screen", () => {
 });
 
 describe("a stalled connection", () => {
-	const STALLS: [string, Reply][] = [
-		["before the answer", untilAborted],
+	const STALLS: [string, Reply, number][] = [
+		["before the answer", untilAborted, 110],
 		[
 			"halfway through the answer",
 			(signal) =>
@@ -461,38 +462,61 @@ describe("a stalled connection", () => {
 						},
 					}),
 				),
+			55,
 		],
 	];
 
-	it.each(STALLS)("%s is a failure after 55 seconds", async (_, stalled) => {
-		await start(stalled);
-		await pass(LIMIT - 1);
-		expect(dataStatus.value.phase).toBe("loading");
-		await pass(1);
-		expect(dataStatus.value).toEqual({
-			phase: "failed",
-			dataAt: null,
-			problem: "failed",
-		});
-		reply = good('"a"');
-		loader.retryData();
-		await settle();
-		expect(fetching).toHaveBeenCalledTimes(2);
-		expect(dataStatus.value.phase).toBe("ready");
-		expect(dataStatus.value.problem).toBeNull();
-	});
+	it.each(STALLS)(
+		"%s is a failure when its time is up",
+		async (_, stalled, seconds) => {
+			await start(stalled);
+			await pass(seconds * SECOND - 1);
+			expect(dataStatus.value.phase).toBe("loading");
+			await pass(1);
+			expect(dataStatus.value).toEqual({
+				phase: "failed",
+				dataAt: null,
+				problem: "failed",
+			});
+			reply = good('"a"');
+			loader.retryData();
+			await settle();
+			expect(fetching).toHaveBeenCalledTimes(2);
+			expect(dataStatus.value.phase).toBe("ready");
+			expect(dataStatus.value.problem).toBeNull();
+		},
+	);
 
 	it("keeps good data", async () => {
 		await start(good('"a"'));
 		const before = schedule.value;
 		await refreshLater(untilAborted);
-		await pass(LIMIT);
+		await pass(ANSWER_LIMIT);
 		expect(schedule.value).toBe(before);
 		expect(dataStatus.value).toEqual({
 			phase: "ready",
 			dataAt: START,
 			problem: "failed",
 		});
+	});
+});
+
+describe("a slow answer", () => {
+	it("is shown even when it takes as long as the function may wait", async () => {
+		await start(
+			(signal) =>
+				new Promise((resolve, reject) => {
+					signal.addEventListener("abort", () => reject(signal.reason));
+					setTimeout(() => resolve(answered(good('"a"'))), 100 * SECOND);
+				}),
+		);
+		await pass(100 * SECOND);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: ago(0),
+			problem: null,
+		});
+		expect(fetching).toHaveBeenCalledTimes(1);
 	});
 });
 
@@ -1030,7 +1054,10 @@ describe("the snapshot", () => {
 		expect(dataStatus.value).toEqual(shownAs("failed"));
 		const [, { signal }] = fetching.mock.calls[0] as [string, RequestInit];
 		expect(signal?.aborted).toBe(false);
-		await pass(LIMIT);
+		await pass(ANSWER_LIMIT - 5 * SECOND - 1);
+		expect(signal?.aborted).toBe(false);
+		await pass(1);
+		expect(signal?.aborted).toBe(true);
 		expect(dataStatus.value.problem).toBe("failed");
 		expect(fetching).toHaveBeenCalledTimes(1);
 		expect(askingSnapshot).toHaveBeenCalledTimes(1);
@@ -1089,7 +1116,7 @@ describe("the snapshot", () => {
 		keepCopy('"a"', HOUR);
 		snapshotReply = taken(MINUTE);
 		await start(untilAborted);
-		await pass(LIMIT);
+		await pass(ANSWER_LIMIT);
 		expect(dataStatus.value.problem).toBe("failed");
 		expect(askingSnapshot).not.toHaveBeenCalled();
 	});

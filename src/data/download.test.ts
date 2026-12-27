@@ -90,6 +90,20 @@ it("aborts after 55 seconds without an answer", async () => {
 	expect(limit.signal.aborted).toBe(true);
 });
 
+it("waits as long as it is told for the answer, then 55 seconds for more", async () => {
+	const answer = Promise.withResolvers<Response>();
+	network.mockReturnValue(answer.promise);
+	download("/x", limit, {}, () => {}, 2 * LIMIT);
+	await pass(2 * LIMIT - 1);
+	expect(limit.signal.aborted).toBe(false);
+	answer.resolve(new Response(new ReadableStream()));
+	await settle();
+	await pass(LIMIT - 1);
+	expect(limit.signal.aborted).toBe(false);
+	await pass(1);
+	expect(limit.signal.aborted).toBe(true);
+});
+
 it("starts the 55 seconds again when the answer begins", async () => {
 	const answer = Promise.withResolvers<Response>();
 	network.mockReturnValue(answer.promise);
