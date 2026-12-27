@@ -1,6 +1,7 @@
 import { cp, rm } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { isStored } from "../src/offline/rules";
 
 const root = join(import.meta.dir, "..");
 
@@ -62,7 +63,42 @@ const result = await Bun.build({
 });
 await cp(join(root, "public"), outdir, { recursive: true });
 
-for (const output of result.outputs) {
+async function buildWorker(): Promise<Bun.BuildArtifact[]> {
+	const paths = [...new Bun.Glob("**/*").scanSync(outdir)]
+		.map((path) => `/${path}`)
+		.filter(isStored)
+		.sort();
+	const files: Record<string, string> = {};
+	for (const path of paths) {
+		const content = await Bun.file(join(outdir, path)).arrayBuffer();
+		const hash = new Bun.CryptoHasher("sha256").update(content);
+		files[path] = `sha256-${hash.digest("base64")}`;
+	}
+	const list = JSON.stringify(files);
+	const version = new Bun.CryptoHasher("sha256")
+		.update(list)
+		.digest("hex")
+		.slice(0, 8);
+	const worker = await Bun.build({
+		entrypoints: [join(root, "src/sw.ts")],
+		outdir,
+		target: "browser",
+		format: "iife",
+		minify: true,
+		sourcemap: "none",
+		define: {
+			OFFLINE_FILES: list,
+			OFFLINE_VERSION: JSON.stringify(version),
+		},
+	});
+	return worker.outputs;
+}
+
+const outputs = values.debug
+	? result.outputs
+	: [...result.outputs, ...(await buildWorker())];
+
+for (const output of outputs) {
 	const gzipped = Bun.gzipSync(await output.arrayBuffer()).length;
 	console.log(`${output.path}: ${output.size} bytes, ${gzipped} gzipped`);
 }
