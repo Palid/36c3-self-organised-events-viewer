@@ -90,20 +90,26 @@ describe("facts", () => {
 			subtitle: "Sub",
 			speakers: ["Ada", "Grace"],
 			recorded: false,
+			format: "Workshop",
 			host: "Hackspace",
 		});
 		expect(facts(s, FIELDS)).toEqual([
 			{ label: "Speakers", value: "Ada, Grace" },
 			{ label: "Recording", value: "Not recorded, be there" },
-			{ label: "Format", value: "Other" },
+			{ label: "Format", value: "Workshop" },
 			{ label: "Hosted by", value: "Hackspace" },
 		]);
 	});
 
 	it("leaves out fields that are not available", () => {
-		const s = make("a", { speakers: ["Ada"] });
+		const s = make("a", { speakers: ["Ada"], format: "Talk" });
 		const available = FIELDS.filter((f) => f.key === "format");
-		expect(facts(s, available)).toEqual([{ label: "Format", value: "Other" }]);
+		expect(facts(s, available)).toEqual([{ label: "Format", value: "Talk" }]);
+	});
+
+	it("leaves out only a format that says nothing", () => {
+		const s = make("a", { format: "Other", host: "Other" });
+		expect(facts(s, FIELDS)).toEqual([{ label: "Hosted by", value: "Other" }]);
 	});
 });
 

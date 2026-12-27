@@ -38,7 +38,12 @@ export const facts = (
 	available: FieldDef[],
 ): { label: string; value: string }[] =>
 	available
-		.filter((f) => f.more && !f.inHeadline)
+		.filter(
+			(f) =>
+				f.more &&
+				!f.inHeadline &&
+				!(f.key === "format" && s.format === "Other"),
+		)
 		.map((f) => ({ label: f.label, value: detailOf(f, s) }))
 		.filter(({ value }) => value !== "");
 
