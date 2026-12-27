@@ -414,6 +414,16 @@ describe("hostile texts", () => {
 		}
 	});
 
+	test.each([
+		["lists", "- a\n1. b\n", ""],
+		["marks in a label", "`a`", "](x)"],
+	])("reads 3,000,000 characters of %s", (_, unit, end) => {
+		const text = `[${unit.repeat(3_000_000 / unit.length)}${end}`;
+		for (const read of [readMarkdown, plainText]) {
+			expect(() => read(text)).not.toThrow();
+		}
+	});
+
 	test("keeps the eight innermost open marks", () => {
 		const text = `${"*a ".repeat(10)}${"b* ".repeat(10)}`.trim();
 		expect(read(text)[0]).toStartWith("*a *a {italic a {italic a");

@@ -149,8 +149,8 @@ const readInline = (text: string): Inline[] => {
 			at = TARGET.lastIndex;
 			const label = emphasise(parts.splice(opener).slice(1));
 			const href = linkAddress(target.slice(1).join(""));
-			if (href) parts.push(linkTo(href, label));
-			else parts.push(...label);
+			// A call with too many arguments throws, so long lists of nodes are added one by one.
+			for (const node of href ? [linkTo(href, label)] : label) parts.push(node);
 		} else if (bracketed) {
 			parts.push(isWebAddress(bracketed) ? linkTo(bracketed, []) : found);
 		} else if (bare) {
@@ -287,7 +287,7 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 			);
 			blocks.push({ kind: "quote", blocks: readBlocks(quoted, headings) });
 		} else if (ITEM.test(text)) {
-			blocks.push(...listsOf(takeEntries(indent)));
+			for (const list of listsOf(takeEntries(indent))) blocks.push(list);
 		} else {
 			at++;
 			const rest = takeWhile((l) => !endsParagraph(l)).map((l) => l.text);
