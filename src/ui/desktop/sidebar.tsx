@@ -1,6 +1,6 @@
 import { useRef } from "preact/hooks";
 import {
-	activeFields,
+	fieldsPanelOpen,
 	filters,
 	filtersMoved,
 	resetFilters,
@@ -16,7 +16,6 @@ import { Logo } from "../shared/logo";
 
 export function Sidebar() {
 	const editButton = useRef<HTMLButtonElement>(null);
-	const filterKeys = activeFields.value.filter;
 	return (
 		<aside class="sidebar no-scrollbar" aria-label="Day and filters">
 			<div class="sidebar__brand">
@@ -24,8 +23,8 @@ export function Sidebar() {
 				<h1 class="display sidebar__title">Sessions</h1>
 			</div>
 			<DayButtons />
-			{filterKeys.includes("language") && <FilterLanguage />}
-			{filterKeys.includes("type") && <FilterType />}
+			<FilterLanguage />
+			<FilterType />
 			<FilterFacets />
 			<div class="sidebar__more">
 				<label class="hoverable sidebar__finished">
@@ -41,6 +40,7 @@ export function Sidebar() {
 						ref={editButton}
 						type="button"
 						class="hoverable sidebar__action"
+						aria-expanded={fieldsPanelOpen.value}
 						onClick={toggleFieldsPanel}
 					>
 						Edit filters
