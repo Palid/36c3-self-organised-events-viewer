@@ -44,6 +44,7 @@ function Row({ session, status, when, selected }: RowProps) {
 						type="button"
 						class="cover"
 						data-session={session.id}
+						aria-current={selected ? "true" : undefined}
 						onClick={() => openSession(session.id)}
 					>
 						{session.title}
