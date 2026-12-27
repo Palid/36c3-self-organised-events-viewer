@@ -4,7 +4,7 @@
 	"bunVersion": "1.4.x",
 	"fluid": true,
 	"installCommand": "bun install --frozen-lockfile",
-	"buildCommand": "bun run build",
+	"buildCommand": "bun run build && (bun run snapshot || true)",
 	"outputDirectory": "dist",
 	"functions": {
 		"api/sessions.ts": { "maxDuration": 60 }
@@ -34,7 +34,7 @@
 			]
 		},
 		{
-			"source": "/(|index\\.html|sw\\.js)",
+			"source": "/(|index\\.html|sw\\.js|sessions-snapshot\\.json)",
 			"headers": [
 				{
 					"key": "Cache-Control",

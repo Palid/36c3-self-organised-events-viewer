@@ -8,7 +8,7 @@ import {
 	type Mock,
 	spyOn,
 } from "bun:test";
-import type { DataProblem, Payload } from "../core/types";
+import type { DataProblem, Payload, Snapshot } from "../core/types";
 import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
 import { dataStatus, schedule } from "../state/store";
@@ -52,6 +52,20 @@ const challenge: Reply = () =>
 const broken: Reply = () =>
 	new Response('{"error":"upstream"}', { status: 502 });
 const invalid: Reply = () => new Response('{"version":1}');
+const missing: Reply = () => new Response(null, { status: 404 });
+
+const taken =
+	(age: number, changes: Partial<Snapshot> = {}): Reply =>
+	() =>
+		new Response(
+			JSON.stringify({
+				generatedAt: ago(age).toISOString(),
+				etag: '"s"',
+				feedVersion: "1.0",
+				payload,
+				...changes,
+			}),
+		);
 
 const holding =
 	(...sessions: unknown[]): Reply =>
@@ -106,7 +120,10 @@ const PROBLEMS: [string, Reply, DataProblem][] = [
 let loader: typeof import("./loader");
 let copies = 0;
 let fetching: Mock<(...args: unknown[]) => Promise<Response>>;
+let askingSnapshot: Mock<(...args: unknown[]) => Promise<Response>>;
+let network: Mock<typeof fetch>;
 let reply: Reply;
+let snapshotReply: Reply;
 let page: EventTarget & { visibilityState: string };
 let device: EventTarget;
 let stored: Map<string, Response>;
@@ -194,17 +211,28 @@ beforeEach(async () => {
 	replace("window", device);
 	reload = jest.fn();
 	replace("location", { reload });
-	fetching = spyOn(globalThis, "fetch").mockImplementation((async (
-		_: string,
-		{ signal }: { signal: AbortSignal },
-	) => reply(signal)) as never) as never;
+	snapshotReply = missing;
+	const answering = (choose: () => Reply) =>
+		jest.fn(async (_: unknown, options: unknown) =>
+			choose()((options as { signal: AbortSignal }).signal),
+		) as never;
+	fetching = answering(() => reply);
+	askingSnapshot = answering(() => snapshotReply);
+	network = spyOn(globalThis, "fetch").mockImplementation(((
+		path: string,
+		options: unknown,
+	) =>
+		(path === "/api/sessions" ? fetching : askingSnapshot)(
+			path,
+			options,
+		)) as never) as never;
 
 	// The loader remembers what it applied, so every test gets a new one.
 	loader = await import(`./loader?copy=${copies++}`);
 });
 
 afterEach(() => {
-	fetching.mockRestore();
+	network.mockRestore();
 	jest.useRealTimers();
 	for (const undo of restore) undo();
 });
@@ -955,5 +983,262 @@ describe("retryData", () => {
 		await settle();
 		expect(reload).not.toHaveBeenCalled();
 		expect(dataStatus.value.problem).toBeNull();
+	});
+});
+
+describe("the snapshot", () => {
+	const HOUR = 60 * MINUTE;
+	const shownAs = (problem: DataProblem | null, age = HOUR) => ({
+		phase: "ready" as const,
+		dataAt: ago(age),
+		problem,
+	});
+	// Answers the requests when the test says so.
+	const later = () => {
+		const { promise, resolve, reject } = Promise.withResolvers<Response>();
+		const waiting: Reply = (signal) => {
+			signal.addEventListener("abort", () => reject(signal.reason));
+			return promise;
+		};
+		return {
+			waiting,
+			answer: async (next: Reply) => {
+				resolve(answered(next));
+				await settle();
+			},
+			fail: async () => {
+				reject(new TypeError("Failed to fetch"));
+				await settle();
+			},
+		};
+	};
+
+	it("is shown after 5 seconds without an answer, and the request goes on", async () => {
+		snapshotReply = taken(HOUR);
+		await start(untilAborted);
+		await pass(5 * SECOND - 1);
+		expect(askingSnapshot).not.toHaveBeenCalled();
+		expect(dataStatus.value.phase).toBe("loading");
+		await pass(1);
+		expect(askingSnapshot.mock.calls).toEqual([
+			[
+				"/sessions-snapshot.json",
+				{ cache: "no-cache", headers: {}, signal: expect.any(AbortSignal) },
+			],
+		]);
+		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+		const [, { signal }] = fetching.mock.calls[0] as [string, RequestInit];
+		expect(signal?.aborted).toBe(false);
+		await pass(LIMIT);
+		expect(dataStatus.value.problem).toBe("failed");
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+	});
+
+	it("carries no notice while it is at most 10 minutes old", async () => {
+		snapshotReply = taken(10 * MINUTE - 5 * SECOND);
+		await start(untilAborted);
+		await pass(5 * SECOND);
+		expect(dataStatus.value.phase).toBe("ready");
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it.each(PROBLEMS)("is shown at once: %s", async (_, problem, expected) => {
+		snapshotReply = taken(HOUR);
+		await start(problem);
+		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
+		// A device that has just loaded the snapshot is not offline.
+		expect(dataStatus.value).toEqual(
+			shownAs(expected === "offline" ? "failed" : expected),
+		);
+		await pass(5 * SECOND);
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps the loading screen until it has arrived after a failure", async () => {
+		const snapshot = later();
+		snapshotReply = snapshot.waiting;
+		await start(broken);
+		expect(dataStatus.value.phase).toBe("loading");
+		await snapshot.answer(taken(HOUR));
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+	});
+
+	it("is given up after 55 seconds without data", async () => {
+		snapshotReply = untilAborted;
+		await start(broken);
+		await pass(LIMIT);
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem: "failed",
+		});
+	});
+
+	it("says that the device is offline when the connection drops later", async () => {
+		const sessions = later();
+		snapshotReply = taken(HOUR);
+		await start(sessions.waiting);
+		await pass(5 * SECOND);
+		await sessions.fail();
+		expect(dataStatus.value.problem).toBe("offline");
+	});
+
+	it("is not asked for when there is a stored copy", async () => {
+		keepCopy('"a"', HOUR);
+		snapshotReply = taken(MINUTE);
+		await start(untilAborted);
+		await pass(LIMIT);
+		expect(dataStatus.value.problem).toBe("failed");
+		expect(askingSnapshot).not.toHaveBeenCalled();
+	});
+
+	it("is not asked for when the sessions arrive quickly", async () => {
+		const sessions = later();
+		snapshotReply = taken(HOUR);
+		await start(sessions.waiting);
+		await pass(5 * SECOND - 1);
+		await sessions.answer(good('"a"'));
+		await pass(MINUTE);
+		expect(askingSnapshot).not.toHaveBeenCalled();
+	});
+
+	it("is not asked for while the sessions are on their way", async () => {
+		let body: ReadableStreamDefaultController<Uint8Array> | undefined;
+		snapshotReply = taken(HOUR);
+		await start(
+			() =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						start: (controller) => {
+							body = controller;
+						},
+					}),
+				),
+		);
+		await pass(30 * SECOND);
+		expect(askingSnapshot).not.toHaveBeenCalled();
+		body?.enqueue(new TextEncoder().encode(JSON.stringify(payload)));
+		body?.close();
+		await settle();
+		expect(dataStatus.value.phase).toBe("ready");
+		expect(askingSnapshot).not.toHaveBeenCalled();
+	});
+
+	it("is dropped when the sessions arrive first", async () => {
+		const sessions = later();
+		snapshotReply = untilAborted;
+		await start(sessions.waiting);
+		await pass(5 * SECOND);
+		const [, { signal }] = askingSnapshot.mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(signal?.aborted).toBe(false);
+		await sessions.answer(good('"a"'));
+		expect(signal?.aborted).toBe(true);
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+		expect(keptEtag()).toBe('"a"');
+	});
+
+	it("changes nothing when it was read just before the sessions arrived", async () => {
+		const sessions = later();
+		snapshotReply = taken(HOUR, { payload: partial });
+		await start(sessions.waiting);
+		const storage = Promise.withResolvers<void>();
+		const { open } = caches;
+		replace("caches", {
+			open: async (name: string) => {
+				await storage.promise;
+				return open(name);
+			},
+		});
+		await pass(5 * SECOND);
+		await sessions.answer(good('"a"'));
+		storage.resolve();
+		await settle();
+		expect(schedule.value?.skipped).toEqual([]);
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+		expect(keptEtag()).toBe('"a"');
+	});
+
+	it("is replaced by the function's answer, even one that seems older", async () => {
+		const sessions = later();
+		snapshotReply = taken(HOUR);
+		await start(sessions.waiting);
+		await pass(5 * SECOND);
+		await sessions.answer(good('"b"', { data: partial, age: 2 * HOUR }));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value.dataAt).toEqual(ago(2 * HOUR));
+		expect(keptEtag()).toBe('"b"');
+		reply = good('"c"', { age: 3 * HOUR });
+		await passChecks();
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+	});
+
+	it("is replaced by the next check", async () => {
+		snapshotReply = taken(HOUR);
+		await start(broken);
+		reply = good('"b"', { data: partial });
+		await pass(5 * MINUTE);
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+		expect(askingSnapshot).toHaveBeenCalledTimes(1);
+	});
+
+	it("is stored like an answer and confirmed by its tag", async () => {
+		snapshotReply = taken(HOUR);
+		await start(broken);
+		expect(keptEtag()).toBe('"s"');
+		expect(keptTime()).toBe(ago(HOUR).toISOString());
+		expect(await stored.get("/api/sessions")?.json()).toEqual(sample);
+		await refresh(() => new Response(null, { status: 304 }));
+		const [, options] = fetching.mock.lastCall as [string, RequestInit];
+		expect(options.headers).toEqual({ "If-None-Match": '"s"' });
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+		expect(confirmedTime()).toBe(START.toISOString());
+	});
+
+	it("gives way to sessions that another tab has stored since", async () => {
+		const snapshot = later();
+		snapshotReply = snapshot.waiting;
+		await start(broken);
+		stored.set(
+			"/api/sessions",
+			answered(good('"a"', { data: partial, age: MINUTE })),
+		);
+		await snapshot.answer(taken(HOUR));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value).toEqual(shownAs("failed", MINUTE));
+		expect(keptEtag()).toBe('"a"');
+		await refresh(good('"b"', { age: 2 * MINUTE }));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+	});
+
+	it.each([
+		["is missing", missing],
+		["is refused", broken],
+		["cannot be reached", offline],
+	])("leaves the failure as it is when it %s", async (_, answer) => {
+		snapshotReply = answer;
+		await start(broken);
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem: "failed",
+		});
+		expect(stored.size).toBe(0);
+		await start(offline);
+		expect(dataStatus.value.problem).toBe("offline");
+	});
+
+	it("is asked for again by the next try without data", async () => {
+		await start(broken);
+		snapshotReply = taken(HOUR);
+		loader.retryData();
+		await settle();
+		expect(askingSnapshot).toHaveBeenCalledTimes(2);
+		expect(dataStatus.value).toEqual(shownAs("failed"));
 	});
 });

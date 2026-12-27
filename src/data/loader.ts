@@ -2,11 +2,18 @@ import { batch } from "@preact/signals";
 import type { DataProblem, Schedule } from "../core/types";
 import { isPayload, reviveSchedule } from "../core/wire";
 import { dataStatus, schedule } from "../state/store";
-import { confirmLastGood, readLastGood, writeLastGood } from "./last-good";
+import { download } from "./download";
+import {
+	type Copy,
+	confirmLastGood,
+	readLastGood,
+	writeLastGood,
+} from "./last-good";
+import { readSnapshot } from "./snapshot";
 
 const REFRESH_EVERY = 5 * 60_000;
 const RETRY_ON_RETURN_AFTER = 60_000;
-const GIVE_UP_AFTER = 55_000;
+const SNAPSHOT_AFTER = 5_000;
 const OLD_AFTER = 10 * 60_000;
 // Pauses between checks, so about 5, 20 and 60 seconds after an old answer.
 const CHECK_AGAIN_AFTER = [5_000, 15_000, 40_000];
@@ -28,6 +35,8 @@ interface Answer {
 let appliedEtag = "";
 let lastAttempt = 0;
 let running: Promise<void> | null = null;
+let snapshotLimit = new AbortController();
+let snapshotShown = false;
 
 const isOld = (dataAt: Date | null, at: number): boolean =>
 	at - Number(dataAt) > OLD_AFTER;
@@ -47,49 +56,21 @@ function ageOf(headers: Headers, at: number): number {
 	return Math.max((Number.isNaN(date) ? at : date) - generatedAt, 0);
 }
 
-async function readBody(
-	response: Response,
-	onPiece: () => void,
-): Promise<string> {
-	const reader = response.body?.getReader();
-	const pieces: Uint8Array<ArrayBuffer>[] = [];
-	while (reader) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		onPiece();
-		pieces.push(value);
-	}
-	return new Blob(pieces).text();
-}
-
-async function fetchSessions(): Promise<Answer | DataProblem> {
+async function fetchSessions(
+	onAnswer: () => void,
+): Promise<Answer | DataProblem> {
 	const limit = new AbortController();
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const waitForData = () => {
-		clearTimeout(timer);
-		timer = setTimeout(() => limit.abort(), GIVE_UP_AFTER);
-	};
-	waitForData();
-	let response: Response;
-	let answeredAt: number;
-	let dataAt: Date;
-	let body: string;
-	try {
-		response = await fetch("/api/sessions", {
-			cache: "no-cache",
-			// Sent by the app, because then every browser passes the 304 on as it came.
-			headers: appliedEtag === "" ? {} : { "If-None-Match": appliedEtag },
-			signal: limit.signal,
-		});
-		waitForData();
-		answeredAt = Date.now();
-		dataAt = new Date(answeredAt - ageOf(response.headers, answeredAt));
-		// The connection can also drop here, halfway through the body.
-		body = await readBody(response, waitForData);
-	} catch {
-		return limit.signal.aborted ? "failed" : "offline";
-	}
+	const answer = await download(
+		"/api/sessions",
+		limit,
+		// Sent by the app, because then every browser passes the 304 on as it came.
+		appliedEtag === "" ? {} : { "If-None-Match": appliedEtag },
+		onAnswer,
+	).catch(() => null);
+	if (answer === null) return limit.signal.aborted ? "failed" : "offline";
+	const { response, answeredAt, body } = answer;
 	const { headers } = response;
+	const dataAt = new Date(answeredAt - ageOf(headers, answeredAt));
 	if (response.status === 429 || headers.has("x-vercel-mitigated")) {
 		return "challenged";
 	}
@@ -121,7 +102,11 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 function apply({ content, dataAt, answeredAt }: Answer): void {
 	const shownAt = Number(dataStatus.value.dataAt);
 	// Another location of the CDN can still hold an older copy than the one shown. A shown time in the future comes from a device clock that has been set back since.
-	if (dataAt.getTime() < shownAt && shownAt <= answeredAt) return;
+	const isOlder = dataAt.getTime() < shownAt && shownAt <= answeredAt;
+	// The function reads the feed after the build that took the snapshot, whatever the clocks say.
+	if (isOlder && !snapshotShown) return;
+	snapshotLimit.abort();
+	snapshotShown = false;
 	batch(() => {
 		if (content !== null) {
 			schedule.value = content.schedule;
@@ -142,22 +127,70 @@ function report(problem: DataProblem | null): void {
 	};
 }
 
-async function check([pause, ...later]: number[]): Promise<DataProblem | null> {
-	const answer = await fetchSessions();
+function showCopy(copy: Copy, problem: DataProblem | null): void {
+	// First, because showing the copy can already start the refresh.
+	appliedEtag = copy.etag;
+	try {
+		batch(() => {
+			schedule.value = copy.schedule;
+			dataStatus.value = { phase: "ready", dataAt: copy.dataAt, problem };
+		});
+	} catch (error) {
+		// The copy is only a head start; the request has to follow.
+		reportError(error);
+	}
+}
+
+async function showSnapshot(limit: AbortController): Promise<boolean> {
+	const snapshot = await readSnapshot(limit);
+	if (snapshot === null) return false;
+	// Another tab can have stored newer sessions in the meantime.
+	const stored = await readLastGood();
+	if (!limit.signal.aborted) {
+		const copy = stored ?? snapshot;
+		snapshotShown = stored === null;
+		showCopy(copy, isOld(copy.dataAt, Date.now()) ? "failed" : null);
+		if (snapshotShown) {
+			// Stored, so that the next visit shows it at once, also without a connection.
+			writeLastGood(snapshot.body, snapshot.etag, snapshot.dataAt);
+		}
+	}
+	return true;
+}
+
+async function check(
+	[pause, ...later]: number[],
+	onAnswer: () => void,
+): Promise<DataProblem | null> {
+	const answer = await fetchSessions(onAnswer);
 	if (typeof answer === "string") return answer;
 	apply(answer);
 	const { dataAt, answeredAt } = answer;
 	if (pause !== undefined && isOld(dataAt, answeredAt)) {
 		// The CDN answers with its old copy first and fetches a new one meanwhile.
 		await new Promise((resolve) => setTimeout(resolve, pause));
-		return check(later);
+		return check(later, onAnswer);
 	}
 	return isOld(dataStatus.value.dataAt, answeredAt) ? "failed" : null;
 }
 
 async function refresh(): Promise<void> {
 	lastAttempt = Date.now();
-	report(await check(CHECK_AGAIN_AFTER));
+	const limit = new AbortController();
+	snapshotLimit = limit;
+	let snapshot: Promise<boolean> | undefined;
+	const askForSnapshot = () => {
+		snapshot ??= showSnapshot(limit);
+		return snapshot;
+	};
+	const timer =
+		schedule.value === null
+			? setTimeout(askForSnapshot, SNAPSHOT_AFTER)
+			: undefined;
+	const problem = await check(CHECK_AGAIN_AFTER, () => clearTimeout(timer));
+	const arrived = schedule.value === null && (await askForSnapshot());
+	// A snapshot that arrives after the failure proves that there is a connection.
+	report(arrived && problem === "offline" ? "failed" : problem);
 }
 
 export function refreshData(): Promise<void> {
@@ -191,23 +224,7 @@ function onVisibilityChange(): void {
 
 async function start(): Promise<void> {
 	const copy = await readLastGood();
-	if (copy !== null) {
-		// First, because showing the copy can already start the refresh.
-		appliedEtag = copy.etag;
-		try {
-			batch(() => {
-				schedule.value = copy.schedule;
-				dataStatus.value = {
-					phase: "ready",
-					dataAt: copy.dataAt,
-					problem: null,
-				};
-			});
-		} catch (error) {
-			// The copy is only a head start; the request has to follow.
-			reportError(error);
-		}
-	}
+	if (copy !== null) showCopy(copy, null);
 	refreshData();
 	setInterval(() => {
 		if (document.visibilityState === "visible") refreshData();

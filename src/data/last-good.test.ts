@@ -71,6 +71,25 @@ describe("the last good copy", () => {
 	});
 });
 
+it("keeps the newer sessions when an earlier write is slow", async () => {
+	const { open } = caches;
+	const slow = Promise.withResolvers<void>();
+	let opened = 0;
+	useCaches({
+		open: async (name: string) => {
+			opened += 1;
+			if (opened === 1) await slow.promise;
+			return open(name);
+		},
+	});
+	const first = writeLastGood(body, etag, dataAt);
+	const second = writeLastGood(body, '"next"', dataAt);
+	await Bun.sleep(0);
+	slow.resolve();
+	await Promise.all([first, second]);
+	expect((await readLastGood())?.etag).toBe('"next"');
+});
+
 describe("the confirmed time", () => {
 	const later = new Date("2026-12-27T12:10:00Z");
 	const written = async () => (await readLastGood())?.dataAt;

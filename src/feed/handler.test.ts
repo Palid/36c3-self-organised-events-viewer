@@ -11,7 +11,7 @@ import api from "../../api/sessions";
 import config from "../../vercel.json" with { type: "json" };
 import { toPayload } from "./adapter";
 import saved from "./fixtures/schedule-v2.json";
-import { createSessionsHandler } from "./handler";
+import { createSessionsHandler, readFeed } from "./handler";
 
 const { schedule } = saved;
 const goodFeed = {
@@ -139,6 +139,28 @@ describe("the hosting configuration", () => {
 		expect(rule?.headers).toEqual([
 			{ key: "Cache-Control", value: "public, max-age=3600" },
 		]);
+	});
+
+	it.each(["/", "/index.html", "/sw.js", "/sessions-snapshot.json"])(
+		"lets browsers keep %p only if they check it every time",
+		(path) => {
+			const rule = config.headers.find(
+				({ source }) =>
+					source !== "/(.*)" && new RegExp(`^${source}$`).test(path),
+			);
+			expect(rule?.headers).toEqual([
+				{
+					key: "Cache-Control",
+					value: "public, max-age=0, must-revalidate",
+				},
+			]);
+		},
+	);
+
+	it("takes the snapshot after the build and never fails because of it", () => {
+		expect(config.buildCommand).toBe(
+			"bun run build && (bun run snapshot || true)",
+		);
 	});
 });
 
@@ -368,5 +390,33 @@ describe("a good answer", () => {
 		await ask();
 		expect((await handle(new Request(`${ADDRESS}?x=1`))).status).toBe(400);
 		expect((await ask({ method: "POST" })).status).toBe(405);
+	});
+});
+
+describe("readFeed", () => {
+	it("gives what the function answers", async () => {
+		const version = "2026 – Tag 1";
+		const feed = { schedule: { ...goodFeed.schedule, version } };
+		upstream.mockImplementation((async () => Response.json(feed)) as never);
+		const response = await ask();
+		expect(await readFeed(1000)).toEqual({
+			generatedAt: response.headers.get("x-generated-at") ?? "",
+			etag: response.headers.get("etag") ?? "",
+			feedVersion: version,
+			payload: await response.json(),
+		});
+	});
+
+	it("waits as long as it is told", async () => {
+		const timeout = spyOn(AbortSignal, "timeout");
+		await readFeed(1234);
+		expect(timeout.mock.calls).toEqual([[1234]]);
+		timeout.mockRestore();
+	});
+
+	it("gives the reason for a failure and leaves the log to its caller", async () => {
+		upstream.mockResolvedValue(Response.json({}, { status: 504 }));
+		expect(await readFeed(1000)).toBe("the feed answered with status 504");
+		expect(log).not.toHaveBeenCalled();
 	});
 });

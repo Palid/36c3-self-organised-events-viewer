@@ -1,6 +1,6 @@
 const STORE_PREFIX = "sessions-shell-";
 const STORED = /^\/(?:index\.html|assets\/.+|icons\/.+)$/;
-const NOT_THE_APP = /^\/(?:api|assets)\//;
+const NOT_THE_APP = /^\/(?:api\/|assets\/|sessions-snapshot\.json$)/;
 const HANGS_AFTER = 4_000;
 
 export const isStored = (path: string): boolean => STORED.test(path);

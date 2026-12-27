@@ -26,7 +26,7 @@ bun run preview
 
 The build goes to `dist/`. The preview serves it on <http://127.0.0.1:3000> with the headers and rewrites from `vercel.json`. It also takes `-- --port <port>`.
 
-The dev server and the preview run the `/api/sessions` function themselves and keep a good answer for 5 minutes.
+The dev server and the preview run the `/api/sessions` function themselves and keep a good answer for 5 minutes. They have no snapshot of the sessions until you run `bun run snapshot`, which writes one into `dist/`; the next build removes it.
 
 ### Debug build
 
@@ -125,6 +125,7 @@ The browser does not read it directly. It asks `/api/sessions`, a function that 
 - The function waits up to 45 seconds for the feed. It reuses a good answer for 60 seconds, so it does not ask the feed again in that time.
 - Vercel's CDN keeps a good answer fresh for 5 minutes. For up to a day after that, it can serve the old answer while it fetches a new one, or when the function fails.
 - The browser checks with the server each time and stores the last schedule it got. It gives up when no data arrives for 55 seconds.
+- Each release on Vercel can carry a snapshot, `sessions-snapshot.json`: the sessions as they were at build time. The app asks for it only when it has no sessions to show, and `/api/sessions` has failed or not answered for 5 seconds. It stores the snapshot like any other schedule. An answer from the function always replaces it.
 - The app refreshes every 5 minutes while its tab is visible. It also refreshes when the connection comes back, or when you return to the tab more than a minute after the last refresh.
 - If the data is more than 10 minutes old, the app checks again after about 5, 20 and 60 seconds. It stops as soon as an answer is less than 10 minutes old.
 - The production build installs a service worker, so the page also loads without a connection.
@@ -136,6 +137,7 @@ The function answers with status 502 if it cannot fetch or read the feed, or if 
 | Situation | What the visitor sees |
 | --- | --- |
 | A refresh fails, but there is a schedule to show | The schedule, the time of its data and a "Try again" button |
+| A first visit, and the function fails or is slow | The snapshot, shown the same way |
 | Offline, with a stored schedule | The same, with "You are offline" |
 | Nothing to show | "Sessions could not be loaded", the reason and a button to try again |
 | The hosting firewall blocks the request | A "Reload" button |
@@ -145,12 +147,13 @@ The function answers with status 502 if it cannot fetch or read the feed, or if 
 
 A push to `master` releases the app on Vercel. `vercel.json` sets:
 
-- the install and build commands, the output folder `dist` and the Bun version on Vercel (1.4.x);
+- the install command, the output folder `dist` and the Bun version on Vercel (1.4.x);
 - Fluid compute for the function, so that one running copy can answer several requests at once;
+- the build command, which also runs `bun run snapshot`. That reads the feed for up to 3 minutes. If the feed does not answer, the release has no snapshot, and the build goes on;
 - a time limit of 60 seconds for `api/sessions.ts`;
 - a rewrite that serves the app for page addresses;
 - a Content Security Policy that allows only the app's own host (and `data:` images), `nosniff` and no referrer;
-- a browser lifetime of one hour for the files in `/assets/`, and a check on every load for the page and the service worker.
+- a browser lifetime of one hour for the files in `/assets/`, and a check on every load for the page, the service worker and the snapshot.
 
 ## Privacy
 

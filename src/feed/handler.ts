@@ -1,8 +1,10 @@
+import type { Snapshot } from "../core/types";
 import { toPayload } from "./adapter";
 
 const FEED_URL = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
 
 const KEEP_MS = 60_000;
+const GIVE_UP_AFTER_MS = 45_000;
 
 interface Answer {
 	status: number;
@@ -50,43 +52,49 @@ const etagOf = async (body: string): Promise<string> => {
 	return `"${hex.join("")}"`;
 };
 
-async function readFeed(): Promise<Answer> {
+// What the feed holds, or the reason why it could not be read.
+export async function readFeed(limitMs: number): Promise<Snapshot | string> {
 	let feed: unknown;
 	try {
 		const response = await fetch(FEED_URL, {
 			headers: { Accept: "application/json" },
-			signal: AbortSignal.timeout(45_000),
+			signal: AbortSignal.timeout(limitMs),
 		});
 		if (!response.ok) {
-			return broken(`the feed answered with status ${response.status}`);
+			return `the feed answered with status ${response.status}`;
 		}
 		feed = await response.json();
 	} catch (error) {
-		return broken(reasonFor(error));
+		return reasonFor(error);
 	}
 
 	const result = toPayload(feed);
 	if (!result.ok) {
-		return broken(
-			result.reason === "no readable session" ? TOO_FEW : result.reason,
-		);
+		return result.reason === "no readable session" ? TOO_FEW : result.reason;
 	}
-	const { sessions, skipped } = result.payload;
-	if (sessions.length < skipped.length) return broken(TOO_FEW);
+	const { payload, feedVersion } = result;
+	if (payload.sessions.length < payload.skipped.length) return TOO_FEW;
+	return {
+		generatedAt: new Date().toISOString(),
+		etag: await etagOf(JSON.stringify(payload)),
+		feedVersion,
+		payload,
+	};
+}
 
-	const body = JSON.stringify(result.payload);
+function serve({ generatedAt, etag, feedVersion, payload }: Snapshot): Answer {
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json; charset=utf-8",
 		"Cache-Control": "public, max-age=0, must-revalidate",
 		"Vercel-CDN-Cache-Control":
 			"max-age=300, stale-while-revalidate=86400, stale-if-error=86400",
-		ETag: await etagOf(body),
-		"X-Generated-At": new Date().toISOString(),
+		ETag: etag,
+		"X-Generated-At": generatedAt,
 	};
-	const feedVersion = result.feedVersion.replace(/[^\x20-\x7e]/g, "");
-	if (feedVersion) headers["X-Feed-Version"] = feedVersion;
+	const version = feedVersion.replace(/[^\x20-\x7e]/g, "");
+	if (version) headers["X-Feed-Version"] = version;
 
-	return { status: 200, body, headers };
+	return { status: 200, body: JSON.stringify(payload), headers };
 }
 
 export function createSessionsHandler(): (
@@ -97,8 +105,10 @@ export function createSessionsHandler(): (
 
 	const readAndKeep = async (): Promise<Answer> => {
 		try {
-			const answer = await readFeed();
-			if (answer.status === 200) kept = { answer, at: Date.now() };
+			const read = await readFeed(GIVE_UP_AFTER_MS);
+			if (typeof read === "string") return broken(read);
+			const answer = serve(read);
+			kept = { answer, at: Date.now() };
 			return answer;
 		} finally {
 			running = undefined;

@@ -6,6 +6,8 @@ export { expect };
 export const NOON = "2026-12-27T12:05:00+01:00";
 
 const SESSIONS_ROUTE = "**/api/sessions";
+// The builds under test have no snapshot, and browsers log that as an error.
+const NO_SNAPSHOT = /status of 404 .*\/sessions-snapshot\.json\)$/;
 
 interface ErrorFixtures {
 	allowedErrors: RegExp;
@@ -33,7 +35,9 @@ export const test = base.extend<ErrorFixtures>({
 			});
 			await use(undefined);
 			expect(
-				errors.filter((text) => !allowedErrors.test(text)),
+				errors.filter(
+					(text) => !allowedErrors.test(text) && !NO_SNAPSHOT.test(text),
+				),
 				"errors in the browser",
 			).toEqual([]);
 		},

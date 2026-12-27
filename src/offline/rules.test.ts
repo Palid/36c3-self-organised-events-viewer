@@ -41,6 +41,7 @@ test("files the page does not load and look-alike paths are not stored", () => {
 		"/sw.js",
 		"/favicon.ico",
 		"/manifest.webmanifest",
+		"/sessions-snapshot.json",
 		"/licenses/LICENSE.txt",
 		"/old/index.html",
 		"/index.html.map",
@@ -59,19 +60,24 @@ test("only stores of earlier releases are removed", () => {
 	).toEqual([storeName("old"), storeName("older")]);
 });
 
-test.each(["/", "/index.html", "/?view=table&s=1", "/old/api/page"])(
-	"opening %s is a visit to the page",
-	(path) => {
-		expect(handle(path, "navigate")).toBe("page");
-	},
-);
+test.each([
+	"/",
+	"/index.html",
+	"/?view=table&s=1",
+	"/old/api/page",
+	"/sessions-snapshot.json/x",
+	"/sessions-snapshotXjson",
+])("opening %s is a visit to the page", (path) => {
+	expect(handle(path, "navigate")).toBe("page");
+});
 
-test.each(["/api/sessions", "/assets/index-1a2b.js"])(
-	"opening %s is left to the browser",
-	(path) => {
-		expect(handle(path, "navigate")).toBe("browser");
-	},
-);
+test.each([
+	"/api/sessions",
+	"/assets/index-1a2b.js",
+	"/sessions-snapshot.json",
+])("opening %s is left to the browser", (path) => {
+	expect(handle(path, "navigate")).toBe("browser");
+});
 
 test("files of this release come from the store", () => {
 	expect(handle("/assets/index-1a2b.js", "cors")).toBe("file");
@@ -80,6 +86,7 @@ test("files of this release come from the store", () => {
 
 test("other requests are left to the browser", () => {
 	expect(handle("/api/sessions", "cors")).toBe("browser");
+	expect(handle("/sessions-snapshot.json", "cors")).toBe("browser");
 	expect(handle("/assets/index-0000.js")).toBe("browser");
 	expect(handle("/assets/index-1a2b.js?v=2")).toBe("browser");
 	expect(handle("/", "navigate", "POST")).toBe("browser");

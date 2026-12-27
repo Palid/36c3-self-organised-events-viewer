@@ -5,7 +5,9 @@ const CACHE = "sessions-data-v1";
 const KEY = "/api/sessions";
 const CONFIRMED_KEY = "/api/sessions/confirmed-at";
 
-export async function writeLastGood(
+let written = Promise.resolve();
+
+async function putCopy(
 	body: string,
 	etag: string,
 	dataAt: Date,
@@ -21,6 +23,16 @@ export async function writeLastGood(
 	} catch {
 		// Private windows and full devices refuse storage; the app works without the copy.
 	}
+}
+
+// One after the other, so that a slow write never lands on top of newer sessions.
+export function writeLastGood(
+	body: string,
+	etag: string,
+	dataAt: Date,
+): Promise<void> {
+	written = written.then(() => putCopy(body, etag, dataAt));
+	return written;
 }
 
 // An entry of its own, so that unchanged data does not mean writing megabytes again.
@@ -41,7 +53,7 @@ export async function confirmLastGood(
 	}
 }
 
-interface Copy {
+export interface Copy {
 	schedule: Schedule;
 	etag: string;
 	dataAt: Date;

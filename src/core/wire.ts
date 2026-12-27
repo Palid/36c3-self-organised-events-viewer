@@ -2,6 +2,7 @@ import type {
 	Payload,
 	Schedule,
 	SkippedEntry,
+	Snapshot,
 	Track,
 	WireDay,
 	WireSession,
@@ -70,6 +71,18 @@ const isWire = shaped<Payload>({
 
 export const isPayload = (value: unknown): value is Payload =>
 	isWire(value) && (value as Payload).sessions.length > 0;
+
+export const SNAPSHOT_PATH = "/sessions-snapshot.json";
+
+const isWireSnapshot = shaped<Snapshot>({
+	generatedAt: isDate,
+	etag: isText,
+	feedVersion: isText,
+	payload: isPayload,
+});
+
+export const isSnapshot = (value: unknown): value is Snapshot =>
+	isWireSnapshot(value);
 
 export const reviveSchedule = (payload: Payload): Schedule => ({
 	days: payload.days.map((day) => ({

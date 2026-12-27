@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import sample from "../fixtures/sample-payload.json";
 import type { Payload } from "./types";
-import { isPayload, reviveSchedule } from "./wire";
+import { isPayload, isSnapshot, reviveSchedule, SNAPSHOT_PATH } from "./wire";
 
 describe("isPayload", () => {
 	it("accepts the sample", () => {
@@ -122,6 +122,38 @@ describe("isPayload, inside the lists", () => {
 	it("accepts skipped entries", () => {
 		const skipped = [{ label: "Broken entry", reason: "no start time" }];
 		expect(isPayload({ ...sample, skipped })).toBe(true);
+	});
+});
+
+describe("isSnapshot", () => {
+	const snapshot = {
+		generatedAt: "2026-12-27T10:40:00.000Z",
+		etag: '"abc"',
+		feedVersion: "",
+		payload: sample,
+	};
+
+	it("accepts sessions with their time, tag and feed version", () => {
+		expect(isSnapshot(snapshot)).toBe(true);
+	});
+
+	it.each([
+		["nothing", null],
+		["sessions alone", sample],
+		["an unreadable time", { ...snapshot, generatedAt: "soon" }],
+		["no tag", { ...snapshot, etag: undefined }],
+		["no feed version", { ...snapshot, feedVersion: undefined }],
+		["no sessions", { ...snapshot, payload: { ...sample, sessions: [] } }],
+		[
+			"sessions of an older format",
+			{ ...snapshot, payload: { ...sample, version: 0 } },
+		],
+	])("rejects %s", (_, value) => {
+		expect(isSnapshot(value)).toBe(false);
+	});
+
+	it("has the address that vercel.json and the service worker know", () => {
+		expect(SNAPSHOT_PATH).toBe("/sessions-snapshot.json");
 	});
 });
 

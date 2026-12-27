@@ -54,6 +54,13 @@ export interface Payload {
 	sessions: WireSession[];
 }
 
+export interface Snapshot {
+	generatedAt: string;
+	etag: string;
+	feedVersion: string;
+	payload: Payload;
+}
+
 export interface Day {
 	index: number;
 	date: string;
