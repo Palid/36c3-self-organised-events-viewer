@@ -1,7 +1,7 @@
-import { filtersDirty } from "../../core/summaries";
 import {
 	activeFields,
 	filters,
+	filtersMoved,
 	resetFilters,
 	setShowFinished,
 	toggleFieldsPanel,
@@ -42,7 +42,7 @@ export function Sidebar() {
 					>
 						Edit filters
 					</button>
-					{filtersDirty(filters.value, filterKeys) && (
+					{filtersMoved.value && (
 						<button
 							type="button"
 							class="hoverable sidebar__action"
