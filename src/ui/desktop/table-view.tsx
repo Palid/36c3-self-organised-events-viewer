@@ -29,6 +29,7 @@ import {
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon } from "../shared/icons";
+import { observeSize } from "../shared/observe-size";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -123,15 +124,15 @@ export function TableView() {
 	const container = useRef<HTMLDivElement>(null);
 	const width = useSignal(0);
 	useLayoutEffect(() => {
-		const observer = new ResizeObserver(([entry]) => {
-			if (!entry) return;
+		const element = container.current;
+		if (!element) return;
+		return observeSize(element, () => {
 			const textSize = Number.parseFloat(
 				getComputedStyle(document.documentElement).fontSize,
 			);
-			width.value = (entry.contentRect.width * DEFAULT_TEXT_SIZE) / textSize;
+			width.value =
+				(element.getBoundingClientRect().width * DEFAULT_TEXT_SIZE) / textSize;
 		});
-		if (container.current) observer.observe(container.current);
-		return () => observer.disconnect();
 	}, [width]);
 
 	// Kept while the columns stay the same, so that opening another session redraws two rows and not the whole day.

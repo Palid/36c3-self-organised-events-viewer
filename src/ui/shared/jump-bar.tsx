@@ -12,6 +12,7 @@ import {
 	view,
 } from "../../state/store";
 import { jumpTo } from "./list-scroll";
+import { observeSize } from "./observe-size";
 
 function reveal(bar: HTMLElement, button: Element | null): void {
 	if (!button) return;
@@ -58,11 +59,9 @@ export function JumpBar() {
 	useLayoutEffect(() => {
 		const element = bar.current;
 		if (!element) return;
-		const observer = new ResizeObserver(() =>
+		return observeSize(element, () =>
 			reveal(element, element.querySelector('[aria-pressed="true"]')),
 		);
-		observer.observe(element);
-		return () => observer.disconnect();
 	}, [shown]);
 
 	return (
