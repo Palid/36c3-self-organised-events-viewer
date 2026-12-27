@@ -156,13 +156,12 @@ describe("related sessions", () => {
 
 describe("button wording", () => {
 	it("says whether a session is saved", () => {
-		expect(saveLabel(true, "T")).toBe("Remove from saved: T");
-		expect(saveLabel(false, "T")).toBe("Save: T");
 		expect(saveWord(true)).toBe("Saved");
 		expect(saveWord(false)).toBe("Save");
 	});
 
-	it("names the session in links", () => {
+	it("names the session in buttons and links", () => {
+		expect(saveLabel("T")).toBe("Save: T");
 		expect(hubLabel("T")).toBe("Open on the hub: T");
 		expect(detailsLabel("T")).toBe("Details: T");
 	});

@@ -62,8 +62,7 @@ export const nextRows = (
 		title: next.title,
 	}));
 
-export const saveLabel = (saved: boolean, title: string): string =>
-	`${saved ? "Remove from saved" : "Save"}: ${title}`;
+export const saveLabel = (title: string): string => `Save: ${title}`;
 
 export const saveWord = (saved: boolean): string => (saved ? "Saved" : "Save");
 
