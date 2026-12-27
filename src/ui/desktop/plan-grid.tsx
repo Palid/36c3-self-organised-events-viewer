@@ -56,6 +56,7 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 						id={`${id}-title`}
 						class="cover"
 						title={session.title}
+						aria-current={selected ? "true" : undefined}
 						aria-describedby={`${id}-head ${roomId}`}
 						onClick={() => openSession(session.id)}
 					>
