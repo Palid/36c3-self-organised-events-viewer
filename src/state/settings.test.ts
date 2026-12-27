@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { DEFAULT_FIELDS, FIELDS } from "../core/fields";
 import { DEFAULT_FILTERS } from "../core/query";
 import type { Settings } from "../core/types";
-import { parseSettings, SETTINGS_KEY, serializeSettings } from "./settings";
+import {
+	parseSettings,
+	SETTINGS_KEY,
+	serializeSettings,
+	sharedSaved,
+} from "./settings";
 
 const fallback: Settings = {
 	version: 1,
@@ -216,5 +221,32 @@ describe("unknown keys", () => {
 			filters: { types: { workshop: true }, extra: 1 },
 		});
 		expect(settings).toEqual(fallback);
+	});
+});
+
+describe("saved sessions shared with another tab", () => {
+	const holding = (saved: unknown): string =>
+		JSON.stringify({ ...fallback, saved });
+
+	test.each([
+		["added", ["a", "b", "c"]],
+		["removed", ["a"]],
+		["all removed", []],
+		["swapped", ["a", "c"]],
+	])("takes the stored list when sessions were %s", (_, saved) => {
+		expect(sharedSaved(holding(saved), changed)).toEqual(saved);
+	});
+
+	test("keeps its own list when the stored one has the same sessions", () => {
+		expect(sharedSaved(holding(["b", "a", "b"]), changed)).toBe(changed.saved);
+	});
+
+	test.each([
+		null,
+		"{",
+		JSON.stringify({ version: 2, saved: ["c"] }),
+		holding("c"),
+	])("keeps its own list when %p is stored", (raw) => {
+		expect(sharedSaved(raw, changed)).toBe(changed.saved);
 	});
 });

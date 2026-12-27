@@ -89,3 +89,11 @@ export function parseSettings(
 export function serializeSettings(settings: Settings): string {
 	return JSON.stringify(settings);
 }
+
+// Saved sessions are shared between open tabs, so what is stored wins.
+export function sharedSaved(raw: string | null, own: Settings): string[] {
+	const stored = new Set(parseSettings(raw, own).saved);
+	const same =
+		stored.size === own.saved.length && own.saved.every((id) => stored.has(id));
+	return same ? own.saved : [...stored];
+}
