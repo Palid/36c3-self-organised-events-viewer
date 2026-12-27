@@ -1,3 +1,5 @@
-export function GET(_request: Request): Promise<Response> {
-	return Promise.resolve(new Response(null, { status: 503 }));
+import { handleSessions } from "../src/feed/handler";
+
+export function GET(request: Request): Promise<Response> {
+	return handleSessions(request);
 }
