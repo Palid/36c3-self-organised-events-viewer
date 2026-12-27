@@ -1,0 +1,71 @@
+import { detailOf, TYPE_LABEL } from "./fields";
+import { languageName } from "./languages";
+import { nextInRoom, overlapsWith } from "./query";
+import {
+	endOf,
+	formatSpan,
+	formatTime,
+	minutesBetween,
+	statusOf,
+} from "./time";
+import type { FieldDef, Session } from "./types";
+
+export const typeName = (s: Session): string =>
+	`${TYPE_LABEL[s.type]} ${s.type === "official" ? "talk" : "session"}`;
+
+export const titleIsLong = (title: string): boolean => title.length > 60;
+
+export const timeRange = (s: Session): { from: string; to: string } => ({
+	from: formatTime(s.start),
+	to: formatTime(endOf(s)),
+});
+
+export const stateLabel = (s: Session, now: Date): string => {
+	const status = statusOf(s, now);
+	if (status === "over") return "Finished";
+	return status === "live"
+		? `${formatSpan(minutesBetween(now, endOf(s)))} left`
+		: `Starts in ${formatSpan(minutesBetween(now, s.start))}`;
+};
+
+export const languagesLabel = (s: Session): string =>
+	s.languages.map(languageName).join(" and ") || "Language not given";
+
+export const roomLabel = (s: Session): string => s.room || "No room given";
+
+export const facts = (
+	s: Session,
+	available: FieldDef[],
+): { label: string; value: string }[] =>
+	available
+		.filter((f) => f.more && !f.inHeadline)
+		.map((f) => ({ label: f.label, value: detailOf(f, s) }))
+		.filter(({ value }) => value !== "");
+
+export const overlapRows = (
+	s: Session,
+	saved: Session[],
+): { id: string; time: string; title: string }[] =>
+	overlapsWith(s, saved).map((other) => {
+		const { from, to } = timeRange(other);
+		return { id: other.id, time: `${from} to ${to}`, title: other.title };
+	});
+
+export const nextRows = (
+	s: Session,
+	daySessions: Session[],
+): { id: string; time: string; title: string }[] =>
+	nextInRoom(s, daySessions).map((next) => ({
+		id: next.id,
+		time: formatTime(next.start),
+		title: next.title,
+	}));
+
+export const saveLabel = (saved: boolean, title: string): string =>
+	`${saved ? "Remove from saved" : "Save"}: ${title}`;
+
+export const saveWord = (saved: boolean): string => (saved ? "Saved" : "Save");
+
+export const hubLabel = (title: string): string => `Open on the hub: ${title}`;
+
+export const detailsLabel = (title: string): string => `Details: ${title}`;
