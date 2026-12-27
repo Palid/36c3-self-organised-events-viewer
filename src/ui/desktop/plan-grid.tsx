@@ -1,3 +1,135 @@
+import { useId } from "preact/hooks";
+import { blockView, planWidth } from "../../core/plan";
+import { passesFilters } from "../../core/query";
+import { formatTime } from "../../core/time";
+import { type Block, nowOffset } from "../../core/timeline";
+import type { Session } from "../../core/types";
+import {
+	activeFilters,
+	current,
+	looking,
+	now,
+	openSession,
+	query,
+	timeline,
+} from "../../state/store";
+import { NoRecordingIcon } from "../shared/icons";
+import { StarButton } from "../shared/star-button";
+
+interface PlanBlockProps {
+	block: Block;
+	roomId: string;
+	dimmed: boolean;
+	selected: boolean;
+}
+
+function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
+	const id = useId();
+	const { session } = block;
+	const look = blockView(block, now.value, { dimmed, selected });
+	return (
+		<article
+			class={look.className}
+			style={look.style}
+			aria-labelledby={`${id}-title ${id}-head ${roomId}`}
+		>
+			<div class="plan-block__body">
+				<div class="plan-block__head">
+					<span id={`${id}-head`} class="plan-block__when">
+						{look.head}
+					</span>
+					{session.recorded === false && (
+						<span
+							class="plan-block__unrecorded"
+							role="img"
+							aria-label="Not recorded"
+							title="Not recorded"
+						>
+							<NoRecordingIcon />
+						</span>
+					)}
+					<StarButton session={session} />
+				</div>
+				<h3 class="plan-block__title">
+					<button
+						type="button"
+						id={`${id}-title`}
+						class="cover"
+						title={session.title}
+						aria-describedby={`${id}-head ${roomId}`}
+						onClick={() => openSession(session.id)}
+					>
+						<span class={`clamp-${look.lines}`}>{session.title}</span>
+					</button>
+				</h3>
+				{look.showSpeakers && (
+					<div class="plan-block__speakers">{session.speakers.join(", ")}</div>
+				)}
+				{look.showTrack && <div class="plan-block__track">{session.track}</div>}
+			</div>
+		</article>
+	);
+}
+
 export function PlanGrid() {
-	return null;
+	const id = useId();
+	const { rooms, marks, height } = timeline.value;
+	if (!height) return null;
+	const visible = new Set(query.value.visible);
+	// While browsing, the query also leaves out finished sessions. No filter excludes those, so they are pale, not outlines.
+	const isDimmed = (s: Session) =>
+		looking.value ? !visible.has(s) : !passesFilters(s, activeFilters.value);
+	const selectedId = current.value?.id;
+	const nowTop = nowOffset(timeline.value, now.value);
+	return (
+		<div class="plan-grid" style={{ minWidth: `${planWidth(rooms.length)}px` }}>
+			<div class="plan-grid__rooms">
+				{rooms.map(({ room }, index) => (
+					<div key={room} class="plan-grid__room">
+						<h2
+							id={`${id}-${index}`}
+							class="plan-grid__name display"
+							title={room}
+						>
+							<span>{room}</span>
+						</h2>
+					</div>
+				))}
+			</div>
+			<div class="plan-grid__hours" style={{ height: `${height}px` }}>
+				{marks.map((mark) => (
+					<div
+						key={mark.top}
+						class={`plan-grid__mark${mark.full ? " is-full" : ""}`}
+						data-j={mark.full ? mark.label : undefined}
+						style={{ top: `${mark.top}px` }}
+					>
+						<span>{mark.label}</span>
+					</div>
+				))}
+				{nowTop >= 0 && nowTop <= height && (
+					<div class="plan-grid__now" data-now style={{ top: `${nowTop}px` }}>
+						<span>{formatTime(now.value)}</span>
+					</div>
+				)}
+				{rooms.map(({ room, blocks }, index) => (
+					<section
+						key={room}
+						class="plan-grid__column"
+						aria-labelledby={`${id}-${index}`}
+					>
+						{blocks.map((block) => (
+							<PlanBlock
+								key={block.session.id}
+								block={block}
+								roomId={`${id}-${index}`}
+								dimmed={isDimmed(block.session)}
+								selected={block.session.id === selectedId}
+							/>
+						))}
+					</section>
+				))}
+			</div>
+		</div>
+	);
 }

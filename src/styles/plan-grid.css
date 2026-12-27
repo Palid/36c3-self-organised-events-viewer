@@ -1,0 +1,224 @@
+.plan-grid {
+	padding-right: 13px;
+}
+
+.plan-grid__rooms {
+	position: sticky;
+	z-index: 4;
+	top: 0;
+	display: flex;
+	padding-left: 74px;
+	background: var(--bg);
+}
+
+.plan-grid__room {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 0 3px;
+}
+
+.plan-grid__name {
+	display: flex;
+	align-items: center;
+	height: 51px;
+	margin: 0;
+	border-bottom: 3px solid var(--ink);
+	font-size: 32px;
+}
+
+.plan-grid__name span,
+.plan-block__when,
+.plan-block__speakers,
+.plan-block__track {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.plan-grid__hours {
+	position: relative;
+	display: flex;
+	margin-top: 14px;
+	padding-left: 74px;
+}
+
+.plan-grid__mark {
+	position: absolute;
+	right: 0;
+	left: 0;
+	border-top: 1px dashed var(--line);
+	color: var(--muted);
+}
+
+.plan-grid__mark.is-full {
+	border-top: 1px solid var(--muted);
+	color: inherit;
+	font-weight: 700;
+}
+
+.plan-grid__mark span {
+	position: absolute;
+	top: 3px;
+	left: 24px;
+	font-size: 15px;
+}
+
+.plan-grid__now {
+	position: absolute;
+	right: 0;
+	left: 0;
+	height: 3px;
+	margin-top: -1px;
+	background: var(--ink);
+}
+
+.plan-grid__now span {
+	position: absolute;
+	z-index: 1;
+	top: -12px;
+	left: 14px;
+	height: 26px;
+	padding: 0 9px;
+	background: var(--ink);
+	color: var(--bg);
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 26px;
+}
+
+.plan-grid__column {
+	position: relative;
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.plan-block {
+	position: absolute;
+	padding: 0 3px;
+}
+
+:root:not([data-theme="dark"]) .plan-block {
+	--focus: var(--near-black);
+}
+
+.plan-block__body {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 8px 6px 8px 10px;
+	/* A hidden overflow would still scroll when focus moves to a title that is cut off. */
+	overflow: clip;
+	background: var(--c);
+	color: var(--near-black);
+}
+
+[data-theme="dark"] .plan-block__body {
+	padding-top: 2px;
+	border-top: 6px solid var(--c);
+	background: #1a2e14;
+	color: var(--ink);
+}
+
+.plan-block:hover .plan-block__body {
+	box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.plan-block.is-selected .plan-block__body {
+	box-shadow: inset 0 0 0 3px var(--ink);
+}
+
+.plan-block.is-past .plan-block__body {
+	border-color: var(--line);
+	background: var(--hover);
+	color: var(--muted);
+}
+
+.plan-block.is-dim .plan-block__body {
+	border: 1px solid var(--line);
+	background: var(--bg);
+	color: var(--muted);
+}
+
+.plan-block__head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 26px;
+	margin-top: -4px;
+	font-size: 14px;
+}
+
+.plan-block__when {
+	flex: 1;
+	min-width: 0;
+}
+
+/* Gives way in a narrow lane, so that the star stays inside the block. */
+.plan-block__unrecorded {
+	display: flex;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.plan-block .star-button {
+	width: 32px;
+	height: 32px;
+	margin: -2px -4px -2px 2px;
+	background: transparent;
+}
+
+.plan-block .star-button svg {
+	width: 19px;
+	height: 19px;
+}
+
+/* The block clips whatever leaves it, and the star sits at its edge. */
+.plan-block .star-button:focus-visible {
+	outline-offset: -3px;
+}
+
+/* Keeps a focused block clear of the sticky room names. */
+.plan-block button {
+	scroll-margin-top: 90px;
+}
+
+.plan-block__title {
+	flex: none;
+	margin: 0 4px 0 0;
+	font-size: 16px;
+	line-height: 19px;
+	overflow-wrap: anywhere;
+}
+
+.plan-block__title button {
+	font-weight: 700;
+}
+
+.plan-block .cover::after {
+	right: 3px;
+	left: 3px;
+}
+
+/* The outline of the open session lies where the focus ring goes. */
+.plan-block.is-selected .cover:focus-visible::after {
+	outline-offset: -8px;
+}
+
+.plan-block__speakers,
+.plan-block__track {
+	flex: none;
+	font-size: 14px;
+	line-height: 18px;
+}
+
+.plan-block__speakers {
+	margin-top: 2px;
+}
+
+.plan-block__track {
+	margin-top: auto;
+}
+
+[data-theme="dark"] .plan-block:not(.is-past, .is-dim) .plan-block__track {
+	color: var(--c);
+}
