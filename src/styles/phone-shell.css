@@ -126,8 +126,7 @@
 
 /* These buttons touch the edge of the screen or of the menu, so the ring is drawn inside. */
 .phone-view-bar__open:focus-visible,
-.phone-view-bar__choice:focus-visible,
-.phone-view-bar__outside:focus-visible {
+.phone-view-bar__choice:focus-visible {
 	outline-offset: -3px;
 }
 
