@@ -21,6 +21,10 @@ const DEFAULT_TEXT_SIZE = 16;
 
 const inRem = (pixels: number): string => `${pixels / DEFAULT_TEXT_SIZE}rem`;
 
+// The box with the current time lies over the label of a mark this close to it.
+const isUnderNow = (markTop: number, nowTop: number): boolean =>
+	nowTop > markTop - 6 && nowTop < markTop + 31;
+
 function showWholeBlock({ target }: FocusEvent) {
 	// Moving the grid under a pressed pointer would lose the click.
 	if (!(target instanceof Element) || target.matches(":active")) return;
@@ -108,6 +112,7 @@ export function PlanGrid() {
 		looking.value ? !visible.has(s) : !passesFilters(s, activeFilters.value);
 	const selectedId = current.value?.id;
 	const nowTop = nowOffset(timeline.value, now.value);
+	const showsNow = nowTop >= 0 && nowTop <= height;
 	return (
 		<div class="plan-grid" style={{ minWidth: inRem(planWidth(rooms.length)) }}>
 			<div class="plan-grid__rooms">
@@ -135,10 +140,18 @@ export function PlanGrid() {
 						data-j={mark.full ? mark.label : undefined}
 						style={{ top: inRem(mark.top) }}
 					>
-						<span>{mark.label}</span>
+						<span
+							class={
+								showsNow && isUnderNow(mark.top, nowTop)
+									? "visually-hidden"
+									: undefined
+							}
+						>
+							{mark.label}
+						</span>
 					</div>
 				))}
-				{nowTop >= 0 && nowTop <= height && (
+				{showsNow && (
 					<div class="plan-grid__now" data-now style={{ top: inRem(nowTop) }}>
 						<span>{formatTime(now.value)}</span>
 					</div>
