@@ -42,13 +42,28 @@ const debugStyles: Bun.BunPlugin = {
 	},
 };
 
+const noDebugFiles: Bun.BunPlugin = {
+	name: "no-debug-files",
+	setup(build) {
+		build.onLoad({ filter: /\/src\/(?:debug|fixtures)\// }, (args) => {
+			throw new Error(
+				`${args.path} is debug-only but the production build imports it; import it inside if (feature("DEBUG"))`,
+			);
+		});
+	},
+};
+
 const result = await Bun.build({
 	entrypoints: [
 		join(root, "index.html"),
 		...(values.debug ? [join(root, "src/styles/gallery.css")] : []),
 	],
 	outdir,
-	plugins: [stylesheetAssets, debugStyles],
+	plugins: [
+		stylesheetAssets,
+		debugStyles,
+		...(values.debug ? [] : [noDebugFiles]),
+	],
 	target: "browser",
 	publicPath: "/",
 	minify: true,
@@ -82,6 +97,7 @@ async function buildWorker(): Promise<Bun.BuildArtifact[]> {
 	const worker = await Bun.build({
 		entrypoints: [join(root, "src/sw.ts")],
 		outdir,
+		plugins: [noDebugFiles],
 		target: "browser",
 		format: "iife",
 		minify: true,
