@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { formatIsoDate } from "../core/time";
 
 const text = v.pipe(v.string(), v.trim());
 const filled = v.pipe(text, v.nonEmpty());
@@ -64,7 +65,7 @@ const day = v.pipe(
 	}),
 	v.transform((fields) => ({
 		...fields,
-		date: fields.date || fields.start.slice(0, 10),
+		date: fields.date || formatIsoDate(new Date(fields.start)),
 	})),
 );
 

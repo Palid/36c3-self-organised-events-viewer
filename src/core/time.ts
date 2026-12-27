@@ -7,8 +7,15 @@ const clock = new Intl.DateTimeFormat("en-GB", {
 	hourCycle: "h23",
 	timeZone: TIME_ZONE,
 });
+// Swedish writes dates as 2026-12-27.
+const isoDate = new Intl.DateTimeFormat("sv-SE", {
+	dateStyle: "short",
+	timeZone: TIME_ZONE,
+});
 
 export const formatTime = (date: Date): string => clock.format(date);
+
+export const formatIsoDate = (date: Date): string => isoDate.format(date);
 
 export const formatSpan = (minutes: number): string => {
 	if (minutes < 60) return `${minutes} min`;

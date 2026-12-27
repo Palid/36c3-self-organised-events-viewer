@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import sample from "../fixtures/sample-payload.json";
 import {
 	endOf,
+	formatIsoDate,
 	formatSpan,
 	formatTime,
 	jumpLabel,
@@ -43,6 +44,27 @@ describe("formatting", () => {
 	it("formats times in Hamburg, midnight as 00", () => {
 		expect(formatTime(new Date("2026-12-27T23:15:00Z"))).toBe("00:15");
 		expect(formatTime(new Date("2026-12-27T08:05:00Z"))).toBe("09:05");
+	});
+
+	it("formats times in Hamburg in summer too", () => {
+		expect(formatTime(new Date("2026-07-15T12:30:00+02:00"))).toBe("12:30");
+		expect(formatTime(new Date("2026-07-15T22:30:00Z"))).toBe("00:30");
+		expect(
+			whenLabel(
+				make(new Date("2026-07-15T12:00:00+02:00"), 90),
+				new Date("2026-07-15T12:05:00+02:00"),
+			),
+		).toBe("until 13:30");
+	});
+
+	it("gives the date in Hamburg", () => {
+		expect(formatIsoDate(new Date("2026-12-27T21:00:00-08:00"))).toBe(
+			"2026-12-28",
+		);
+		expect(formatIsoDate(new Date("2027-01-01T00:30:00+14:00"))).toBe(
+			"2026-12-31",
+		);
+		expect(formatIsoDate(new Date("2026-07-14T22:30:00Z"))).toBe("2026-07-15");
 	});
 
 	it("rounds the minutes between two times", () => {

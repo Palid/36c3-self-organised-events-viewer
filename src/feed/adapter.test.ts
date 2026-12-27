@@ -236,6 +236,36 @@ describe("the mapping", () => {
 		expect(session({ end: "2026-12-28T12:00:00+01:00" })?.minutes).toBe(1440);
 	});
 
+	it.each([
+		["2026-12-28T05:59:00+01:00", "2026-12-28T06:29:00+01:00", 1],
+		["2026-12-28T04:59:00Z", "2026-12-28T05:29:00Z", 1],
+		["2026-12-27T20:59:00-08:00", "2026-12-28T00:29:00-05:00", 1],
+		["2026-12-28T06:00:00+01:00", "2026-12-28T06:30:00+01:00", 2],
+		["2026-12-28T05:00:00Z", "2026-12-28T05:30:00Z", 2],
+		["2026-12-27T21:00:00-08:00", "2026-12-28T00:30:00-05:00", 2],
+	])("reads %s to %s by its offset", (start, end, day) => {
+		const found = session({ start, end });
+		expect(found).toMatchObject({ day, minutes: 30 });
+		expect(new Date(String(found?.start))).toEqual(
+			new Date(day === 1 ? "2026-12-28T04:59:00Z" : "2026-12-28T05:00:00Z"),
+		);
+	});
+
+	it("changes the day at 06:00 in summer time too", () => {
+		const summer = [14, 15].map((date, position) => ({
+			index: position + 1,
+			date: `2026-07-${date}`,
+			start: `2026-07-${date}T06:00:00+02:00`,
+			end: `2026-07-${date + 1}T06:00:00+02:00`,
+		}));
+		const starts = ["2026-07-15T03:59:00Z", "2026-07-15T04:00:00Z"];
+		const { sessions } = read(
+			starts.map((start) => ({ ...event, guid: start, start, end: start })),
+			{ days: summer },
+		);
+		expect(sessions.map(({ day }) => day)).toEqual([1, 2]);
+	});
+
 	it("reads times in UTC", () => {
 		expect(
 			session({ start: "2026-12-27T11:00:00Z", end: "2026-12-27T12:00:00Z" }),
@@ -585,6 +615,16 @@ describe("the envelope", () => {
 			expect(payload.days).toEqual(days.slice(0, 1));
 		},
 	);
+
+	it.each([
+		"2026-12-27T05:00:00Z",
+		"2026-12-27T00:00:00-05:00",
+		"2026-12-26T21:00:00-08:00",
+		"2026-12-27T19:00:00+14:00",
+	])("takes that date in Hamburg when the start is %p", (start) => {
+		const day = { ...days[0], date: "", start };
+		expect(read([event], { days: [day] }).days[0]?.date).toBe("2026-12-27");
+	});
 
 	it("prefers the date the day gives", () => {
 		const day = { ...days[0], date: "2026-12-26" };
