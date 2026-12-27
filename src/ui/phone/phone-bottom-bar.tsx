@@ -2,6 +2,20 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { openFilters, searchText, setSearch } from "../../state/store";
 import { CloseIcon, SearchIcon } from "../shared/icons";
 
+// Leaving the field closes the on-screen keyboard. Without a new place for the focus, WebKit starts again at the top of the page.
+function showResults(input: HTMLInputElement) {
+	const list = document.querySelector<HTMLElement>(".phone-shell__list");
+	const first = list?.querySelector<HTMLElement>(
+		".cover, .empty-state__button",
+	);
+	if (!list || !first) {
+		input.blur();
+		return;
+	}
+	list.scrollTop = 0;
+	first.focus({ preventScroll: first.matches(".cover") });
+}
+
 export function PhoneBottomBar() {
 	const bar = useRef<HTMLElement>(null);
 	const input = useRef<HTMLInputElement>(null);
@@ -46,10 +60,17 @@ export function PhoneBottomBar() {
 					ref={input}
 					type="search"
 					class="phone-bottom-bar__input"
+					enterkeyhint="search"
 					aria-label="Search sessions by title, speaker, room or topic"
 					placeholder="Search sessions"
 					value={searchText.value}
 					onInput={(event) => setSearch(event.currentTarget.value)}
+					onKeyDown={(event) => {
+						if (event.key !== "Enter") return;
+						// The same key press would open the session that takes the focus.
+						event.preventDefault();
+						showResults(event.currentTarget);
+					}}
 				/>
 				{searchText.value !== "" && (
 					<button
