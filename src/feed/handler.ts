@@ -52,7 +52,6 @@ const etagOf = async (body: string): Promise<string> => {
 	return `"${hex.join("")}"`;
 };
 
-// What the feed holds, or the reason why it could not be read.
 export async function readFeed(limitMs: number): Promise<Snapshot | string> {
 	let feed: unknown;
 	try {

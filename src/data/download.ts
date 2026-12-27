@@ -21,7 +21,6 @@ async function readBody(
 	return new Blob(pieces).text();
 }
 
-// Aborts the limit when the answer does not begin in time, or when no more of it arrives for 55 seconds.
 export async function download(
 	path: string,
 	limit: AbortController,

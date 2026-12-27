@@ -1056,7 +1056,6 @@ describe("the snapshot", () => {
 		dataAt: ago(age),
 		problem,
 	});
-	// Answers the requests when the test says so.
 	const later = () => {
 		const { promise, resolve, reject } = Promise.withResolvers<Response>();
 		const waiting: Reply = (signal) => {
