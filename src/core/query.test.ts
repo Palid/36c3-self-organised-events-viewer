@@ -501,6 +501,27 @@ describe("details", () => {
 		expect(ids(overlapsWith(bare, others))).toEqual(["early", "late"]);
 	});
 
+	it("counts a saved session that has already finished", () => {
+		const running = make("running", { start: at("11:50") });
+		const finished = make("finished", { start: at("11:40"), minutes: 20 });
+		expect(statusOf(finished, now)).toBe("over");
+		expect(ids(overlapsWith(running, [finished]))).toEqual(["finished"]);
+	});
+
+	it("finds overlaps across the change of the congress day at 06:00", () => {
+		const night = make("night", {
+			start: new Date("2026-12-28T05:30:00+01:00"),
+			minutes: 60,
+		});
+		const morning = make("morning", {
+			start: new Date("2026-12-28T06:15:00+01:00"),
+			day: 2,
+			room: "y",
+		});
+		expect(ids(overlapsWith(night, [morning]))).toEqual(["morning"]);
+		expect(ids(overlapsWith(morning, [night]))).toEqual(["night"]);
+	});
+
 	it("looks for the next session in the same room on the same day", () => {
 		const list = [
 			make("third", { start: at("15:00") }),
