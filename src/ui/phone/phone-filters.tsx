@@ -15,8 +15,11 @@ import { FilterLanguage } from "../shared/filter-language";
 import { FilterType } from "../shared/filter-type";
 import { useModal } from "../shared/use-modal";
 
+const filtersButton = () =>
+	document.querySelector<HTMLElement>(".phone-bottom-bar__filters");
+
 export function PhoneFilters() {
-	const ref = useModal(filtersOpen.value, closeFilters);
+	const ref = useModal(filtersOpen.value, closeFilters, filtersButton);
 	return (
 		<dialog class="phone-filters" aria-label="Filters" ref={ref}>
 			{filtersOpen.value && <Sheet />}

@@ -16,13 +16,27 @@ document.addEventListener(
 	true,
 );
 
+function focusList(): void {
+	const list = document.querySelector("main");
+	if (list === null) return;
+	list.tabIndex = -1;
+	list.focus({ preventScroll: true });
+	// Left in place, the attribute would let every click in the list focus it.
+	list.addEventListener("blur", () => list.removeAttribute("tabindex"), {
+		once: true,
+	});
+}
+
 export function useModal(
 	open: boolean,
 	onClose: () => void,
+	findOpener?: () => HTMLElement | null,
 ): RefObject<HTMLDialogElement | null> {
 	const ref = useRef<HTMLDialogElement>(null);
 	const latestOnClose = useRef(onClose);
 	latestOnClose.current = onClose;
+	const latestFindOpener = useRef(findOpener);
+	latestFindOpener.current = findOpener;
 
 	useLayoutEffect(() => {
 		const dialog = ref.current;
@@ -57,7 +71,13 @@ export function useModal(
 			dialog.removeEventListener("mouseup", onMouseUp);
 			dialog.removeEventListener("click", onClick);
 			dialog.close();
-			opener?.focus({ preventScroll: true });
+			if (opener?.isConnected) {
+				opener.focus({ preventScroll: true });
+				return;
+			}
+			const control = latestFindOpener.current?.();
+			if (control) control.focus();
+			else focusList();
 		};
 	}, [open]);
 

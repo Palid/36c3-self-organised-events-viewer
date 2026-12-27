@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { colourClass } from "../../core/colours";
 import { hubLabel } from "../../core/details";
 import { closeSession, current, detailsOpen, view } from "../../state/store";
@@ -7,10 +7,17 @@ import { ArrowIcon, BackIcon } from "../shared/icons";
 import { StarButton } from "../shared/star-button";
 import { useModal } from "../shared/use-modal";
 
+const openButton = (id = "") =>
+	document.querySelector<HTMLElement>(`[data-session="${CSS.escape(id)}"]`);
+
 export function PhoneDetails() {
 	const session = current.value;
-	const ref = useModal(detailsOpen.value, closeSession);
 	const id = session?.id;
+	const lastId = useRef(id);
+	if (id !== undefined) lastId.current = id;
+	const ref = useModal(detailsOpen.value, closeSession, () =>
+		openButton(lastId.current),
+	);
 
 	useLayoutEffect(() => {
 		ref.current?.scrollTo(0, 0);
