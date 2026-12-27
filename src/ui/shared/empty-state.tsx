@@ -31,10 +31,11 @@ export function moveFocusOn(
 	options?: FocusOptions,
 ): void {
 	requestAnimationFrame(() => {
-		if (button.isConnected || document.activeElement !== document.body) return;
-		const session = findSession();
-		if (!session) list.tabIndex = -1;
-		(session ?? list).focus(options);
+		if (document.activeElement !== document.body) return;
+		// Safari does not focus a button that is tapped or clicked, so one that stays needs it too.
+		const target = button.isConnected ? button : findSession();
+		if (!target) list.tabIndex = -1;
+		(target ?? list).focus(options);
 	});
 }
 
