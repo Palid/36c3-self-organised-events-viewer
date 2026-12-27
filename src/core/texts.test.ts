@@ -36,6 +36,26 @@ describe("textsOf", () => {
 	});
 });
 
+describe("textsOf with marks", () => {
+	it("counts the characters a visitor reads", () => {
+		const linked = `[${short}](https://c3.example/)`;
+		expect(textsOf({ abstract: linked, description: long })).toEqual({
+			shown: [linked, long],
+		});
+		const bold = `**${"b".repeat(78)}**`;
+		expect(textsOf({ abstract: short, description: bold }).shown).toEqual([
+			bold,
+			short,
+		]);
+	});
+
+	it("leaves out a text that shows nothing", () => {
+		expect(textsOf({ abstract: "---", description: long })).toEqual({
+			shown: [long],
+		});
+	});
+});
+
 describe("firstText", () => {
 	it("gives the first shown text or nothing", () => {
 		expect(firstText({ abstract: long, description: edge } as Session)).toBe(

@@ -262,6 +262,16 @@ describe("the mapping", () => {
 			"DAS GROSSE LÖTEN",
 			["Das große Löten am Abend", "DAS GROSSE LÖTEN"],
 		],
+		[
+			"All **about** [knots](https://c3.example/)",
+			"All about knots",
+			["All **about** [knots](https://c3.example/)"],
+		],
+		[
+			"All **about** knots",
+			"# All about\n[knots and](https://c3.example/) ropes",
+			["# All about\n[knots and](https://c3.example/) ropes"],
+		],
 	])("keeps of the texts %p and %p only %p", (en, abstract, kept) => {
 		const [description, other] = kept;
 		const found = session({ description: { en }, abstract });

@@ -12,13 +12,15 @@ export const textsOf = ({
 	abstract = "",
 	description = "",
 }: Pick<Session, "abstract" | "description">): Texts => {
-	const shown = [abstract, description]
-		.filter((text) => text !== "")
+	// What counts is what a visitor reads, so the marks and hidden addresses add no length.
+	const texts = [abstract, description]
+		.map((text) => ({ text, length: plainText(text).length }))
+		.filter(({ length }) => length > 0)
 		.sort((a, b) => a.length - b.length);
-	const [short, long] = shown;
+	const [short, long] = texts;
 	return short && long && short.length >= ONE_LINER
-		? { shown: [short], more: long }
-		: { shown };
+		? { shown: [short.text], more: long.text }
+		: { shown: texts.map(({ text }) => text) };
 };
 
 interface PlainTexts {

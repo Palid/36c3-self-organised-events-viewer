@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { normalizeLanguages } from "../core/languages";
+import { plainText } from "../core/markdown";
 import { minutesBetween } from "../core/time";
 import type {
 	Payload,
@@ -95,7 +96,8 @@ const languagesOf = (codes: string[]): string[] =>
 
 const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 
-const flat = (text: string): string => text.replace(/\s+/g, " ").toLowerCase();
+const flat = (text: string): string =>
+	plainText(text).replace(/\s+/g, " ").toLowerCase();
 
 const textsOf = ({
 	description: { en, de },
