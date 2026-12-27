@@ -21,6 +21,7 @@
 		"test:e2e": "playwright test",
 		"test:feed": "E2E_FEED=1 playwright test tests/real-feed.e2e.ts",
 		"shot": "bun scripts/shot.ts",
+		"preview-image": "bun run build && bun scripts/preview-image.ts",
 		"knip": "knip",
 		"prepare": "[ -n \"$CI\" ] || lefthook install"
 	},

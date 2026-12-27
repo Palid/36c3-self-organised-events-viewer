@@ -28,6 +28,16 @@ The build goes to `dist/`. The preview serves it on <http://127.0.0.1:3000> with
 
 The dev server and the preview run the `/api/sessions` function themselves and keep a good answer for 5 minutes. They have no snapshot of the sessions until you run `bun run snapshot`, which writes one into `dist/`; the next build removes it.
 
+### Link preview image
+
+`public/preview.png` is the picture that chat apps and social sites show for a link to the app. Make it again when the design changes, then look at it before you commit it:
+
+```sh
+bun run preview-image
+```
+
+It needs the Playwright browsers (see [End-to-end tests](#end-to-end-tests)). The sessions in the picture are made up. The texts of the preview are in `index.html`.
+
 ### Debug build
 
 ```sh
