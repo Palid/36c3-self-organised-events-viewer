@@ -100,6 +100,10 @@ async function start(
 		sessions: [
 			session("marked", TEXT),
 			session("hostile", HOSTILE),
+			session(
+				"hub",
+				"Meet the [Awareness-Team](/congress/2026/infos/#awareness) or [another host](//evil.example/x).",
+			),
 			session("simple", "First line.\nSecond line.\n\nSecond paragraph."),
 		],
 	} satisfies Payload);
@@ -158,6 +162,23 @@ test("the details show each kind of Markdown", async ({ page }) => {
 		await expect(link).toHaveAttribute("rel", "noopener noreferrer");
 	}
 	await expect(text.locator("img")).toHaveCount(0);
+});
+
+test("a path on the hub becomes a link", async ({ page }) => {
+	await start(page, "?s=hub");
+	const link = textIn(page).getByRole("link", { name: "Awareness-Team" });
+	await expect(link).toHaveAttribute(
+		"href",
+		"https://events.ccc.de/congress/2026/infos/#awareness",
+	);
+	await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+});
+
+test("an address that leaves out the scheme stays text", async ({ page }) => {
+	await start(page, "?s=hub");
+	const text = textIn(page);
+	await expect(text).toHaveText("Meet the Awareness-Team or another host.");
+	await expect(text.getByRole("link")).toHaveText(["Awareness-Team"]);
 });
 
 test("long addresses and code wrap inside the details", async ({ page }) => {

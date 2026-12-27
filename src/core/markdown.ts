@@ -1,4 +1,4 @@
-import { isWebAddress } from "./web-address";
+import { isWebAddress, linkAddress } from "./web-address";
 
 export type Inline =
 	| string
@@ -148,8 +148,8 @@ const readInline = (text: string): Inline[] => {
 			}
 			at = TARGET.lastIndex;
 			const label = emphasise(parts.splice(opener).slice(1));
-			const href = target.slice(1).join("");
-			if (isWebAddress(href)) parts.push(linkTo(href, label));
+			const href = linkAddress(target.slice(1).join(""));
+			if (href) parts.push(linkTo(href, label));
 			else parts.push(...label);
 		} else if (bracketed) {
 			parts.push(isWebAddress(bracketed) ? linkTo(bracketed, []) : found);

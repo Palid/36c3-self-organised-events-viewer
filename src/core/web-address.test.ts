@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isWebAddress } from "./web-address";
+import { isWebAddress, linkAddress } from "./web-address";
 
 test.each([
 	["https://c3.example/a?b=c#d", true],
@@ -14,4 +14,58 @@ test.each([
 	["", false],
 ])("%p is a web address: %p", (value, expected) => {
 	expect(isWebAddress(value)).toBe(expected);
+});
+
+const HUB = "https://events.ccc.de";
+
+test.each([
+	["https://c3.example/a", "https://c3.example/a"],
+	["http://c3.example", "http://c3.example"],
+	["/congress/2026/hub/?a=b#c", `${HUB}/congress/2026/hub/?a=b#c`],
+	["/a", `${HUB}/a`],
+	["/@evil.example/", `${HUB}/@evil.example/`],
+	["/:80@evil.example/", `${HUB}/:80@evil.example/`],
+	["/.evil.example", `${HUB}/.evil.example`],
+	["/%2f%2fevil.example", `${HUB}/%2f%2fevil.example`],
+	["/%5cevil.example", `${HUB}/%5cevil.example`],
+	["/..//evil.example", `${HUB}//evil.example`],
+	["/a\\\\evil.example", `${HUB}/a//evil.example`],
+	["/https://evil.example", `${HUB}/https://evil.example`],
+	[`/${"a".repeat(4999)}`, `${HUB}/${"a".repeat(4999)}`],
+])("%p leads to %p", (value, expected) => {
+	expect(linkAddress(value)).toBe(expected);
+});
+
+test.each([
+	"",
+	"/",
+	"//evil.example/x",
+	"///evil.example/x",
+	"//events.ccc.de/x",
+	"/\\evil.example/x",
+	"/\\events.ccc.de/x",
+	"\\/evil.example",
+	"\\\\evil.example",
+	"/\t/evil.example",
+	"/\n/evil.example",
+	"/\r\n/evil.example",
+	"/\u0000/evil.example",
+	"/a\tb",
+	"/a\n",
+	"/a\u007f",
+	"/a b",
+	" /a",
+	"\t/a",
+	"./a",
+	"../a",
+	"a",
+	"a/b",
+	"#a",
+	"?a",
+	"https:a",
+	"javascript:alert(1)",
+	"mailto:me@c3.example",
+	"ftp://events.ccc.de/",
+])("%p leads nowhere", (value) => {
+	expect(linkAddress(value)).toBeNull();
 });

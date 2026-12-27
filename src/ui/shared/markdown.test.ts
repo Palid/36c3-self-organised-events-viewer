@@ -77,7 +77,7 @@ test.each([
 	"[[a](javascript:alert(1))](vbscript:b)",
 	"![a](data:image/svg+xml;base64,AAAA)",
 	"<javascript:alert(1)>",
-	"[a](/congress/)",
+	"[a](//c3.example/)",
 ])("%p makes no link and no image", (text) => {
 	expect(render(text)).not.toMatch(/<(?:a|img)\b/);
 });
