@@ -85,22 +85,13 @@
 	margin-left: auto;
 }
 
-.list-view__row > button,
 .list-view__hub {
 	position: relative;
 	z-index: 1;
 	display: grid;
 	place-items: center;
-	height: 44px;
-	padding: 0;
-}
-
-.list-view__row > button {
-	width: 44px;
-}
-
-.list-view__hub {
 	width: 40px;
+	height: 44px;
 	margin-left: -14px;
 	opacity: 0;
 }
@@ -109,11 +100,6 @@
 .list-view__row:hover .list-view__hub,
 .list-view__row.plane .list-view__hub {
 	opacity: 1;
-}
-
-.list-view__hub svg {
-	width: 22px;
-	height: 22px;
 }
 
 .list-view__more {
