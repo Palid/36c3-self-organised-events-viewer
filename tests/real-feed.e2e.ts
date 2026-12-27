@@ -299,7 +299,7 @@ test.describe("the schedule", () => {
 	test("has English, German and other languages", async ({ page }) => {
 		await openEverything(page, "list");
 		const group = page.getByRole("group", { name: "Language" });
-		for (const language of ["English", "German", "Other"]) {
+		for (const language of ["English", "German", "Other / unspecified"]) {
 			await expect(
 				group.getByRole("checkbox", {
 					name: new RegExp(`^${language}\\s*[1-9]`),

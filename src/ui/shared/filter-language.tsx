@@ -11,7 +11,7 @@ import {
 const GROUPS: [LanguageGroup, string][] = [
 	["en", "English"],
 	["de", "German"],
-	["other", "Other"],
+	["other", "Other / unspecified"],
 ];
 
 export function FilterLanguage() {

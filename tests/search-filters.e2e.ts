@@ -554,7 +554,7 @@ test.describe("desktop", () => {
 			const counts = [
 				["English", 8, 9],
 				["German", 2, 2],
-				["Other", 2, 2],
+				["Other / unspecified", 2, 2],
 				["Official", 2, 3],
 				["Assembly", 4, 4],
 				["Self-organized", 3, 3],
@@ -562,7 +562,7 @@ test.describe("desktop", () => {
 			const language = filters.getByRole("group", { name: "Language" });
 			const type = filters.getByRole("group", { name: "Type" });
 			const row = (name: string) =>
-				["English", "German", "Other"].includes(name)
+				["English", "German", "Other / unspecified"].includes(name)
 					? option(language, name)
 					: option(type, name);
 
@@ -603,7 +603,7 @@ test.describe("desktop", () => {
 			const language = sidebar(page).getByRole("group", { name: "Language" });
 			await expect(option(language, "English")).toBeChecked();
 			await expect(option(language, "German")).not.toBeChecked();
-			await expect(option(language, "Other")).toBeChecked();
+			await expect(option(language, "Other / unspecified")).toBeChecked();
 
 			await option(language, "English").uncheck();
 			await expect(titles(page)).toHaveText(["Quiet hour", "Radio night"]);
