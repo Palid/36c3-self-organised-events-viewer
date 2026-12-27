@@ -1,3 +1,72 @@
+import { TYPE_CLASS } from "../../core/colours";
+import { roomLabel } from "../../core/details";
+import { TYPE_LABEL } from "../../core/fields";
+import { groupJump } from "../../core/jump";
+import { statusOf, whenLabel } from "../../core/time";
+import type { Session } from "../../core/types";
+import { expandNow, listGroups, now, openSession } from "../../state/store";
+import { Citizen } from "../shared/citizen";
+import { ChevronIcon } from "../shared/icons";
+import { ProgressPie } from "../shared/progress-pie";
+import { StarButton } from "../shared/star-button";
+
+function Row({ session, time }: { session: Session; time: Date }) {
+	const status = statusOf(session, time);
+	return (
+		<article class={`phone-list__row hoverable ${TYPE_CLASS[session.type]}`}>
+			<Citizen
+				type={session.type}
+				size={34}
+				over={status === "over"}
+				label={TYPE_LABEL[session.type]}
+			/>
+			<div class="phone-list__text">
+				<h3 class="phone-list__title">
+					<button
+						type="button"
+						class="cover"
+						onClick={() => openSession(session.id)}
+					>
+						{session.title}
+					</button>
+				</h3>
+				<div class="phone-list__room">{roomLabel(session)}</div>
+				<div class="phone-list__meta">
+					{status === "live" && <ProgressPie session={session} />}
+					<span class="phone-list__when">{whenLabel(session, time)}</span>
+					<span>
+						{session.languages.map((code) => code.toUpperCase()).join(" ")}
+					</span>
+				</div>
+			</div>
+			<div class="phone-list__star">
+				<StarButton session={session} />
+			</div>
+		</article>
+	);
+}
+
 export function PhoneList() {
-	return null;
+	const time = now.value;
+	return (
+		<div class="phone-list">
+			{listGroups.value.map((group) => (
+				<section key={group.id} data-j={groupJump(group)}>
+					<div class="phone-list__head">
+						<h2 class="phone-list__heading display">{group.heading}</h2>
+						<span class="phone-list__note">{group.note}</span>
+					</div>
+					{group.sessions.map((session) => (
+						<Row key={session.id} session={session} time={time} />
+					))}
+					{group.more > 0 && (
+						<button type="button" class="phone-list__more" onClick={expandNow}>
+							Show {group.more} more on now
+							<ChevronIcon />
+						</button>
+					)}
+				</section>
+			))}
+		</div>
+	);
 }

@@ -1,0 +1,279 @@
+/* Text sizes and the time columns are in rem so they follow the visitor's font size. */
+.phone-list,
+.phone-condensed,
+.phone-plan {
+	font-size: 1rem;
+}
+
+.phone-list__head,
+.phone-condensed__heading,
+.phone-plan__heading {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	margin: 0;
+	background: var(--bg);
+}
+
+.phone-list__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 10px;
+	padding: 14px 16px 8px;
+}
+
+.phone-list__heading {
+	margin: 0;
+	font-size: 2.625rem;
+}
+
+.phone-list__note {
+	color: var(--muted);
+}
+
+.phone-condensed__heading {
+	padding: 12px 16px 6px;
+	font-size: 2rem;
+}
+
+.phone-plan__heading {
+	padding: 12px 16px 8px;
+	font-size: 2rem;
+}
+
+/* A focused control must not end up under the sticky heading. */
+.phone-list button {
+	scroll-margin-top: 4rem;
+}
+
+.phone-condensed button,
+.phone-plan button {
+	scroll-margin-top: 3.25rem;
+}
+
+.phone-list__row {
+	position: relative;
+	display: grid;
+	grid-template-columns: 34px minmax(0, 1fr) 44px;
+	column-gap: 12px;
+	align-items: start;
+	padding: 13px 6px 14px 16px;
+	border-top: 1px solid var(--line);
+}
+
+.phone-list__text,
+.phone-condensed__text {
+	min-width: 0;
+}
+
+.phone-list__title,
+.phone-condensed__title,
+.phone-plan__title {
+	margin: 0;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.phone-list__title button,
+.phone-condensed__title button,
+.phone-plan__title button {
+	font-weight: 700;
+}
+
+.phone-list__title {
+	font-size: 1.125rem;
+	line-height: 1.25;
+}
+
+.phone-list__room,
+.phone-condensed__title button,
+.phone-condensed__room,
+.phone-plan__people,
+.phone-plan__track,
+.phone-plan__room {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.phone-list__room {
+	margin-top: 4px;
+}
+
+.phone-list__meta {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin-top: 1px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.phone-list__when {
+	flex: 1;
+}
+
+/* Above the title button, which covers the whole row. */
+.phone-list__star,
+.phone-plan__star {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	align-self: start;
+	min-height: 44px;
+}
+
+.phone-list__star {
+	margin-top: -8px;
+}
+
+.phone-list__more {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 50px;
+	padding: 0 16px 0 62px;
+	border-top: 1px solid var(--line);
+	font-weight: 700;
+}
+
+.phone-list__more svg {
+	width: 20px;
+	height: 20px;
+}
+
+.phone-condensed__row {
+	position: relative;
+	display: grid;
+	grid-template-columns: 2.75rem 22px minmax(0, 1fr) 22px;
+	column-gap: 9px;
+	align-items: start;
+	padding: 7px 14px 8px 16px;
+	border-top: 1px solid var(--line);
+	line-height: 1.3;
+}
+
+.phone-condensed__row > .start-time {
+	font-variant-numeric: tabular-nums;
+}
+
+.phone-condensed__title {
+	font-size: 1rem;
+}
+
+.phone-condensed__title button {
+	display: block;
+	width: 100%;
+}
+
+.phone-condensed__meta {
+	display: flex;
+	gap: 12px;
+	color: var(--muted);
+	font-size: 0.9375rem;
+	white-space: nowrap;
+}
+
+/* With large text the second item moves down instead of squeezing the first to nothing. */
+.phone-condensed__meta,
+.phone-plan__meta {
+	flex-wrap: wrap;
+	row-gap: 0;
+}
+
+.phone-condensed__room {
+	flex: 1;
+	min-width: 3em;
+}
+
+.phone-condensed__saved svg {
+	display: block;
+	width: 20px;
+	height: 20px;
+}
+
+.phone-plan__card {
+	position: relative;
+	display: grid;
+	grid-template-columns: min(5.125rem, 30%) minmax(0, 1fr);
+	margin: 0 10px 8px;
+	background: var(--field);
+}
+
+:root:not([data-theme="dark"]) .phone-plan__card {
+	--focus: var(--near-black);
+}
+
+.phone-plan__time {
+	display: flex;
+	flex-direction: column;
+	padding: 11px 8px 10px 12px;
+	background: var(--c);
+	color: var(--near-black);
+	line-height: 1.25;
+}
+
+.phone-plan__start {
+	font-size: 1.125rem;
+}
+
+.phone-plan__when {
+	font-size: 0.9375rem;
+}
+
+.phone-plan__unrecorded {
+	display: flex;
+	margin-top: auto;
+	padding-top: 6px;
+}
+
+.phone-plan__unrecorded svg {
+	width: 18px;
+	height: 18px;
+}
+
+.phone-plan__body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 44px;
+	column-gap: 4px;
+	align-content: start;
+	min-width: 0;
+	padding: 10px 4px 10px 12px;
+	border: 1px solid var(--line);
+	border-left: 0;
+}
+
+.phone-plan__title {
+	font-size: 1.0625rem;
+	line-height: 1.25;
+}
+
+.phone-plan__star {
+	margin: -8px 0 -14px;
+}
+
+.phone-plan__people,
+.phone-plan__meta {
+	grid-column: 1 / -1;
+	margin-top: 3px;
+	padding-right: 8px;
+	font-size: 0.9375rem;
+}
+
+.phone-plan__meta {
+	display: flex;
+	gap: 12px;
+}
+
+.phone-plan__track {
+	flex: 1;
+	min-width: 3em;
+	color: var(--muted);
+}
+
+.phone-plan__room {
+	min-width: 0;
+}
