@@ -10,6 +10,7 @@ import {
 	day,
 	fieldsPanelOpen,
 	filtersOpen,
+	layout,
 	now,
 	openFilters,
 	openSession,
@@ -182,6 +183,8 @@ export function startHistory(page: Page = window): void {
 		});
 	});
 	effect(() => {
+		// The desktop layout has no filters dialog, so an open one would only keep its history entry.
+		if (layout.value === "desktop") closeFilters();
 		if (schedule.value !== null && !settled) untracked(() => batch(settle));
 		// Read here, because the link must also be followed when these change.
 		selectedId.value;
