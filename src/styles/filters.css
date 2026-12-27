@@ -104,6 +104,10 @@
 	line-height: 1.25;
 }
 
+.filter-facets__option .filters__count {
+	font-variant-numeric: normal;
+}
+
 .phone-shell .filters__heading {
 	margin: 12px 12px 2px;
 }
