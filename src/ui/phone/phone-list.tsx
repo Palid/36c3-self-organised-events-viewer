@@ -1,10 +1,17 @@
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { TYPE_CLASS } from "../../core/colours";
 import { roomLabel } from "../../core/details";
 import { TYPE_LABEL } from "../../core/fields";
 import { groupJump } from "../../core/jump";
 import { statusOf, whenLabel } from "../../core/time";
 import type { Session } from "../../core/types";
-import { expandNow, listGroups, now, openSession } from "../../state/store";
+import {
+	expandNow,
+	listGroups,
+	now,
+	nowExpanded,
+	openSession,
+} from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ChevronIcon } from "../shared/icons";
 import { ProgressPie } from "../shared/progress-pie";
@@ -48,8 +55,22 @@ function Row({ session, time }: { session: Session; time: Date }) {
 
 export function PhoneList() {
 	const time = now.value;
+	const list = useRef<HTMLDivElement>(null);
+	const shownBefore = useRef(0);
+	const expanded = nowExpanded.value;
+
+	// The button that shows the rest disappears, which would drop keyboard focus to the page.
+	useLayoutEffect(() => {
+		if (expanded && shownBefore.current > 0) {
+			list.current
+				?.querySelectorAll<HTMLElement>(".phone-list__title button")
+				[shownBefore.current]?.focus();
+		}
+		shownBefore.current = 0;
+	}, [expanded]);
+
 	return (
-		<div class="phone-list">
+		<div ref={list} class="phone-list">
 			{listGroups.value.map((group) => (
 				<section key={group.id} data-j={groupJump(group)}>
 					<div class="phone-list__head">
@@ -60,7 +81,14 @@ export function PhoneList() {
 						<Row key={session.id} session={session} time={time} />
 					))}
 					{group.more > 0 && (
-						<button type="button" class="phone-list__more" onClick={expandNow}>
+						<button
+							type="button"
+							class="phone-list__more"
+							onClick={() => {
+								shownBefore.current = group.sessions.length;
+								expandNow();
+							}}
+						>
 							Show {group.more} more on now
 							<ChevronIcon />
 						</button>
