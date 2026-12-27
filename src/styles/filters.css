@@ -99,6 +99,10 @@
 	background: transparent;
 }
 
+.filter-facets__none {
+	margin: 6px 12px;
+}
+
 .filter-facets__option {
 	padding-block: 6px;
 	line-height: 1.25;
