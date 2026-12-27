@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { toPayload } from "./adapter";
 
 const FEED_URL = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
@@ -20,6 +19,17 @@ const reasonFor = (error: unknown): string => {
 		return "the feed took too long to answer";
 	}
 	return "the feed could not be reached";
+};
+
+const etagOf = async (body: string): Promise<string> => {
+	const digest = await crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(body),
+	);
+	const hex = Array.from(new Uint8Array(digest, 0, 16), (byte) =>
+		byte.toString(16).padStart(2, "0"),
+	);
+	return `"${hex.join("")}"`;
 };
 
 export async function handleSessions(request: Request): Promise<Response> {
@@ -47,8 +57,7 @@ export async function handleSessions(request: Request): Promise<Response> {
 	if (sessions.length < skipped.length) return broken(TOO_FEW);
 
 	const body = JSON.stringify(result.payload);
-	const hash = createHash("sha256").update(body).digest("hex").slice(0, 32);
-	const etag = `"${hash}"`;
+	const etag = await etagOf(body);
 	const headers = new Headers({
 		"Content-Type": "application/json; charset=utf-8",
 		"Cache-Control": "public, max-age=0, must-revalidate",
