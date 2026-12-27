@@ -47,6 +47,14 @@
 	font-weight: 700;
 }
 
+/* The drawing is narrower than its square, so the margins take the empty sides away. */
+.table-view__sort svg {
+	width: 0.9em;
+	height: 0.9em;
+	margin: 0 -0.2em;
+	vertical-align: -0.24em;
+}
+
 /* The ring stands clear of the label and still fits the height of the header. */
 .table-view thead th:has(:focus-visible) {
 	z-index: 4;

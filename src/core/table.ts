@@ -36,11 +36,6 @@ export const ariaSort = (
 	return sort.direction === 1 ? "ascending" : "descending";
 };
 
-const ARROWS = { none: "", ascending: "↑", descending: "↓" } as const;
-
-export const sortArrow = (sort: Sort, key: string): string =>
-	ARROWS[ariaSort(sort, key)];
-
 export const sortNote = (sort: Sort): string =>
 	`Sorted by ${fieldNoun(fieldByKey(sort.key))}`;
 

@@ -248,7 +248,10 @@ test.describe("table", () => {
 		await expect(section("On now")).toBeVisible();
 		await expect(section("Coming up")).toBeVisible();
 		await expect(section("Finished")).toHaveCount(0);
-		await expect(sortHeader(page, "Date")).toHaveText("Date ↑");
+		await expect(columnHeader(page, "Date")).toHaveAttribute(
+			"aria-sort",
+			"ascending",
+		);
 
 		await page.getByRole("checkbox", { name: "Show finished" }).check();
 		await expect(section("Finished")).toBeAttached();
@@ -314,7 +317,8 @@ test.describe("table", () => {
 
 		await sortHeader(page, "Room").click();
 		await expect(room).toHaveAttribute("aria-sort", "ascending");
-		await expect(sortHeader(page, "Room")).toHaveText("Room ↑");
+		const arrow = sortHeader(page, "Room").locator("svg path");
+		await expect(arrow).toHaveAttribute("d", /^M8 6L12 2L16 6/);
 		await expect(columnHeader(page, "Date")).toHaveAttribute(
 			"aria-sort",
 			"none",
@@ -333,7 +337,7 @@ test.describe("table", () => {
 
 		await sortHeader(page, "Room").click();
 		await expect(room).toHaveAttribute("aria-sort", "descending");
-		await expect(sortHeader(page, "Room")).toHaveText("Room ↓");
+		await expect(arrow).toHaveAttribute("d", /^M8 18L12 22L16 18/);
 		expect(await column(page, "Room")).toEqual(inOrder(ascending).reverse());
 
 		await page.getByRole("button", { name: "Back to time order" }).click();
@@ -393,7 +397,10 @@ test.describe("table", () => {
 		expect(new Set(hosts.slice(3))).toEqual(new Set([""]));
 
 		await sortHeader(page, "Hosted by").click();
-		await expect(sortHeader(page, "Hosted by")).toHaveText("Hosted by ↓");
+		await expect(columnHeader(page, "Hosted by")).toHaveAttribute(
+			"aria-sort",
+			"descending",
+		);
 		hosts = await column(page, "Hosted by");
 		expect(hosts.slice(0, 3)).toEqual(["Zulu", "Mike", "Alpha"]);
 		expect(new Set(hosts.slice(3))).toEqual(new Set([""]));

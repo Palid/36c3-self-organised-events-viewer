@@ -59,6 +59,18 @@ export function ArrowIcon() {
 	);
 }
 
+export function SortIcon({ descending }: { descending: boolean }) {
+	return (
+		<LineIcon size={14} width={1.8}>
+			{descending ? (
+				<path d="M8 18L12 22L16 18M12 2V22" />
+			) : (
+				<path d="M8 6L12 2L16 6M12 2V22" />
+			)}
+		</LineIcon>
+	);
+}
+
 export function CloseIcon() {
 	return (
 		<LineIcon size={24} width={2.4}>

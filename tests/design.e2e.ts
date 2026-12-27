@@ -1175,7 +1175,7 @@ test.describe("desktop, 1440 by 1000", () => {
 			...columns.map(([label]) => new RegExp(`^${label}`)),
 			"Save and open",
 		]);
-		await check(heads.first()).toHaveText("Date ↑");
+		await check(heads.first()).toHaveAttribute("aria-sort", "ascending");
 		for (const [at, [label, x, width]] of columns.entries()) {
 			await expectLook([
 				[

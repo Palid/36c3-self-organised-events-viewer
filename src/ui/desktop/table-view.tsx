@@ -8,7 +8,6 @@ import { rowJumps } from "../../core/jump";
 import {
 	ariaSort,
 	cellTitle,
-	sortArrow,
 	startRepeats,
 	tableColumns,
 	tableMinWidth,
@@ -28,7 +27,7 @@ import {
 	tableGroups,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
-import { ArrowIcon } from "../shared/icons";
+import { ArrowIcon, SortIcon } from "../shared/icons";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -185,7 +184,10 @@ export function TableView() {
 									class="table-view__sort"
 									onClick={() => sortBy(key)}
 								>
-									{label} <span aria-hidden="true">{sortArrow(sort, key)}</span>
+									{label}{" "}
+									{sort.key === key && (
+										<SortIcon descending={sort.direction === -1} />
+									)}
 								</button>
 							</th>
 						))}

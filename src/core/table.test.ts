@@ -4,7 +4,6 @@ import { BY_TIME, type Sort } from "./query";
 import {
 	ariaSort,
 	cellTitle,
-	sortArrow,
 	sortNote,
 	startRepeats,
 	TABLE_CHROME,
@@ -78,18 +77,9 @@ describe("tableMinWidth", () => {
 
 describe("sorting marks", () => {
 	it("marks only the sorted column, by direction", () => {
-		expect([ariaSort(up, "room"), sortArrow(up, "room")]).toEqual([
-			"ascending",
-			"↑",
-		]);
-		expect([ariaSort(down, "room"), sortArrow(down, "room")]).toEqual([
-			"descending",
-			"↓",
-		]);
-		expect([ariaSort(down, "date"), sortArrow(down, "date")]).toEqual([
-			"none",
-			"",
-		]);
+		expect(ariaSort(up, "room")).toBe("ascending");
+		expect(ariaSort(down, "room")).toBe("descending");
+		expect(ariaSort(down, "date")).toBe("none");
 	});
 
 	it("names the sorted column", () => {
