@@ -7,10 +7,10 @@
 		"bun": "1.4.4"
 	},
 	"scripts": {
-		"dev": "bun --hot --no-clear-screen --feature=DEBUG scripts/dev.ts",
+		"dev": "bun --no-orphans --hot --no-clear-screen --feature=DEBUG scripts/dev.ts",
 		"build": "bun scripts/build.ts && bun scripts/check-debug-sentinel.ts",
 		"build:debug": "bun scripts/build.ts --debug && bun scripts/check-debug-sentinel.ts --debug",
-		"preview": "bun scripts/preview.ts",
+		"preview": "bun --no-orphans scripts/preview.ts",
 		"typecheck": "bun check --no-script",
 		"lint": "biome lint --error-on-warnings",
 		"format": "bun fmt",
