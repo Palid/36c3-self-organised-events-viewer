@@ -19,17 +19,20 @@ const NO_TITLE = "no title";
 const NO_TIME = "no start or end time";
 const NO_LINK = "no link to the hub";
 const ENDS_EARLY = "ends before it starts";
+const TOO_LONG = "lasts longer than a day";
 const OUTSIDE = "outside the congress days";
 const LISTED_TWICE = "listed twice";
 const UNREADABLE = "unreadable entry";
 
-const TYPES = new Map<string | null | undefined, SessionType>([
+const DAY_MS = 24 * 60 * 60_000;
+
+const TYPES = new Map<string, SessionType>([
 	["official", "official"],
 	["assembly", "assembly"],
 	["sos", "sos"],
 ]);
 
-const FORMATS = new Map<string | null | undefined, string>([
+const FORMATS = new Map<string, string>([
 	["TALK", "Talk"],
 	["WORKSHOP", "Workshop"],
 	["CONCERT", "Concert"],
@@ -67,16 +70,24 @@ const recordedOf = (
 	{ rooms }: FeedConference,
 	{ flags, room }: FeedEvent,
 ): boolean | null => {
-	if (flags?.includes("DO_NOT_RECORD")) return false;
-	const recording = rooms.find(({ guid }) => guid === room?.guid)?.features
-		?.recording;
+	if (flags.includes("DO_NOT_RECORD")) return false;
+	const recording = rooms.find(({ guid }) => guid === room.guid)?.features
+		.recording;
 	return recording ? recording === "RECORD_BY_DEFAULT" : null;
 };
 
 const nameOf = (
 	list: { slug: string; name: string }[],
-	slug: string | null | undefined,
-): string | undefined => list.find((item) => item.slug === slug)?.name;
+	slug: string,
+): string | undefined => {
+	const names = list
+		.filter((item) => item.slug === slug)
+		.map(({ name }) => name);
+	return names.find((name) => name !== "") ?? names[0];
+};
+
+const languagesOf = (codes: string[]): string[] =>
+	normalizeLanguages(codes).filter((code) => code !== "");
 
 const toSession = (
 	conference: FeedConference,
@@ -84,9 +95,10 @@ const toSession = (
 	day: number,
 ): WireSession => {
 	const description =
-		event.description?.en || event.description?.de || event.abstract;
-	const trackSlug = event.track?.slug;
-	const host = nameOf(conference.meta.assemblies, event.meta?.assembly);
+		event.description.en || event.description.de || event.abstract;
+	const trackSlug = event.track.slug;
+	const track = nameOf(conference.tracks, trackSlug) ?? trackSlug;
+	const host = nameOf(conference.meta.assemblies, event.meta.assembly);
 	return {
 		id: event.guid,
 		title: event.title,
@@ -95,16 +107,13 @@ const toSession = (
 		start: event.start,
 		minutes: minutesBetween(new Date(event.start), new Date(event.end)),
 		day,
-		room: event.room?.name || event.location?.name || "",
-		type: TYPES.get(event.meta?.kind) ?? "other",
-		languages: normalizeLanguages(event.languages),
+		room: event.room.name || event.location.name,
+		type: TYPES.get(event.meta.kind) ?? "other",
+		languages: languagesOf(event.languages),
 		speakers: [...new Set(event.participants.map(({ name }) => name))],
-		...(trackSlug && {
-			track: nameOf(conference.tracks, trackSlug) ?? trackSlug,
-			trackSlug,
-		}),
+		...(track && { track, trackSlug }),
 		recorded: recordedOf(conference, event),
-		interpretations: normalizeLanguages(event.interpretations),
+		interpretations: languagesOf(event.interpretations),
 		format: FORMATS.get(event.type) ?? "Other",
 		...(host && { host }),
 		url: event.url,
@@ -135,7 +144,9 @@ export function toPayload(feed: unknown): AdapterResult {
 		}
 		const event = parsed.output;
 		const day = dayOf(conference, event);
-		if (Date.parse(event.end) < Date.parse(event.start)) skip(ENDS_EARLY);
+		const length = Date.parse(event.end) - Date.parse(event.start);
+		if (length < 0) skip(ENDS_EARLY);
+		else if (length > DAY_MS) skip(TOO_LONG);
 		else if (day === undefined) skip(OUTSIDE);
 		else if (sessions.has(event.guid)) skip(LISTED_TWICE);
 		else sessions.set(event.guid, toSession(conference, event, day));
@@ -148,7 +159,7 @@ export function toPayload(feed: unknown): AdapterResult {
 		payload: {
 			version: 1,
 			days: conference.days,
-			tracks: conference.tracks,
+			tracks: conference.tracks.filter(({ name }) => name !== ""),
 			skipped,
 			sessions: [...sessions.values()].sort(
 				(a, b) =>

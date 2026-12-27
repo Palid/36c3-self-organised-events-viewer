@@ -1870,7 +1870,7 @@
 				"type": "OTHER",
 				"guid": "00000000-0000-4000-8000-000000000005",
 				"start": "2026-12-26T12:00:00+01:00",
-				"end": "2026-12-28T13:00:00+01:00",
+				"end": "2026-12-26T13:00:00+01:00",
 				"title": "Broken entry 5",
 				"url": "https://events.ccc.de/congress/2026/hub/event/broken-5/",
 				"meta": {
@@ -1919,17 +1919,27 @@
 			},
 			{
 				"type": "OTHER",
-				"guid": "00000000-0000-4000-8000-000000000006",
+				"guid": null,
 				"start": "2026-12-28T12:00:00+01:00",
 				"end": "2026-12-28T13:00:00+01:00",
 				"title": "Broken entry 6",
 				"url": "https://events.ccc.de/congress/2026/hub/event/broken-6/",
 				"meta": {
 					"kind": "sos"
-				},
-				"languages": "de"
+				}
 			},
-			null
+			null,
+			{
+				"type": "OTHER",
+				"guid": "00000000-0000-4000-8000-000000000007",
+				"start": "2026-12-28T12:00:00+01:00",
+				"end": "2027-12-28T13:00:00+01:00",
+				"title": "Broken entry 7",
+				"url": "https://events.ccc.de/congress/2026/hub/event/broken-7/",
+				"meta": {
+					"kind": "sos"
+				}
+			}
 		]
 	}
 }

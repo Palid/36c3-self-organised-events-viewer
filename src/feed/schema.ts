@@ -1,12 +1,14 @@
 import * as v from "valibot";
 
 const text = v.pipe(v.string(), v.trim());
+const filled = v.pipe(text, v.nonEmpty());
 const notBlank = v.pipe(
 	v.string(),
 	v.check((value) => value.trim() !== ""),
 );
 const timestamp = v.pipe(
 	v.string(),
+	v.isoTimestamp(),
 	v.check((value) => !Number.isNaN(Date.parse(value))),
 );
 
@@ -32,43 +34,53 @@ const place = v.pipe(
 	),
 );
 
+const optionalText = v.fallback(text, "");
+const optionalPlace = v.fallback(place, "");
+
+// Every entry has its own fallback, so anything that is no object reads as an empty one.
+const optionalObject = <Entries extends v.ObjectEntries>(entries: Entries) =>
+	v.nullish(v.pipe(v.unknown(), v.transform(Object), v.object(entries)), {});
+
+const listOf = <Item extends v.GenericSchema>(item: Item) =>
+	v.pipe(
+		v.fallback(v.array(v.unknown()), []),
+		v.transform((entries) =>
+			entries.flatMap((entry) => {
+				const parsed = v.safeParse(item, entry);
+				return parsed.success ? [parsed.output] : [];
+			}),
+		),
+	);
+
+// An entry without a readable name stays, nameless, so that it differs from an unknown slug.
+const namesBySlug = listOf(v.object({ slug: filled, name: optionalText }));
+
+const day = v.pipe(
+	v.object({
+		index: v.number(),
+		date: v.fallback(v.pipe(v.string(), v.isoDate()), ""),
+		start: timestamp,
+		end: timestamp,
+	}),
+	v.transform((fields) => ({
+		...fields,
+		date: fields.date || fields.start.slice(0, 10),
+	})),
+);
+
 export const feedSchema = v.object({
 	schedule: v.object({
-		version: v.nullish(v.string(), ""),
+		version: v.fallback(v.string(), ""),
 		conference: v.object({
-			days: v.pipe(
-				v.array(
-					v.object({
-						index: v.number(),
-						date: v.string(),
-						start: timestamp,
-						end: timestamp,
-					}),
-				),
-				v.nonEmpty(),
-			),
-			tracks: v.nullish(
-				v.array(v.object({ slug: v.string(), name: v.string() })),
-				[],
-			),
-			rooms: v.nullish(
-				v.array(
-					v.object({
-						guid: v.string(),
-						features: v.nullish(v.object({ recording: v.nullish(v.string()) })),
-					}),
-				),
-				[],
-			),
-			meta: v.nullish(
+			days: v.pipe(v.array(day), v.nonEmpty()),
+			tracks: namesBySlug,
+			rooms: listOf(
 				v.object({
-					assemblies: v.nullish(
-						v.array(v.object({ slug: v.string(), name: v.string() })),
-						[],
-					),
+					guid: filled,
+					features: optionalObject({ recording: optionalText }),
 				}),
-				{},
 			),
+			meta: optionalObject({ assemblies: namesBySlug }),
 		}),
 		events: v.array(v.unknown()),
 	}),
@@ -76,35 +88,28 @@ export const feedSchema = v.object({
 
 export const eventSchema = v.object({
 	guid: notBlank,
-	title: v.pipe(text, v.nonEmpty()),
+	title: filled,
 	start: timestamp,
 	end: timestamp,
 	url: webAddress,
-	subtitle: v.nullish(text),
-	abstract: v.nullish(text),
-	description: v.nullish(
-		v.object({ en: v.nullish(text), de: v.nullish(text) }),
-	),
-	languages: v.nullish(v.array(v.string()), []),
-	participants: v.nullish(v.array(v.object({ name: text })), []),
-	room: v.nullish(v.object({ name: place, guid: v.string() })),
-	location: v.nullish(v.object({ name: place })),
-	track: v.nullish(v.object({ slug: v.string() })),
-	interpretations: v.nullish(v.array(v.string()), []),
-	flags: v.nullish(v.array(v.string())),
-	type: v.nullish(v.string()),
-	meta: v.nullish(
-		v.object({
-			kind: v.nullish(v.string()),
-			assembly: v.nullish(v.string()),
-		}),
-	),
+	subtitle: optionalText,
+	abstract: optionalText,
+	description: optionalObject({ en: optionalText, de: optionalText }),
+	languages: listOf(text),
+	participants: listOf(v.object({ name: filled })),
+	room: optionalObject({ name: optionalPlace, guid: optionalText }),
+	location: optionalObject({ name: optionalPlace }),
+	track: optionalObject({ slug: optionalText }),
+	interpretations: listOf(text),
+	flags: listOf(text),
+	type: optionalText,
+	meta: optionalObject({ kind: optionalText, assembly: optionalText }),
 });
 
-export const labelSchema = v.fallback(
-	v.object({ title: v.fallback(text, ""), guid: v.fallback(text, "") }),
-	{ title: "", guid: "" },
-);
+export const labelSchema = optionalObject({
+	title: optionalText,
+	guid: optionalText,
+});
 
 export type FeedConference = v.InferOutput<
 	typeof feedSchema

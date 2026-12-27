@@ -84,6 +84,7 @@ describe("the saved feed", () => {
 			{ label: "40C3: Opening Ceremony", reason: "listed twice" },
 			{ label: "Broken entry 6", reason: "unreadable entry" },
 			{ label: "Entry 55", reason: "unreadable entry" },
+			{ label: "Broken entry 7", reason: "lasts longer than a day" },
 		]);
 	});
 
@@ -202,11 +203,80 @@ describe("the mapping", () => {
 		["2026-12-28T04:59:00Z", 1],
 		["2026-12-28T06:00:00+01:00", 2],
 	])("puts a session at %s on day %i", (start, day) => {
-		expect(session({ start, end: "2026-12-28T10:00:00+01:00" })?.day).toBe(day);
+		expect(session({ start, end: start })?.day).toBe(day);
 	});
 
-	it("keeps a session that ends when it starts", () => {
+	it("keeps a session that ends when it starts or lasts a whole day", () => {
 		expect(session({ end: event.start })?.minutes).toBe(0);
+		expect(session({ end: "2026-12-28T12:00:00+01:00" })?.minutes).toBe(1440);
+	});
+
+	it("reads times in UTC", () => {
+		expect(
+			session({ start: "2026-12-27T11:00:00Z", end: "2026-12-27T12:00:00Z" }),
+		).toMatchObject({ start: "2026-12-27T11:00:00Z", minutes: 60 });
+	});
+
+	it.each([
+		{ subtitle: 7 },
+		{ abstract: {} },
+		{ description: "Knots" },
+		{ description: { en: 7 } },
+		{ languages: "de" },
+		{ participants: {} },
+		{ participants: [null, {}, { name: null }] },
+		{ room: "Saal 1" },
+		{ room: { guid: "unlisted" } },
+		{ location: {} },
+		{ location: "Saal 1" },
+		{ track: {} },
+		{ track: "live" },
+		{ interpretations: [1] },
+		{ flags: "DO_NOT_RECORD" },
+		{ type: 7 },
+		{ meta: "sos" },
+		{ meta: { kind: 7, assembly: 7 } },
+	])("treats the unreadable part %p as absent", (part) => {
+		expect(session(part)).toStrictEqual(session({}));
+	});
+
+	it("keeps the readable part of a list or a description", () => {
+		expect(
+			session({
+				description: { en: 7, de: "Knoten" },
+				languages: ["de", null, "en"],
+				interpretations: [null, "fr"],
+				participants: [{ name: null }, { name: "Ada" }],
+				flags: [null, "DO_NOT_RECORD"],
+			}),
+		).toMatchObject({
+			description: "Knoten",
+			languages: ["de", "en"],
+			interpretations: ["fr"],
+			speakers: ["Ada"],
+			recorded: false,
+		});
+	});
+
+	it("keeps the name of a room without an id", () => {
+		expect(session({ room: { name: "Saal 1" } })).toMatchObject({
+			room: "Saal 1",
+			recorded: null,
+		});
+	});
+
+	it("drops blank speakers and language codes", () => {
+		expect(
+			session({
+				participants: [{ name: "" }, { name: "Ada" }, { name: " " }],
+				languages: ["", "de", " ", "-DE"],
+				interpretations: [" ", "en"],
+			}),
+		).toMatchObject({
+			speakers: ["Ada"],
+			languages: ["de"],
+			interpretations: ["en"],
+		});
 	});
 
 	it.each([
@@ -342,6 +412,10 @@ describe("skipped entries", () => {
 		["no title", { title: " ", start: "soon", url: "" }],
 		["no start or end time", { start: "soon", url: "" }],
 		["no start or end time", { end: null }],
+		["no start or end time", { start: "2026-12-27T12:00:00" }],
+		["no start or end time", { end: "2026-12-27T13:30:00" }],
+		["no start or end time", { start: "27 December 2026 12:00 +0100" }],
+		["no start or end time", { start: "2026-12-27T12:00:00 +01:00" }],
 		["no link to the hub", { url: " ", guid: 7 }],
 		["no link to the hub", { url: undefined }],
 		["no link to the hub", { url: "javascript:alert(1)//https://ccc.de" }],
@@ -353,19 +427,12 @@ describe("skipped entries", () => {
 		["no link to the hub", { url: "https://" }],
 		["unreadable entry", { guid: " " }],
 		["unreadable entry", { guid: undefined }],
-		["unreadable entry", { languages: "de" }],
-		["unreadable entry", { languages: [1] }],
-		["unreadable entry", { interpretations: [1] }],
-		["unreadable entry", { flags: [1] }],
-		["unreadable entry", { participants: [{}] }],
-		["unreadable entry", { room: { name: "Saal 1" } }],
-		["unreadable entry", { location: {} }],
-		["unreadable entry", { track: {} }],
 		["ends before it starts", { end: "2026-12-20T12:00:00+01:00" }],
 		[
 			"ends before it starts",
 			{ start: "2027-01-02T12:00:00Z", end: "2027-01-01T12:00:00Z" },
 		],
+		["lasts longer than a day", { end: "2026-12-28T12:00:01+01:00" }],
 		["outside the congress days", { start: "2026-12-27T05:59:00+01:00" }],
 		[
 			"outside the congress days",
@@ -421,6 +488,84 @@ describe("the envelope", () => {
 		}
 	});
 
+	it("drops unreadable tracks, rooms and assemblies and keeps the others", () => {
+		const broken = [null, "text", {}, { slug: 7, guid: 7, name: "Seven" }];
+		const { tracks, sessions } = read(
+			[
+				{
+					...event,
+					track: { slug: "live" },
+					room: { name: "Saal 1", guid: "always" },
+					meta: { assembly: "milliways" },
+				},
+			],
+			{
+				tracks: [...broken, { slug: "live", name: null }, ...conference.tracks],
+				rooms: [...broken, ...conference.rooms],
+				meta: {
+					assemblies: [...broken, ...conference.meta.assemblies],
+				},
+			},
+		);
+		expect(tracks).toEqual([{ slug: "live", name: "live!" }]);
+		expect(sessions).toMatchObject([
+			{ track: "live!", trackSlug: "live", recorded: true, host: "Milliways" },
+		]);
+	});
+
+	it("treats a reference to a dropped entry as absent", () => {
+		const { tracks, sessions } = read(
+			[
+				{
+					...event,
+					track: { slug: "live" },
+					room: { name: "Saal 1", guid: "always" },
+					meta: { assembly: "milliways" },
+				},
+			],
+			{
+				tracks: [{ slug: "live", name: null }],
+				rooms: [{ guid: "always", features: { recording: 7 } }],
+				meta: { assemblies: [{ slug: "milliways", name: " " }] },
+			},
+		);
+		expect(tracks).toEqual([]);
+		expect(sessions).toMatchObject([{ room: "Saal 1", recorded: null }]);
+		for (const key of ["track", "trackSlug", "host"]) {
+			expect(sessions[0]).not.toHaveProperty(key);
+		}
+	});
+
+	it("reads the feed when a side list or the version has the wrong type", () => {
+		for (const [version, list, meta] of [
+			[7, "none", "none"],
+			[null, {}, { assemblies: {} }],
+		]) {
+			expect(
+				toPayload({
+					schedule: {
+						version,
+						conference: { days, tracks: list, rooms: list, meta },
+						events: [event],
+					},
+				}),
+			).toMatchObject({ ok: true, feedVersion: "", payload: { tracks: [] } });
+		}
+	});
+
+	it.each(["27.12.2026", "2026-12-27T06:00:00+01:00", "", null, undefined])(
+		"takes the date of a day from its start when the date is %p",
+		(date) => {
+			const payload = read([event], { days: [{ ...days[0], date }] });
+			expect(payload.days).toEqual(days.slice(0, 1));
+		},
+	);
+
+	it("prefers the date the day gives", () => {
+		const day = { ...days[0], date: "2026-12-26" };
+		expect(read([event], { days: [day] }).days[0]?.date).toBe("2026-12-26");
+	});
+
 	it.each([
 		["unreadable feed", null],
 		["unreadable feed: schedule", {}],
@@ -435,6 +580,15 @@ describe("the envelope", () => {
 			{
 				schedule: {
 					conference: { days: [{ ...days[0], end: "late" }] },
+					events: [event],
+				},
+			},
+		],
+		[
+			"unreadable feed: schedule.conference.days.0.start",
+			{
+				schedule: {
+					conference: { days: [{ ...days[0], start: "2026-12-27T06:00:00" }] },
 					events: [event],
 				},
 			},
