@@ -1,6 +1,7 @@
 import {
 	batch,
 	computed,
+	effect,
 	type ReadonlySignal,
 	type Signal,
 	signal,
@@ -170,13 +171,28 @@ export const listChoices: ReadonlySignal<string> = computed(() =>
 		fields.value.filter,
 	]),
 );
-export const current: ReadonlySignal<Session | null> = computed(() => {
-	const selected = sessions.value.find((s) => s.id === selectedId.value);
-	if (selected) return selected;
-	return layout.value === "desktop" && view.value === "list"
-		? (listGroups.value[0]?.sessions[0] ?? null)
-		: null;
+const selected: ReadonlySignal<Session | undefined> = computed(() =>
+	sessions.value.find((s) => s.id === selectedId.value),
+);
+const firstRowId: Signal<string | undefined> = signal(undefined);
+let firstRowChoices: string | undefined;
+// Kept until the visitor chooses something else, so that the details do not change while someone reads or uses them.
+effect(() => {
+	if (selected.value || layout.value !== "desktop" || view.value !== "list") {
+		firstRowId.value = undefined;
+		return;
+	}
+	const kept = sessions.value.some((s) => s.id === firstRowId.peek());
+	if (kept && listChoices.value === firstRowChoices) return;
+	firstRowChoices = listChoices.value;
+	firstRowId.value = listGroups.value.flatMap((g) => g.sessions)[0]?.id;
 });
+export const current: ReadonlySignal<Session | null> = computed(
+	() =>
+		selected.value ??
+		sessions.value.find((s) => s.id === firstRowId.value) ??
+		null,
+);
 export const detailsOpen: ReadonlySignal<boolean> = computed(
 	() => current.value !== null,
 );

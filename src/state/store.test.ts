@@ -90,8 +90,8 @@ beforeEach(() => {
 	for (const [name, value] of startValues) {
 		(writable[name as keyof typeof writable] as Signal<unknown>).value = value;
 	}
-	store.schedule.value = feed;
 	store.now.value = at("12:05");
+	store.schedule.value = feed;
 });
 
 test("starts in the List view of Day 1 without data", () => {
@@ -681,6 +681,115 @@ describe("details", () => {
 	test("stay closed next to an empty list", () => {
 		load([]);
 		expect(shown()).toEqual([null, false]);
+	});
+
+	describe("of the first row, which nobody chose", () => {
+		const first = make("first");
+		const second = make("second", { start: at("12:15") });
+		const id = () => store.current.value?.id;
+
+		beforeEach(() => {
+			load([first, second, tomorrow]);
+			store.toggleSaved("first");
+			store.toggleSaved("second");
+			store.now.value = at("12:31");
+		});
+
+		test("stay when the session leaves the list, and out of the address", () => {
+			expect(ids(visible())).toEqual(["second"]);
+			expect(shown()).toEqual([first, true]);
+			expect(store.selectedId.value).toBeNull();
+		});
+
+		test("take over what fresh data says about the session", () => {
+			const moved = { ...first, room: "access" };
+			load([second, moved]);
+			expect(shown()).toEqual([moved, true]);
+		});
+
+		test("stay when the session is saved or no longer saved", () => {
+			store.now.value = at("12:05");
+			store.toggleSavedOnly();
+			expect(id()).toBe("first");
+			store.toggleSaved("first");
+			expect(ids(visible())).toEqual(["second"]);
+			expect(id()).toBe("first");
+			store.toggleSaved("first");
+			expect(id()).toBe("first");
+		});
+
+		test.each([
+			["spaces in the search", () => store.setSearch("  ")],
+			[
+				"another column in the table",
+				() => store.toggleFieldUse("show", "speakers"),
+			],
+		])("stay after %s", (_, change) => {
+			change();
+			expect(id()).toBe("first");
+		});
+
+		test.each([
+			["a search", () => store.setSearch("fork")],
+			["a filter", () => store.setShowFinished(true)],
+			[
+				"a change of the searched fields",
+				() => store.toggleFieldUse("search", "room"),
+			],
+			[
+				"a change of the filters in use",
+				() => store.toggleFieldUse("filter", "room"),
+			],
+			["the Saved toggle", () => store.toggleSavedOnly()],
+			["fresh data without the session", () => load([second])],
+			[
+				"a visit to another view",
+				() => {
+					store.setView("table");
+					expect(id()).toBeUndefined();
+					store.setView("list");
+				},
+			],
+			[
+				"a visit to the phone layout",
+				() => {
+					store.layout.value = "phone";
+					expect(id()).toBeUndefined();
+					store.layout.value = "desktop";
+				},
+			],
+			[
+				"another session was open",
+				() => {
+					store.openSession("tomorrow");
+					store.openSession("second");
+					store.closeSession();
+				},
+			],
+		])("give way to the first row after %s", (_, change) => {
+			change();
+			expect(id()).toBe("second");
+		});
+
+		test("follow the visitor to another day and stay there too", () => {
+			const later = make("later", {
+				day: 2,
+				start: at("12:15", "2026-12-28"),
+			});
+			load([first, second, tomorrow, later]);
+			store.selectDay(2);
+			expect(id()).toBe("tomorrow");
+			store.now.value = at("12:31", "2026-12-28");
+			expect(ids(visible())).toEqual(["later"]);
+			expect(id()).toBe("tomorrow");
+		});
+
+		test("appear once an empty list has a session", () => {
+			load([]);
+			expect(id()).toBeUndefined();
+			load([second]);
+			expect(id()).toBe("second");
+		});
 	});
 
 	test.each(["table", "plan"] as const)(
