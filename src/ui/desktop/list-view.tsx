@@ -43,6 +43,7 @@ function Row({ session, status, when, selected }: RowProps) {
 					<button
 						type="button"
 						class="cover"
+						data-session={session.id}
 						onClick={() => openSession(session.id)}
 					>
 						{session.title}

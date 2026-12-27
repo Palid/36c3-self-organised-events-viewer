@@ -5,36 +5,65 @@ import { DetailsBody } from "../shared/details-body";
 import { CloseIcon } from "../shared/icons";
 import { StarButton } from "../shared/star-button";
 
+// Search and filters can hide the open session's row. The first control of the list stands in for it.
+function focusRow(id: string): void {
+	const target =
+		document.querySelector<HTMLElement>(
+			`.desktop-shell__list [data-session="${CSS.escape(id)}"]`,
+		) ?? document.querySelector<HTMLElement>(".desktop-shell__list button");
+	target?.focus({ preventScroll: true });
+	target?.scrollIntoView({ block: "nearest" });
+}
+
+// Listens to the clicks and not to the store, which stays the same when a row opens the session that is already open.
+document.addEventListener("click", ({ target, detail }) => {
+	if (!(target instanceof Element)) return;
+	if (!target.closest(".desktop-shell__list [data-session]")) return;
+	requestAnimationFrame(() => {
+		document
+			.querySelector<HTMLElement>(".details-pane .details-body__title")
+			?.focus({ focusVisible: detail === 0 });
+	});
+});
+
 export function DetailsPane() {
 	const session = current.value;
 	const pane = useRef<HTMLElement>(null);
-	const opener = useRef<HTMLElement | null>(null);
+	const shownId = useRef("");
+	if (session) shownId.current = session.id;
 
 	useLayoutEffect(() => {
-		const element = pane.current;
-		if (element === null) return;
-		element.scrollTop = 0;
-		const active = document.activeElement;
-		if (active instanceof HTMLElement && !element.contains(active)) {
-			opener.current = active;
-		}
+		if (pane.current) pane.current.scrollTop = 0;
 	}, [session?.id]);
 
 	useLayoutEffect(() => {
 		const element = pane.current;
 		return () => {
-			if (element?.contains(document.activeElement)) {
-				opener.current?.focus({ preventScroll: true });
-			}
+			if (!element?.contains(document.activeElement)) return;
+			requestAnimationFrame(() => {
+				if (document.activeElement === document.body) focusRow(shownId.current);
+			});
 		};
 	}, []);
 
 	if (session === null) return null;
+
+	const close = () => {
+		closeSession();
+		requestAnimationFrame(() => focusRow(session.id));
+	};
+
 	return (
+		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the key presses come from the controls inside
 		<aside
 			class={`details-pane plane no-scrollbar ${colourClass(session, view.value === "plan")}`}
 			aria-label="Session details"
 			ref={pane}
+			onKeyDown={({ key }) => {
+				if (key !== "Escape") return;
+				if (view.value === "list") focusRow(session.id);
+				else close();
+			}}
 		>
 			<div class="details-pane__actions">
 				<StarButton session={session} withWord />
@@ -43,7 +72,7 @@ export function DetailsPane() {
 						type="button"
 						class="details-pane__close hoverable"
 						aria-label="Close details"
-						onClick={closeSession}
+						onClick={close}
 					>
 						<CloseIcon />
 					</button>
