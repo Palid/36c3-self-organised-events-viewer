@@ -46,4 +46,4 @@ export const savedNotice = (count: number): string =>
 	`Saved. ${overlapSentence(count)}.`;
 
 export const clashNotice = (count: number): string =>
-	`${count} of your saved sessions overlap.`;
+	`${count} of your saved sessions ${count === 1 ? "overlaps another" : "overlap"}.`;

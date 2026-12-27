@@ -250,6 +250,44 @@ for (const view of VIEWS) {
 			await expect(notice(page)).toHaveCount(0);
 		});
 
+		test("with Saved on, the sentence counts the strong marks on screen", async ({
+			page,
+			viewport,
+		}) => {
+			const german = session(
+				"german",
+				"Nur auf Deutsch",
+				"27T14:45",
+				30,
+				"access",
+				{ languages: ["de"] },
+			);
+			await start(page, {
+				search,
+				sessions: [...PROGRAMME, german],
+				settings: { saved: ids(radios, locks, after, german) },
+			});
+			await savedToggle(page).click();
+			// The grid keeps the block of a session that does not match, with its mark.
+			const outlined = view === "plan" && !isPhone({ viewport }) ? 1 : 0;
+			const strong = page.getByRole("main").locator(".is-clash");
+			await expect(strong).toHaveCount(3 + outlined);
+			await expect(notice(page)).toHaveText(
+				`${3 + outlined} of your saved sessions overlap.`,
+			);
+
+			await savedToggle(page).click();
+			await toggleSaved(page, radios, view);
+			await toggleSaved(page, locks, view);
+			await savedToggle(page).click();
+			await expect(strong).toHaveCount(1 + outlined);
+			await expect(notice(page)).toHaveText(
+				outlined
+					? "2 of your saved sessions overlap."
+					: "1 of your saved sessions overlaps another.",
+			);
+		});
+
 		for (const theme of ["light", "dark"] as const) {
 			test(`has no axe findings in the ${theme} theme`, async ({ page }) => {
 				await start(page, {
@@ -500,7 +538,7 @@ test("the List writes the whole sentence only on saved sessions, and has it in t
 	);
 });
 
-test("the Fahrplan grid never says that nothing matches and that saved sessions overlap", async ({
+test("the Fahrplan grid counts only its own blocks, also when they overlap a session in another room", async ({
 	page,
 	viewport,
 }) => {
@@ -519,7 +557,9 @@ test("the Fahrplan grid never says that nothing matches and that saved sessions 
 	await star(page, maps).click();
 	await star(page, after).click();
 	await expect(page.locator(".hidden-banner")).toHaveCount(0);
-	await expect(notice(page)).toHaveCount(0);
+	await expect(notice(page)).toHaveText(
+		"1 of your saved sessions overlaps another.",
+	);
 });
 
 test("the details that stay beside an empty list keep the icon", async ({
