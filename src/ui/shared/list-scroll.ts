@@ -62,11 +62,45 @@ export function setListElement(element: HTMLElement | null): void {
 	});
 }
 
+const firstBlockAt = (
+	list: HTMLElement,
+	mark: Element,
+): HTMLElement | undefined => {
+	const top = mark.getBoundingClientRect().top;
+	const blocks = [...list.querySelectorAll("article")]
+		.map((block) => ({ block, box: block.getBoundingClientRect() }))
+		.toSorted((a, b) => a.box.top - b.box.top);
+	return (
+		blocks.find(({ box }) => box.top >= top) ??
+		blocks.find(({ box }) => box.bottom > top)
+	)?.block;
+};
+
+function showSideways(list: HTMLElement, element: Element): void {
+	const { left, right } = list.getBoundingClientRect();
+	const box = element.getBoundingClientRect();
+	if (box.right > right) list.scrollLeft += box.right - right;
+	else if (box.left < left) list.scrollLeft += box.left - left;
+}
+
+function focusPlace(list: HTMLElement, target: HTMLElement): void {
+	const inGrid = jumpMode(view.value, layout.value) === "grid";
+	const place = inGrid ? firstBlockAt(list, target) : target;
+	const control = place?.querySelector<HTMLElement>(".cover");
+	if (!place || !control) {
+		target.tabIndex = -1;
+		target.focus({ preventScroll: true });
+		return;
+	}
+	control.focus({ preventScroll: true });
+	if (inGrid) showSideways(list, place);
+}
+
 export function jumpTo(label: string): void {
 	if (!list) return;
 	const mode = jumpMode(view.value, layout.value);
 	const toNowLine = mode === "grid" && label === "Now";
-	const target = list.querySelector(
+	const target = list.querySelector<HTMLElement>(
 		toNowLine ? "[data-now]" : `[data-j="${label}"]`,
 	);
 	if (!target) return;
@@ -79,4 +113,5 @@ export function jumpTo(label: string): void {
 	}
 	jumpedTo = positionOf(list);
 	setJumpSpy(label);
+	focusPlace(list, target);
 }

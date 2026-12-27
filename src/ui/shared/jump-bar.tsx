@@ -24,12 +24,18 @@ function reveal(bar: HTMLElement, button: Element | null): void {
 	} else {
 		// The neighbours stay in sight too, so a mouse without sideways scrolling can reach every label.
 		const box = bar.getBoundingClientRect();
-		const before = previous.getBoundingClientRect().left - box.left;
-		const end =
+		const own = button.getBoundingClientRect();
+		const start = previous.getBoundingClientRect().left;
+		const end = next.getBoundingClientRect().right;
+		const limit =
 			box.right - Number.parseFloat(getComputedStyle(bar).paddingRight);
-		const after = next.getBoundingClientRect().right - end;
-		if (after > 0) bar.scrollLeft += after;
-		else if (before < 0) bar.scrollLeft += before;
+		if (end - start > limit - box.left) {
+			bar.scrollLeft += (own.left + own.right - box.left - limit) / 2;
+		} else if (end > limit) {
+			bar.scrollLeft += end - limit;
+		} else if (start < box.left) {
+			bar.scrollLeft += start - box.left;
+		}
 	}
 }
 
@@ -60,7 +66,15 @@ export function JumpBar() {
 	}, [shown]);
 
 	return (
-		<nav ref={bar} aria-label="Jump to a time" class="jump-bar no-scrollbar">
+		<nav
+			ref={bar}
+			aria-label="Jump to a time"
+			class="jump-bar no-scrollbar"
+			onWheel={({ currentTarget, deltaX, deltaY, shiftKey }) => {
+				// With Shift, or on a trackpad, the browser already scrolls sideways.
+				if (deltaX === 0 && !shiftKey) currentTarget.scrollLeft += deltaY;
+			}}
+		>
 			{labels.map((label) => (
 				<button
 					key={label}
