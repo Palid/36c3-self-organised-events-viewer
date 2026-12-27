@@ -9,6 +9,7 @@ import {
 	activeFieldState,
 	availableFields,
 	DEFAULT_FIELDS,
+	FIELDS,
 	fieldByKey,
 	toggleField,
 } from "../core/fields";
@@ -25,6 +26,7 @@ import {
 	type Sort,
 	widenFilters,
 } from "../core/query";
+import { filtersDirty } from "../core/summaries";
 import { statusOf } from "../core/time";
 import { layoutTimeline, type Timeline, timelineRooms } from "../core/timeline";
 import type {
@@ -87,6 +89,24 @@ export const available: ReadonlySignal<FieldDef[]> = computed(() =>
 export const activeFields: ReadonlySignal<FieldState> = computed(() =>
 	activeFieldState(fields.value, available.value),
 );
+export const activeFilters: ReadonlySignal<Filters> = computed(() =>
+	FIELDS.filter(
+		(f) => f.values && !activeFields.value.filter.includes(f.key),
+	).reduce((narrowed, f) => clearFilter(narrowed, f.key), filters.value),
+);
+export const filtersMoved: ReadonlySignal<boolean> = computed(() => {
+	const keys = activeFields.value.filter;
+	const byLanguage = keys.some(
+		(key) => fieldByKey(key).ownSection === "languages",
+	);
+	// Without the Language filter every language is on, which differs from the default but leaves nothing to reset.
+	return filtersDirty(
+		byLanguage
+			? activeFilters.value
+			: { ...activeFilters.value, languages: DEFAULT_FILTERS.languages },
+		keys,
+	);
+});
 export const daySessions: ReadonlySignal<Session[]> = computed(() =>
 	sessions.value.filter((s) => s.day === day.value),
 );
@@ -100,12 +120,12 @@ export const query: ReadonlySignal<QueryResult> = computed(() =>
 		text: searchText.value,
 		searchFields: activeFields.value.search,
 		allFields: available.value.map((f) => f.key),
-		filters: filters.value,
+		filters: activeFilters.value,
 		...(savedOnly.value && { savedOnly: saved.value }),
 	}),
 );
 export const countPool: ReadonlySignal<Session[]> = computed(() =>
-	filters.value.showFinished
+	activeFilters.value.showFinished
 		? daySessions.value
 		: daySessions.value.filter((s) => statusOf(s, now.value) !== "over"),
 );
@@ -122,7 +142,7 @@ export const tableGroups: ReadonlySignal<Group[]> = computed(() =>
 	groupForTable(query.value.visible, now.value, activeSort.value),
 );
 export const planRooms: ReadonlySignal<string[]> = computed(() =>
-	timelineRooms(filters.value.facets.room ?? []),
+	timelineRooms(activeFilters.value.facets.room ?? []),
 );
 export const timeline: ReadonlySignal<Timeline> = computed(() =>
 	layoutTimeline(daySessions.value, planRooms.value),
@@ -262,12 +282,8 @@ export function toggleFieldUse(use: keyof FieldState, key: string): void {
 			...fields.value,
 			[use]: [...toggleField(active, use, key)[use], ...inactive],
 		};
-		if (use !== "filter") return;
-		if (active.filter.includes(key)) {
-			filters.value = clearFilter(filters.value, key);
-		} else if (!fieldByKey(key).ownSection) {
-			openFacet.value = key;
-		}
+		const switchedOn = use === "filter" && !active.filter.includes(key);
+		if (switchedOn && !fieldByKey(key).ownSection) openFacet.value = key;
 	});
 }
 
