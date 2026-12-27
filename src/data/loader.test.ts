@@ -15,6 +15,7 @@ import { dataStatus, schedule } from "../state/store";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
+const LIMIT = 55 * SECOND;
 const START = new Date("2026-12-27T11:05:00Z");
 
 const payload = sample as Payload;
@@ -133,6 +134,9 @@ const pass = async (ms: number) => {
 	jest.advanceTimersByTime(ms);
 	await settle();
 };
+const passChecks = async () => {
+	for (const pause of [5, 15, 40]) await pass(pause * SECOND);
+};
 const start = async (first: Reply) => {
 	reply = first;
 	loader.startData();
@@ -209,7 +213,10 @@ describe("startData", () => {
 	it("loads the sessions on the first visit and keeps a copy", async () => {
 		await start(good('"a"'));
 		expect(fetching.mock.calls).toEqual([
-			["/api/sessions", { cache: "no-cache", signal: expect.any(AbortSignal) }],
+			[
+				"/api/sessions",
+				{ cache: "no-cache", headers: {}, signal: expect.any(AbortSignal) },
+			],
 		]);
 		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
 		expect(dataStatus.value).toEqual({
@@ -367,7 +374,7 @@ describe("an answer older than the data on screen", () => {
 		await refresh(offline);
 		await pass(10 * MINUTE + 1);
 		await refreshLater(older(20 * MINUTE));
-		await pass(5 * SECOND);
+		await passChecks();
 		expect(dataStatus.value).toEqual({
 			phase: "ready",
 			dataAt: START,
@@ -400,13 +407,13 @@ describe("an answer older than the data on screen", () => {
 		expect(schedule.value?.skipped).toEqual(partial.skipped);
 	});
 
-	it("clears the problem when the second one is older too", async () => {
+	it("clears the problem when all of them are older", async () => {
 		await start(good('"a"'));
 		const status = dataStatus.value;
 		await refresh(offline);
 		await refreshLater(older(20 * MINUTE));
-		await pass(5 * SECOND);
-		expect(fetching).toHaveBeenCalledTimes(4);
+		await passChecks();
+		expect(fetching).toHaveBeenCalledTimes(6);
 		expect(dataStatus.value).toEqual(status);
 	});
 });
@@ -429,9 +436,9 @@ describe("a stalled connection", () => {
 		],
 	];
 
-	it.each(STALLS)("%s is a failure after 30 seconds", async (_, stalled) => {
+	it.each(STALLS)("%s is a failure after 55 seconds", async (_, stalled) => {
 		await start(stalled);
-		await pass(30 * SECOND - 1);
+		await pass(LIMIT - 1);
 		expect(dataStatus.value.phase).toBe("loading");
 		await pass(1);
 		expect(dataStatus.value).toEqual({
@@ -451,7 +458,7 @@ describe("a stalled connection", () => {
 		await start(good('"a"'));
 		const before = schedule.value;
 		await refreshLater(untilAborted);
-		await pass(30 * SECOND);
+		await pass(LIMIT);
 		expect(schedule.value).toBe(before);
 		expect(dataStatus.value).toEqual({
 			phase: "ready",
@@ -480,15 +487,15 @@ describe("a slow download", () => {
 			}, 20 * SECOND);
 		});
 
-	it("may take longer than 30 seconds while data keeps arriving", async () => {
+	it("may take longer than 55 seconds while data keeps arriving", async () => {
 		await start(slow);
 		await pass(20 * SECOND);
 		for (const piece of [0, 1, 2]) {
-			await pass(30 * SECOND - 1);
+			await pass(LIMIT - 1);
 			body.enqueue(bytes.slice(piece * third, (piece + 1) * third));
 			await settle();
 		}
-		await pass(30 * SECOND - 1);
+		await pass(LIMIT - 1);
 		expect(dataStatus.value.phase).toBe("loading");
 		body.close();
 		await settle();
@@ -496,12 +503,12 @@ describe("a slow download", () => {
 		expect(dataStatus.value.problem).toBeNull();
 	});
 
-	it("is a failure when it pauses for 30 seconds", async () => {
+	it("is a failure when it pauses for 55 seconds", async () => {
 		await start(slow);
 		await pass(20 * SECOND);
 		body.enqueue(bytes.slice(0, third));
 		await settle();
-		await pass(30 * SECOND - 1);
+		await pass(LIMIT - 1);
 		expect(dataStatus.value.phase).toBe("loading");
 		await pass(1);
 		expect(dataStatus.value.phase).toBe("failed");
@@ -570,107 +577,251 @@ describe("old data from the server", () => {
 		expect(dataStatus.value.problem).toBeNull();
 	});
 
-	it("is shown and checked once more after 5 seconds", async () => {
+	it("is shown while it is checked again after 5, 20 and 60 seconds", async () => {
 		await start(old);
-		expect(dataStatus.value).toEqual({
-			phase: "ready",
+		const shown = {
+			phase: "ready" as const,
 			dataAt: ago(10 * MINUTE + 1),
 			problem: null,
-		});
-		await pass(5 * SECOND - 1);
-		expect(fetching).toHaveBeenCalledTimes(1);
-		reply = good('"b"', { data: partial });
-		await pass(1);
-		expect(fetching).toHaveBeenCalledTimes(2);
-		expect(schedule.value?.skipped).toEqual(partial.skipped);
-		expect(dataStatus.value.problem).toBeNull();
-	});
-
-	it("is a failure when the second answer is old too", async () => {
-		await start(old);
-		await pass(5 * SECOND);
+		};
+		let checks = 1;
+		for (const pause of [5, 15, 40]) {
+			await pass(pause * SECOND - 1);
+			expect(fetching).toHaveBeenCalledTimes(checks);
+			expect(dataStatus.value).toEqual(shown);
+			reply = good('"a"', { age: Date.now() + 1 - shown.dataAt.getTime() });
+			await pass(1);
+			checks += 1;
+			expect(fetching).toHaveBeenCalledTimes(checks);
+		}
 		expect(dataStatus.value.phase).toBe("ready");
 		expect(dataStatus.value.problem).toBe("failed");
-		await pass(5 * SECOND);
-		expect(fetching).toHaveBeenCalledTimes(2);
+		await pass(MINUTE);
+		expect(fetching).toHaveBeenCalledTimes(4);
 	});
 
-	it("reports what went wrong with the second check", async () => {
+	it.each([1, 2, 3])(
+		"is replaced by the first fresh answer: check %i",
+		async (fresh) => {
+			await start(old);
+			const pauses = [5, 15, 40].slice(0, fresh);
+			for (const [index, pause] of pauses.entries()) {
+				if (index === fresh - 1) reply = good('"b"', { data: partial });
+				await pass(pause * SECOND);
+			}
+			expect(schedule.value?.skipped).toEqual(partial.skipped);
+			expect(dataStatus.value.problem).toBeNull();
+			await pass(MINUTE);
+			expect(fetching).toHaveBeenCalledTimes(1 + fresh);
+		},
+	);
+
+	it("is replaced by newer data that is old too", async () => {
+		await start(good('"a"', { age: 60 * MINUTE }));
+		reply = good('"b"', { data: partial, age: 30 * MINUTE });
+		await pass(5 * SECOND);
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value.dataAt).toEqual(ago(30 * MINUTE));
+	});
+
+	it("reports what goes wrong with a later check and stops", async () => {
 		await start(old);
 		reply = offline;
 		await pass(5 * SECOND);
 		expect(dataStatus.value.problem).toBe("offline");
 		expect(schedule.value).not.toBeNull();
+		await pass(MINUTE);
+		expect(fetching).toHaveBeenCalledTimes(2);
 	});
 });
 
-describe("a device clock that is wrong", () => {
+describe("the age of an answer", () => {
 	const HOUR = 60 * MINUTE;
-	const server =
-		(ahead: number, age: number, from: Reply = good('"a"')): Reply =>
-		(signal) => {
-			const { body, status, headers } = from(signal) as Response;
-			const answer = new Response(body, { status, headers });
-			const at = Math.floor((Date.now() - ahead) / SECOND) * SECOND;
-			answer.headers.set("date", new Date(at).toUTCString());
-			answer.headers.set("x-generated-at", new Date(at - age).toISOString());
-			return answer;
-		};
+	const dated =
+		(headers: Record<string, string>): Reply =>
+		() =>
+			new Response(JSON.stringify(payload), { headers });
+	const generated = (ms: number) => ago(ms).toISOString();
+	const date = (ms: number) => ago(ms).toUTCString();
+
+	it("is the Age header, although Date is when the copy was made", async () => {
+		await start(
+			dated({
+				age: "10800",
+				date: date(3 * HOUR),
+				"x-generated-at": generated(3 * HOUR),
+			}),
+		);
+		expect(dataStatus.value.dataAt).toEqual(ago(3 * HOUR));
+		await passChecks();
+		expect(fetching).toHaveBeenCalledTimes(4);
+		expect(dataStatus.value.problem).toBe("failed");
+	});
 
 	it.each([
 		["fast", HOUR],
 		["slow", -HOUR],
-	])("does not make fresh data old: %s", async (_, ahead) => {
-		await start(server(ahead, 10 * MINUTE));
-		await pass(5 * SECOND);
-		expect(fetching).toHaveBeenCalledTimes(1);
+	])(
+		"is the Age header, whatever the device clock says: %s",
+		async (_, ahead) => {
+			await start(
+				dated({
+					age: "600",
+					date: date(ahead),
+					"x-generated-at": generated(ahead + 10 * MINUTE),
+				}),
+			);
+			expect(dataStatus.value).toEqual({
+				phase: "ready",
+				dataAt: ago(10 * MINUTE),
+				problem: null,
+			});
+		},
+	);
+
+	it.each([
+		["fast", HOUR],
+		["slow", -HOUR],
+	])("is Date minus the generation time without Age: %s", async (_, ahead) => {
+		await start(
+			dated({
+				date: date(ahead),
+				"x-generated-at": generated(ahead + 10 * MINUTE),
+			}),
+		);
 		expect(dataStatus.value).toEqual({
 			phase: "ready",
-			dataAt: ago(ahead + 10 * MINUTE + 5 * SECOND),
+			dataAt: ago(10 * MINUTE),
 			problem: null,
 		});
 	});
 
-	it.each([
-		["fast", HOUR],
-		["slow", -HOUR],
-	])("does not make old data fresh: %s", async (_, ahead) => {
-		await start(server(ahead, 10 * MINUTE + 1));
-		await pass(5 * SECOND);
-		expect(fetching).toHaveBeenCalledTimes(2);
-		expect(dataStatus.value.problem).toBe("failed");
+	it("uses the device clock without a readable Date", async () => {
+		await start(
+			dated({ date: "soon", "x-generated-at": generated(10 * MINUTE) }),
+		);
+		expect(dataStatus.value.dataAt).toEqual(ago(10 * MINUTE));
 	});
 
-	it("is not used to date an answer that has no time of its own", async () => {
-		await start((signal) => {
-			const answer = server(HOUR, 0)(signal) as Response;
-			answer.headers.delete("x-generated-at");
-			return answer;
+	it("is never negative", async () => {
+		await start(dated({ "x-generated-at": generated(-HOUR) }));
+		expect(dataStatus.value.dataAt).toEqual(START);
+	});
+
+	it("is nothing when only Date is known", async () => {
+		await start(dated({ date: date(HOUR) }));
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: START,
+			problem: null,
 		});
-		expect(dataStatus.value.dataAt).toEqual(ago(HOUR));
+	});
+});
+
+describe("an unchanged answer", () => {
+	const unchanged =
+		(headers: Record<string, string> = {}): Reply =>
+		() =>
+			new Response(null, { status: 304, headers });
+	const sentTag = () => {
+		const [, options] = fetching.mock.lastCall as [string, RequestInit];
+		return new Headers(options.headers).get("if-none-match");
+	};
+
+	it("is asked for with the tag exactly as it came", async () => {
+		await start(good('W/"a"'));
+		await refresh(unchanged());
+		expect(sentTag()).toBe('W/"a"');
+	});
+
+	it("is asked for with the tag of the stored copy", async () => {
+		keepCopy('W/"a"', 30 * MINUTE);
+		await start(unchanged({ age: "60" }));
+		expect(sentTag()).toBe('W/"a"');
+		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: ago(MINUTE),
+			problem: null,
+		});
+		expect(confirmedTime()).toBe(ago(MINUTE).toISOString());
+	});
+
+	it("is asked for even when showing the copy starts the refresh", async () => {
+		keepCopy('"a"', 30 * MINUTE);
+		const stop = schedule.subscribe((value) => {
+			if (value !== null) loader.refreshData();
+		});
+		await start(unchanged());
+		stop();
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(sentTag()).toBe('"a"');
+	});
+
+	it("confirms the data without a generation time and clears the notice", async () => {
+		await start(good('"a"'));
+		const before = schedule.value;
+		await pass(15 * MINUTE);
+		await refresh(offline);
+		await refresh(
+			unchanged({ age: "7", date: START.toUTCString(), etag: '"a"' }),
+		);
+		expect(schedule.value).toBe(before);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: ago(7 * SECOND),
+			problem: null,
+		});
+		expect(confirmedTime()).toBe(ago(7 * SECOND).toISOString());
+		expect(keptTime()).toBe(START.toISOString());
+	});
+
+	it("is checked again when it is old", async () => {
+		await start(good('"a"', { age: 30 * MINUTE }));
+		reply = unchanged({ age: "2000" });
+		await passChecks();
+		expect(fetching).toHaveBeenCalledTimes(4);
+		expect(dataStatus.value.problem).toBe("failed");
+		await refresh(unchanged({ age: "0" }));
 		expect(dataStatus.value.problem).toBeNull();
 	});
 
-	it("is used when the answer has an unreadable date", async () => {
-		await start((signal) => {
-			const answer = server(HOUR, 0)(signal) as Response;
-			answer.headers.set("date", "soon");
-			return answer;
-		});
-		await pass(5 * SECOND);
-		expect(fetching).toHaveBeenCalledTimes(2);
+	it.each([
+		['"a"', 'W/"a"'],
+		['W/"a"', '"a"'],
+	])("may come whole, tagged %s and then %s", async (first, second) => {
+		await start(good(first));
+		const before = schedule.value;
+		await pass(MINUTE);
+		await refresh(good(second));
+		expect(schedule.value).toBe(before);
+		expect(keptEtag()).toBe(first);
+		expect(keptTime()).toBe(START.toISOString());
+		expect(confirmedTime()).toBe(ago(0).toISOString());
 	});
 
-	it("does not reload a challenged page with fresh data", async () => {
-		await start(server(HOUR, 0));
-		await refresh(server(HOUR, 0, challenge));
-		await pass(10 * MINUTE);
-		await refresh(server(HOUR, 0, challenge));
-		await show("visible");
-		expect(reload).not.toHaveBeenCalled();
-		await pass(1);
-		await show("visible");
-		expect(reload).toHaveBeenCalledTimes(1);
+	it("is a failure when there is nothing it could confirm", async () => {
+		await start(unchanged());
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem: "failed",
+		});
+	});
+});
+
+describe("a device clock that has been set back", () => {
+	it("does not keep newer data out", async () => {
+		keepCopy('"a"', -60 * MINUTE);
+		await start(good('"b"', { data: partial, age: MINUTE }));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value.dataAt).toEqual(ago(MINUTE));
+	});
+
+	it("keeps the data when its time is exactly now", async () => {
+		keepCopy('"a"', 0);
+		await start(good('"b"', { data: partial, age: MINUTE }));
+		expect(schedule.value?.skipped).toEqual([]);
 	});
 });
 

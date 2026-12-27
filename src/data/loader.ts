@@ -6,32 +6,45 @@ import { confirmLastGood, readLastGood, writeLastGood } from "./last-good";
 
 const REFRESH_EVERY = 5 * 60_000;
 const RETRY_ON_RETURN_AFTER = 60_000;
-const GIVE_UP_AFTER = 30_000;
+const GIVE_UP_AFTER = 55_000;
 const OLD_AFTER = 10 * 60_000;
-const SECOND_CHECK_AFTER = 5_000;
+// Pauses between checks, so about 5, 20 and 60 seconds after an old answer.
+const CHECK_AGAIN_AFTER = [5_000, 15_000, 40_000];
 const RELOAD_AT_MOST_EVERY = 10 * 60_000;
 const RELOAD_KEY = "sessions-reload-at";
 
-interface Answer {
+interface Content {
 	body: string;
 	schedule: Schedule;
 	etag: string;
+}
+
+interface Answer {
+	content: Content | null;
 	dataAt: Date;
 	answeredAt: number;
 }
 
-let appliedEtag: string | null = null;
+let appliedEtag = "";
 let lastAttempt = 0;
-// The device clock can be wrong, so ages are measured with the server's.
-let deviceAhead = 0;
 let running: Promise<void> | null = null;
 
 const isOld = (dataAt: Date | null, at: number): boolean =>
 	at - Number(dataAt) > OLD_AFTER;
 
-function timeFrom(headers: Headers, name: string, fallback: number): number {
-	const time = Date.parse(String(headers.get(name)));
-	return Number.isNaN(time) ? fallback : time;
+// The CDN turns "x" into W/"x" when it compresses the answer.
+const withoutWeakMark = (etag: string): string =>
+	etag.startsWith("W/") ? etag.slice(2) : etag;
+
+function ageOf(headers: Headers, at: number): number {
+	const time = (name: string) => Date.parse(String(headers.get(name)));
+	// Behind the CDN only Age is reliable: Date can be the time the copy was made, and a 304 has no X-Generated-At.
+	const age = Number.parseInt(String(headers.get("age")), 10);
+	if (!Number.isNaN(age)) return age * 1000;
+	const generatedAt = time("x-generated-at");
+	if (Number.isNaN(generatedAt)) return 0;
+	const date = time("date");
+	return Math.max((Number.isNaN(date) ? at : date) - generatedAt, 0);
 }
 
 async function readBody(
@@ -59,15 +72,18 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 	waitForData();
 	let response: Response;
 	let answeredAt: number;
+	let dataAt: Date;
 	let body: string;
 	try {
 		response = await fetch("/api/sessions", {
 			cache: "no-cache",
+			// Sent by the app, because then every browser passes the 304 on as it came.
+			headers: appliedEtag === "" ? {} : { "If-None-Match": appliedEtag },
 			signal: limit.signal,
 		});
 		waitForData();
-		answeredAt = timeFrom(response.headers, "date", Date.now());
-		deviceAhead = Date.now() - answeredAt;
+		answeredAt = Date.now();
+		dataAt = new Date(answeredAt - ageOf(response.headers, answeredAt));
 		// The connection can also drop here, halfway through the body.
 		body = await readBody(response, waitForData);
 	} catch {
@@ -76,6 +92,9 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 	const { headers } = response;
 	if (response.status === 429 || headers.has("x-vercel-mitigated")) {
 		return "challenged";
+	}
+	if (response.status === 304 && appliedEtag !== "") {
+		return { content: null, dataAt, answeredAt };
 	}
 	if (!response.ok) return "failed";
 
@@ -87,33 +106,32 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 		return "challenged";
 	}
 	if (!isPayload(payload)) return "invalid";
+	const etag = headers.get("etag") ?? "";
+	if (etag !== "" && withoutWeakMark(etag) === withoutWeakMark(appliedEtag)) {
+		return { content: null, dataAt, answeredAt };
+	}
 	try {
-		return {
-			body,
-			schedule: reviveSchedule(payload),
-			etag: headers.get("etag") ?? "",
-			dataAt: new Date(timeFrom(headers, "x-generated-at", answeredAt)),
-			answeredAt,
-		};
+		const content = { body, schedule: reviveSchedule(payload), etag };
+		return { content, dataAt, answeredAt };
 	} catch {
 		return "invalid";
 	}
 }
 
-function apply(answer: Answer): void {
-	const { body, etag, dataAt } = answer;
-	// Another location of the CDN can still hold an older copy than the one shown.
-	if (dataAt.getTime() < Number(dataStatus.value.dataAt)) return;
+function apply({ content, dataAt, answeredAt }: Answer): void {
+	const shownAt = Number(dataStatus.value.dataAt);
+	// Another location of the CDN can still hold an older copy than the one shown. A shown time in the future comes from a device clock that has been set back since.
+	if (dataAt.getTime() < shownAt && shownAt <= answeredAt) return;
 	batch(() => {
-		if (etag === "" || etag !== appliedEtag) {
-			schedule.value = answer.schedule;
-			appliedEtag = etag;
+		if (content !== null) {
+			schedule.value = content.schedule;
+			appliedEtag = content.etag;
 			// Not awaited: slow storage must not hold up the next refresh.
-			writeLastGood(body, etag, dataAt);
+			writeLastGood(content.body, content.etag, dataAt);
 		}
 		dataStatus.value = { ...dataStatus.value, phase: "ready", dataAt };
 	});
-	confirmLastGood(etag, dataAt);
+	confirmLastGood(appliedEtag, dataAt);
 }
 
 function report(problem: DataProblem | null): void {
@@ -124,19 +142,22 @@ function report(problem: DataProblem | null): void {
 	};
 }
 
+async function check([pause, ...later]: number[]): Promise<DataProblem | null> {
+	const answer = await fetchSessions();
+	if (typeof answer === "string") return answer;
+	apply(answer);
+	const { dataAt, answeredAt } = answer;
+	if (pause !== undefined && isOld(dataAt, answeredAt)) {
+		// The CDN answers with its old copy first and fetches a new one meanwhile.
+		await new Promise((resolve) => setTimeout(resolve, pause));
+		return check(later);
+	}
+	return isOld(dataStatus.value.dataAt, answeredAt) ? "failed" : null;
+}
+
 async function refresh(): Promise<void> {
 	lastAttempt = Date.now();
-	let answer = await fetchSessions();
-	if (typeof answer === "string") return report(answer);
-	apply(answer);
-	if (isOld(answer.dataAt, answer.answeredAt)) {
-		// The CDN answers with its old copy first and fetches a new one meanwhile.
-		await new Promise((resolve) => setTimeout(resolve, SECOND_CHECK_AFTER));
-		answer = await fetchSessions();
-		if (typeof answer === "string") return report(answer);
-		apply(answer);
-	}
-	report(isOld(dataStatus.value.dataAt, answer.answeredAt) ? "failed" : null);
+	report(await check(CHECK_AGAIN_AFTER));
 }
 
 export function refreshData(): Promise<void> {
@@ -161,11 +182,7 @@ function mayReload(): boolean {
 function onVisibilityChange(): void {
 	if (document.visibilityState !== "visible") return;
 	const { problem, dataAt } = dataStatus.value;
-	if (
-		problem === "challenged" &&
-		isOld(dataAt, Date.now() - deviceAhead) &&
-		mayReload()
-	) {
+	if (problem === "challenged" && isOld(dataAt, Date.now()) && mayReload()) {
 		location.reload();
 	} else if (Date.now() - lastAttempt > RETRY_ON_RETURN_AFTER) {
 		refreshData();
@@ -175,6 +192,8 @@ function onVisibilityChange(): void {
 async function start(): Promise<void> {
 	const copy = await readLastGood();
 	if (copy !== null) {
+		// First, because showing the copy can already start the refresh.
+		appliedEtag = copy.etag;
 		try {
 			batch(() => {
 				schedule.value = copy.schedule;
@@ -184,7 +203,6 @@ async function start(): Promise<void> {
 					problem: null,
 				};
 			});
-			appliedEtag = copy.etag;
 		} catch (error) {
 			// The copy is only a head start; the request has to follow.
 			reportError(error);
