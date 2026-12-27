@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { activeJump, jumpLabels, jumpMode } from "../../core/jump";
 import {
 	activeSort,
@@ -12,7 +13,28 @@ import {
 } from "../../state/store";
 import { jumpTo } from "./list-scroll";
 
+function reveal(bar: HTMLElement, button: Element | null): void {
+	if (!button) return;
+	const previous = button.previousElementSibling;
+	const next = button.nextElementSibling;
+	if (!previous) {
+		bar.scrollLeft = 0;
+	} else if (!next) {
+		bar.scrollLeft = bar.scrollWidth;
+	} else {
+		// The neighbours stay in sight too, so a mouse without sideways scrolling can reach every label.
+		const box = bar.getBoundingClientRect();
+		const before = previous.getBoundingClientRect().left - box.left;
+		const end =
+			box.right - Number.parseFloat(getComputedStyle(bar).paddingRight);
+		const after = next.getBoundingClientRect().right - end;
+		if (after > 0) bar.scrollLeft += after;
+		else if (before < 0) bar.scrollLeft += before;
+	}
+}
+
 export function JumpBar() {
+	const bar = useRef<HTMLElement>(null);
 	const onPhone = layout.value === "phone";
 	const labels = jumpLabels(jumpMode(view.value, layout.value), {
 		listGroups: listGroups.value,
@@ -25,8 +47,20 @@ export function JumpBar() {
 		sort: activeSort.value,
 	});
 	const active = activeJump(labels, jumpSpy.value);
+	const shown = `${active} ${labels.join()}`;
+
+	useLayoutEffect(() => {
+		const element = bar.current;
+		if (!element) return;
+		const observer = new ResizeObserver(() =>
+			reveal(element, element.querySelector('[aria-pressed="true"]')),
+		);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [shown]);
+
 	return (
-		<nav aria-label="Jump to a time" class="jump-bar no-scrollbar">
+		<nav ref={bar} aria-label="Jump to a time" class="jump-bar no-scrollbar">
 			{labels.map((label) => (
 				<button
 					key={label}
@@ -34,6 +68,12 @@ export function JumpBar() {
 					class={`jump-bar__button${onPhone ? "" : " hoverable"}`}
 					aria-pressed={label === active}
 					onClick={() => jumpTo(label)}
+					onFocus={({ currentTarget }) => {
+						// Moving the bar under a pressed pointer would lose the click.
+						if (bar.current && currentTarget.matches(":focus-visible")) {
+							reveal(bar.current, currentTarget);
+						}
+					}}
 				>
 					{label}
 				</button>

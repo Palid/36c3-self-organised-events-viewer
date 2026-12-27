@@ -29,6 +29,8 @@
 		align-items: center;
 		gap: 4px;
 		min-height: 44px;
-		padding: 0;
+		padding: 0 24px 0 0;
+		/* A hard edge can cut "23:00" to "23", which reads as a whole label. */
+		mask-image: linear-gradient(to left, transparent, #000 24px);
 	}
 }
