@@ -28,6 +28,7 @@ html {
 @media (prefers-color-scheme: dark) {
 	html:not([data-theme]) {
 		background: #0b1709;
+		color: #eef5e9;
 	}
 }
 

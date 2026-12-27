@@ -52,8 +52,11 @@
 	font-size: 1.0625rem;
 }
 
-.toolbar__input:focus-visible {
-	outline: 0;
+/* Without :has() the ring above is missing, so the field keeps its own. */
+@supports selector(:has(*)) {
+	.toolbar__input:focus-visible {
+		outline: 0;
+	}
 }
 
 .toolbar__clear {

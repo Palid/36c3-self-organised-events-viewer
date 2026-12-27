@@ -2,6 +2,8 @@
 
 A web app to search, filter and save the sessions of the 40th Chaos Communication Congress (40C3), on desktop and phone. It is a Preact single-page app, built with Bun and hosted on Vercel at <https://ccc.papie.sh/>. The earlier Next.js version is under the git tag `2026-old`.
 
+It works in these browsers and newer ones: Safari and iOS 16.4, Chrome and Edge 111, Firefox 115.
+
 ## Run it
 
 You need Bun 1.4.4.

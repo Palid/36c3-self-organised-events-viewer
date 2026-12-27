@@ -40,6 +40,7 @@
 		min-height: 44px;
 		padding: 0 24px 0 0;
 		/* A hard edge can cut "23:00" to "23", which reads as a whole label. */
+		-webkit-mask-image: linear-gradient(to left, transparent, #000 24px);
 		mask-image: linear-gradient(to left, transparent, #000 24px);
 	}
 }

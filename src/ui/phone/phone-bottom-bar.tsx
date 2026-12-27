@@ -34,6 +34,8 @@ export function PhoneBottomBar() {
 	return (
 		<search
 			ref={bar}
+			// biome-ignore lint/a11y/noRedundantRoles: browsers that do not know the element take the landmark from the role
+			role="search"
 			class="phone-bottom-bar"
 			style={{ "--covered": `${covered}px` }}
 		>

@@ -151,8 +151,13 @@ export function TableView() {
 		({ index }) => index === day.value,
 	);
 
+	const isShort = columns.map(({ key }) => key).join() === "date,title";
+
 	return (
-		<div ref={container} class="table-view__frame">
+		<div
+			ref={container}
+			class={`table-view__frame${isShort ? " is-short" : ""}`}
+		>
 			<table
 				class="table-view"
 				style={{ minWidth: `${tableMinWidth(columns) / DEFAULT_TEXT_SIZE}rem` }}

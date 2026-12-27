@@ -245,6 +245,18 @@
 	font-weight: 700;
 }
 
+/* Without subgrid the title sits in the second row itself; its ::after still covers the block. */
+@supports not (grid-template-rows: subgrid) {
+	.plan-block__title {
+		grid-area: 2 / 1;
+	}
+
+	.plan-block__title,
+	.plan-block__title button {
+		display: block;
+	}
+}
+
 .plan-block__title span {
 	grid-row: 2;
 	scroll-margin-top: calc(var(--names-height) + 1.5rem);

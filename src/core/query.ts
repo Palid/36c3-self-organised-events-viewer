@@ -195,10 +195,13 @@ export const groupForList = (
 			more: fold ? live.length - first : 0,
 		});
 	}
-	const upcoming = Map.groupBy(
-		sorted.filter((s) => statusOf(s, now) === "upcoming"),
-		(s) => s.start.getTime(),
-	);
+	const upcoming = new Map<number, Session[]>();
+	for (const s of sorted.filter((s) => statusOf(s, now) === "upcoming")) {
+		const time = s.start.getTime();
+		const list = upcoming.get(time);
+		if (list) list.push(s);
+		else upcoming.set(time, [s]);
+	}
 	for (const [time, list] of upcoming) {
 		const date = new Date(time);
 		groups.push({
