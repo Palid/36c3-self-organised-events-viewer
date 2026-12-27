@@ -43,6 +43,8 @@ export function returnFocus(
 		return;
 	}
 	control.focus();
+	// WebKit does not always scroll to a control that gets the focus while a dialog closes.
+	control.scrollIntoView({ block: "nearest" });
 }
 
 export function useModal(

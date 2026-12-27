@@ -20,6 +20,10 @@ export function FieldsPanel() {
 	return layout.value === "desktop" ? <DesktopPanel /> : <PhonePanel />;
 }
 
+// Stands in for the phone's button when the window grew while the panel was open.
+const editButton = () =>
+	document.querySelector<HTMLElement>(".sidebar__action[aria-expanded]");
+
 function DesktopPanel() {
 	const ref = useRef<HTMLDialogElement>(null);
 	useLayoutEffect(() => {
@@ -43,7 +47,7 @@ function DesktopPanel() {
 			const focused = document.activeElement;
 			// WebKit leaves the focus in the closed dialog. Focus that has already moved on stays where the visitor put it.
 			if (focused === document.body || dialog?.contains(focused)) {
-				returnFocus(opener);
+				returnFocus(opener, editButton);
 			}
 		};
 	}, []);

@@ -10,6 +10,7 @@ import { setListElement } from "../shared/list-scroll";
 import { LoadingScreen } from "../shared/loading-screen";
 import { ResultStatus } from "../shared/result-status";
 import { SkippedDialog } from "../shared/skipped-dialog";
+import { useFocusAcrossLayouts } from "../shared/use-focus-across-layouts";
 import { PhoneBottomBar } from "./phone-bottom-bar";
 import { PhoneCondensed } from "./phone-condensed";
 import { PhoneDetails } from "./phone-details";
@@ -45,6 +46,7 @@ export function PhoneShell() {
 	const Sessions = VIEWS[view.value];
 	const noticeScrolls = useMedia(LOW);
 	const headerScrolls = useMedia(VERY_LOW);
+	useFocusAcrossLayouts(`${noticeScrolls} ${headerScrolls}`);
 	return (
 		<div class="phone-shell">
 			{!headerScrolls && <PhoneHeader />}
