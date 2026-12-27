@@ -38,6 +38,20 @@ button {
 	}
 }
 
+/* Touch has no hover, so the same fill shows the press. A star inside a row is not a press on the row. */
+@media (hover: none) {
+	.hoverable:where(:not(.plane, :has(.star-button:active))):active,
+	:where(
+		.phone-list__more,
+		.phone-view-bar__open,
+		.phone-view-bar__choice,
+		.phone-bottom-bar__filters,
+		a:not(.button-main)
+	):active {
+		background: var(--hover);
+	}
+}
+
 .toggle[aria-pressed="true"] {
 	--muted: var(--near-black);
 	background: var(--green);

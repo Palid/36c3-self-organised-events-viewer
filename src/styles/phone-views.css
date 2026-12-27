@@ -260,6 +260,13 @@
 	border-left: 0;
 }
 
+/* The ring that a block of the desktop Fahrplan has under the pointer. */
+@media (hover: none) {
+	.phone-plan__card:active:not(:has(.star-button:active)) .phone-plan__body {
+		box-shadow: inset 0 0 0 2px var(--ink);
+	}
+}
+
 .phone-plan__title {
 	font-size: 1.0625rem;
 	line-height: 1.25;

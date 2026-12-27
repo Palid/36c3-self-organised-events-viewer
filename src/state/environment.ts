@@ -8,6 +8,8 @@ function follow(query: string, apply: (matches: boolean) => void): void {
 }
 
 export function startEnvironment(): void {
+	// Safari on iOS gives a pressed control its :active style only on a page that listens for touches.
+	document.addEventListener("touchstart", () => {}, { passive: true });
 	follow("(min-width: 1080px)", (wide) => {
 		layout.value = wide ? "desktop" : "phone";
 	});

@@ -23,6 +23,8 @@ html {
 	font-family: var(--font-text);
 	font-size: var(--size-text);
 	line-height: 1.4;
+	/* The browser fades its own box out over whatever the tap has opened. */
+	-webkit-tap-highlight-color: transparent;
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
 }

@@ -781,3 +781,107 @@ test.describe("Back", () => {
 		await expect(talkButton(page)).toBeFocused();
 	});
 });
+
+test.describe("a tap", () => {
+	test.skip(
+		({ browserName }) => browserName !== "chromium",
+		"only Chromium shows its tap highlight and takes a held touch here",
+	);
+	test.use({ isMobile: true });
+
+	const ringed = (page: Page) =>
+		page.evaluate(
+			() =>
+				[...document.querySelectorAll("*")].filter((element) =>
+					[null, "::after"].some(
+						(part) => getComputedStyle(element, part).outlineStyle !== "none",
+					),
+				).length,
+		);
+
+	const tapColours = (scope: Locator) =>
+		scope
+			.locator("a, button, input, label, summary")
+			.evaluateAll((controls) => [
+				...new Set(
+					controls.map((control) =>
+						getComputedStyle(control).getPropertyValue(
+							"-webkit-tap-highlight-color",
+						),
+					),
+				),
+			]);
+
+	test("leaves no highlight of the browser on the next screen", async ({
+		page,
+	}) => {
+		await start(page);
+		const none = ["rgba(0, 0, 0, 0)"];
+		expect(await tapColours(page.locator("body"))).toEqual(none);
+
+		await filtersButton(page).tap();
+		expect(await tapColours(filtersSheet(page))).toEqual(none);
+		await showButton(page).tap();
+
+		await talkButton(page).tap();
+		expect(await tapColours(details(page))).toEqual(none);
+	});
+
+	test("draws no focus ring, and a key press does", async ({ page }) => {
+		await start(page);
+		const next = details(page)
+			.getByRole("button", { name: NEXT_IN_HALL })
+			.first();
+		const title = details(page).getByRole("heading", { level: 2 });
+
+		await talkButton(page).tap();
+		await holdsFocus(details(page));
+		expect(await ringed(page)).toBe(0);
+		await next.tap();
+		await expect(title).toBeFocused();
+		expect(await ringed(page)).toBe(0);
+		await details(page).getByRole("button", { name: "All sessions" }).tap();
+		await expect(talkButton(page)).toBeFocused();
+		expect(await ringed(page)).toBe(0);
+
+		await page.keyboard.press("Enter");
+		await next.press("Enter");
+		await expect(title).toBeFocused();
+		await expect(title).toHaveCSS("outline-style", "solid");
+	});
+
+	test("fills the card while the finger is down", async ({ page }) => {
+		await start(page, "&theme=light");
+		const card = rows(page).filter({ has: anywhere(page, TALK) });
+		const fill = "rgb(235, 243, 227)";
+		const none = "rgba(0, 0, 0, 0)";
+		const session = await page.context().newCDPSession(page);
+		// Long enough to look at the pressed control, and short of a long press.
+		const press = async (control: Locator) => {
+			await control.scrollIntoViewIfNeeded();
+			const box = await control.boundingBox();
+			if (box === null) throw new Error("The control has no box");
+			return session.send("Input.synthesizeTapGesture", {
+				x: box.x + box.width / 2,
+				y: box.y + box.height / 2,
+				duration: 400,
+				gestureSourceType: "touch",
+			});
+		};
+
+		const whilePressed = async (control: string, colour: string) => {
+			await card.locator(`${control}:active`).waitFor();
+			await expect(card).toHaveCSS("background-color", colour);
+		};
+
+		await expect(card).toHaveCSS("background-color", none);
+		await Promise.all([press(talkButton(page)), whilePressed(".cover", fill)]);
+		await expect(details(page)).toBeVisible();
+		await expect(card).toHaveCSS("background-color", none);
+		await page.goBack();
+
+		const star = card.getByRole("button", { name: `Save: ${TALK}` });
+		await Promise.all([press(star), whilePressed(".star-button", none)]);
+		await expect(star).toHaveAttribute("aria-pressed", "true");
+	});
+});
