@@ -1,6 +1,6 @@
 import { feature } from "bun:bundle";
 import { render } from "preact";
-import { App } from "./app.tsx";
+import { App } from "./app";
 
 if (feature("DEBUG")) {
 	document.documentElement.dataset.build = "debug";

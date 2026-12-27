@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { GET } from "../api/sessions.ts";
+import { GET } from "../api/sessions";
 import index from "../index.html";
 
 const { values } = parseArgs({

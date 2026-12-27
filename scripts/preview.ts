@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { GET } from "../api/sessions.ts";
+import { GET } from "../api/sessions";
 
 const { values } = parseArgs({
 	options: {
@@ -24,7 +24,9 @@ const server = Bun.serve({
 	async fetch(request) {
 		const path = new URL(request.url).pathname;
 		const file = Bun.file(join(dir, path));
-		return new Response((await file.exists()) ? file : index);
+		if (await file.exists()) return new Response(file);
+		if (path.startsWith("/assets/")) return new Response(null, { status: 404 });
+		return new Response(index);
 	},
 });
 console.log(server.url.href);

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import {
 	assertDebugSentinel,
 	assertNoDebugSentinel,
-} from "./check-debug-sentinel.ts";
+} from "./check-debug-sentinel";
 
 const ENTRY = `import { feature } from "bun:bundle";
 
