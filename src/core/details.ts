@@ -1,13 +1,7 @@
 import { detailOf, TYPE_LABEL } from "./fields";
 import { languageName } from "./languages";
 import { nextInRoom, overlapsWith } from "./query";
-import {
-	endOf,
-	formatSpan,
-	formatTime,
-	minutesBetween,
-	statusOf,
-} from "./time";
+import { endOf, formatSpan, formatTime, minutesUntil, statusOf } from "./time";
 import type { FieldDef, Session } from "./types";
 
 export const typeName = (s: Session): string =>
@@ -24,8 +18,8 @@ export const stateLabel = (s: Session, now: Date): string => {
 	const status = statusOf(s, now);
 	if (status === "over") return "Finished";
 	return status === "live"
-		? `${formatSpan(minutesBetween(now, endOf(s)))} left`
-		: `Starts in ${formatSpan(minutesBetween(now, s.start))}`;
+		? `${formatSpan(minutesUntil(endOf(s), now))} left`
+		: `Starts in ${formatSpan(minutesUntil(s.start, now))}`;
 };
 
 export const languagesLabel = (s: Session): string =>

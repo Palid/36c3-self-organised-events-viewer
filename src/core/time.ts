@@ -22,6 +22,9 @@ export const endOf = (s: Session): Date =>
 export const minutesBetween = (from: Date, to: Date): number =>
 	Math.round((to.getTime() - from.getTime()) / 60_000);
 
+export const minutesUntil = (date: Date, now: Date): number =>
+	Math.max(1, minutesBetween(now, date));
+
 export const statusOf = (s: Session, now: Date): Status =>
 	endOf(s) <= now ? "over" : s.start <= now ? "live" : "upcoming";
 
@@ -35,7 +38,7 @@ export const whenLabel = (s: Session, now: Date): string => {
 	const status = statusOf(s, now);
 	if (status === "over") return `over since ${formatTime(endOf(s))}`;
 	if (status === "upcoming") return formatSpan(s.minutes);
-	const left = minutesBetween(now, endOf(s));
+	const left = minutesUntil(endOf(s), now);
 	return left > 60
 		? `until ${formatTime(endOf(s))}`
 		: `${formatSpan(left)} left`;

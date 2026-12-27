@@ -1,11 +1,5 @@
 import { fieldByKey, searchTextOf, sortValueOf } from "./fields";
-import {
-	endOf,
-	formatSpan,
-	formatTime,
-	minutesBetween,
-	statusOf,
-} from "./time";
+import { endOf, formatSpan, formatTime, minutesUntil, statusOf } from "./time";
 import type {
 	FieldContext,
 	Filters,
@@ -206,7 +200,7 @@ export const groupForList = (
 		groups.push({
 			id: String(time),
 			heading: formatTime(date),
-			note: `in ${formatSpan(minutesBetween(now, date))}`,
+			note: `in ${formatSpan(minutesUntil(date, now))}`,
 			sessions: list,
 			more: 0,
 		});

@@ -6,6 +6,7 @@ import {
 	formatTime,
 	jumpLabel,
 	minutesBetween,
+	minutesUntil,
 	progressOf,
 	statusOf,
 	whenLabel,
@@ -51,6 +52,11 @@ describe("formatting", () => {
 			minutesBetween(at("12:00"), new Date(at("12:00").getTime() + 40_000)),
 		).toBe(1);
 	});
+
+	it("counts down to one minute and no further", () => {
+		expect(minutesUntil(at("12:07"), now)).toBe(2);
+		expect(minutesUntil(new Date(now.getTime() + 20_000), now)).toBe(1);
+	});
 });
 
 describe("the state of a session", () => {
@@ -77,6 +83,11 @@ describe("the state of a session", () => {
 		expect(whenLabel(get("Glory Nails"), now)).toBe("until 18:00");
 		expect(whenLabel(get("The big lobby"), now)).toBe("1 h");
 		expect(whenLabel(get("40C3: Opening"), now)).toBe("over since 11:30");
+	});
+
+	it("shows one minute until a live session ends", () => {
+		const almostOver = new Date(at("12:40").getTime() - 20_000);
+		expect(whenLabel(s, almostOver)).toBe("1 min left");
 	});
 
 	it("names the end only when more than an hour is left", () => {

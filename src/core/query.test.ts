@@ -403,6 +403,11 @@ describe("groupForList", () => {
 		]);
 	});
 
+	it("shows one minute until sessions that are about to start", () => {
+		const soon = make("soon", { start: new Date(now.getTime() + 20_000) });
+		expect(groupForList([soon], now)[0]?.note).toBe("in 1 min");
+	});
+
 	it("names the group of live sessions", () => {
 		expect(groupForList([bare], now)).toEqual([
 			{

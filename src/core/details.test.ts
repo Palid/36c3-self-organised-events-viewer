@@ -73,6 +73,12 @@ describe("the headline", () => {
 		]);
 	});
 
+	it("shows one minute until the start and the end", () => {
+		const before = (time: string) => new Date(at(time).getTime() - 20_000);
+		expect(stateLabel(make("a"), before("12:10"))).toBe("Starts in 1 min");
+		expect(stateLabel(make("a"), before("12:50"))).toBe("1 min left");
+	});
+
 	it("names the languages", () => {
 		const label = (languages: string[]) =>
 			languagesLabel(make("a", { languages }));
