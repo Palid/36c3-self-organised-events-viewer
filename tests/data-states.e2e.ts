@@ -471,6 +471,37 @@ test.describe("with a stored copy", () => {
 		).toBeVisible();
 	});
 
+	test("stored sessions replace the failure screen when storage is slow", async ({
+		page,
+	}) => {
+		await openWithStoredCopy(page);
+		await page.addInitScript(() => {
+			const { match } = Cache.prototype;
+			const ready = new Promise((resolve) => {
+				addEventListener("storage-ready", resolve);
+			});
+			Cache.prototype.match = async function (...request) {
+				await ready;
+				return match.apply(this, request);
+			};
+		});
+		answer = cutOff;
+		await page.reload();
+		await expect(
+			page.getByRole("heading", { name: FAILED_HEAD }),
+		).toBeVisible();
+		await page.evaluate(() => dispatchEvent(new Event("storage-ready")));
+		const notice = message(page, "You are offline. Showing data from 11:40.");
+		await expect(notice).toBeVisible();
+		await expect(session(page, FIRST_TITLE)).toBeVisible();
+
+		answer = good(sample, { at: berlin("12:04") });
+		await press(notice, "Try again");
+		await expect(problems(page)).toHaveCount(0);
+		expect(exchanges.at(-1)?.response.statusCode).toBe(304);
+		await expect(session(page, FIRST_TITLE)).toBeVisible();
+	});
+
 	test("unchanged answers keep the sessions fresh for longer than 10 minutes", async ({
 		page,
 	}) => {
