@@ -99,6 +99,15 @@ describe("layoutTimeline", () => {
 		]);
 	});
 
+	it("marks the hours of Hamburg in summer time", () => {
+		const summer = {
+			...at("27T12:00", 60),
+			start: new Date("2026-07-15T12:00:00+02:00"),
+		};
+		const { marks } = layoutTimeline([summer], ["x"]);
+		expect(marks.map(({ label }) => label)).toEqual(["12:00", "12:30"]);
+	});
+
 	it("keeps short sessions tall enough to read, at any scale", () => {
 		const grid = layoutTimeline(
 			[at("27T12:10", 5), at("27T13:00", 60)],
