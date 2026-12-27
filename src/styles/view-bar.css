@@ -34,7 +34,8 @@
 
 .view-bar__controls {
 	display: flex;
-	flex: none;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: 8px;
 	padding-bottom: 8px;
 }

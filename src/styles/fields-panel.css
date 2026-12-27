@@ -20,10 +20,10 @@
 	scroll-padding-bottom: 64px;
 }
 
-/* The search bar and the view bar can each take a second row above the panel. */
+/* The search bar and the view bar can each take a second row above the panel, and more rows with larger text. */
 @media (max-width: 77rem) {
 	.is-details-open .fields-panel.is-desktop {
-		max-height: calc(100vh - 262px);
+		max-height: calc(100vh - 262px - 12 * (1rem - 16px));
 	}
 }
 
