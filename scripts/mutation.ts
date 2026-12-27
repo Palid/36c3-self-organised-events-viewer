@@ -3,8 +3,8 @@ import { parseArgs } from "node:util";
 
 const root = join(import.meta.dir, "..");
 
-// The whole unit suite uses under a second of CPU time. This limit stops endless loops; the wall-clock limit in stryker.config.json is far longer, because on a busy machine a slow test run would count as a detected mutant.
-const CPU_SECONDS = 10;
+// Stops endless loops. A mutant that reaches this limit counts as killed, so the limit is far above the CPU time of any run that ends: on a busy machine the suite without a mutant has used 17 seconds, and the slowest mutant 13. The wall-clock limit in stryker.config.json is far longer, because on a busy machine a slow test run would count as a detected mutant.
+const CPU_SECONDS = 45;
 
 const { positionals } = parseArgs({ allowPositionals: true });
 
