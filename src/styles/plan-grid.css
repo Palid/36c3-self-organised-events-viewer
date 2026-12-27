@@ -96,9 +96,16 @@
 	min-width: 0;
 }
 
+/* The margin keeps a focused block clear of the sticky room names. */
 .plan-block {
 	position: absolute;
 	padding: 0 3px;
+	scroll-margin-top: var(--names-height);
+}
+
+.plan-block button,
+.plan-block button > * {
+	scroll-margin-top: var(--names-height);
 }
 
 :root:not([data-theme="dark"]) .plan-block {
@@ -182,11 +189,6 @@
 	outline-offset: -3px;
 }
 
-/* Keeps a focused block clear of the sticky room names. */
-.plan-block button {
-	scroll-margin-top: 90px;
-}
-
 /* The title button takes the rows of the whole block, and its text stays in the second one. */
 .plan-block__title,
 .plan-block__title button {
@@ -210,6 +212,7 @@
 
 .plan-block__title span {
 	grid-row: 2;
+	scroll-margin-top: calc(var(--names-height) + 1.5rem);
 }
 
 .plan-block .cover::after {

@@ -16,6 +16,16 @@ import {
 import { NoRecordingIcon } from "../shared/icons";
 import { StarButton } from "../shared/star-button";
 
+function showWholeBlock({ target }: FocusEvent) {
+	// Moving the grid under a pressed pointer would lose the click.
+	if (!(target instanceof Element) || target.matches(":active")) return;
+	const block = target.closest("article");
+	// A block taller than the grid cannot be fully in view, so the title or star that has the focus comes last.
+	for (const element of [block, target.firstElementChild]) {
+		element?.scrollIntoView({ block: "nearest", inline: "nearest" });
+	}
+}
+
 interface PlanBlockProps {
 	block: Block;
 	roomId: string;
@@ -104,7 +114,11 @@ export function PlanGrid() {
 					</div>
 				))}
 			</div>
-			<div class="plan-grid__hours" style={{ height: `${height}px` }}>
+			<div
+				class="plan-grid__hours"
+				style={{ height: `${height}px` }}
+				onFocusIn={showWholeBlock}
+			>
 				{marks.map((mark) => (
 					<div
 						key={mark.top}
