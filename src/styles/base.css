@@ -1,0 +1,60 @@
+:root {
+	--focus: #2f6bff;
+}
+
+.sidebar {
+	--focus: #fab93e;
+	color: var(--ink);
+}
+
+*,
+::before,
+::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--bg);
+	color: var(--ink);
+	font-family: var(--font-text);
+	font-size: var(--size-text);
+	line-height: 1.4;
+}
+
+@media (prefers-color-scheme: dark) {
+	html:not([data-theme]) {
+		background: #0b1709;
+	}
+}
+
+body {
+	margin: 0;
+}
+
+a {
+	color: inherit;
+}
+
+button,
+input {
+	border-radius: 0;
+	color: inherit;
+	font: inherit;
+	touch-action: manipulation;
+}
+
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		/* biome-ignore lint/complexity/noImportantStyles: has to beat every component's own rule */
+		animation: none !important;
+		/* biome-ignore lint/complexity/noImportantStyles: has to beat every component's own rule */
+		transition: none !important;
+	}
+}

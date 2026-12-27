@@ -1,0 +1,43 @@
+.type-official {
+	--c: var(--type-official);
+}
+
+.type-assembly {
+	--c: var(--type-assembly);
+}
+
+.type-sos {
+	--c: var(--type-sos);
+}
+
+.type-other {
+	--c: var(--type-other);
+}
+
+.track-community {
+	--c: var(--track-community);
+}
+
+.track-art {
+	--c: var(--track-art);
+}
+
+.track-ethics {
+	--c: var(--track-ethics);
+}
+
+.track-security {
+	--c: var(--track-security);
+}
+
+.track-hardware {
+	--c: var(--track-hardware);
+}
+
+.track-science {
+	--c: var(--track-science);
+}
+
+.track-entertainment {
+	--c: var(--track-entertainment);
+}

@@ -1,0 +1,188 @@
+button {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	text-align: left;
+	cursor: pointer;
+}
+
+.button {
+	display: flex;
+	align-items: center;
+	border: 2px solid var(--ink);
+	font-weight: 700;
+}
+
+.button-main {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	height: 56px;
+	background: var(--button);
+	color: var(--button-ink);
+	font-size: 18px;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+/* :where keeps this no stronger than .toggle, so a pressed toggle stays green under the pointer. */
+.hoverable:where(:not(.plane)):hover {
+	background: var(--hover);
+}
+
+.toggle[aria-pressed="true"] {
+	--muted: var(--near-black);
+	background: var(--green);
+	color: var(--near-black);
+}
+
+.cover::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+.cover:focus-visible {
+	outline: 0;
+}
+
+.cover:focus-visible::after {
+	outline: 3px solid var(--focus);
+	outline-offset: -3px;
+}
+
+input[type="checkbox"] {
+	appearance: none;
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	margin: 0;
+	border: 2px solid var(--muted);
+	cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+	border-color: var(--green);
+	background: var(--green);
+}
+
+input[type="checkbox"]:checked::before {
+	content: "";
+	width: 14px;
+	height: 14px;
+	background: var(--near-black);
+	clip-path: polygon(12% 46%, 0 60%, 40% 96%, 100% 20%, 86% 8%, 38% 68%);
+}
+
+.swatch input[type="checkbox"] {
+	border: 4px solid var(--c);
+}
+
+.swatch input[type="checkbox"]:checked {
+	background: var(--c);
+}
+
+/* :where lets a single class in a component stylesheet override the field. */
+input:where([type="search"]) {
+	appearance: none;
+	border: 2px solid var(--ink);
+	background: var(--field);
+}
+
+:where(.sidebar) input:where([type="search"]) {
+	border-color: var(--muted);
+	background: transparent;
+}
+
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button {
+	appearance: none;
+}
+
+::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+
+.no-scrollbar {
+	scrollbar-width: none;
+}
+
+.thin-scrollbar {
+	scrollbar-width: thin;
+	scrollbar-color: var(--muted) transparent;
+}
+
+.is-set {
+	color: var(--green);
+	font-weight: 700;
+}
+
+:root:not([data-theme="dark"]) .is-set:not(.sidebar *) {
+	color: #3b5831;
+}
+
+.start-time {
+	font-weight: 700;
+}
+
+.start-time.is-repeat {
+	color: var(--muted);
+	font-weight: 400;
+}
+
+.clamp-1,
+.clamp-2,
+.clamp-3,
+.clamp-4,
+.clamp-5,
+.clamp-6 {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.clamp-1 {
+	-webkit-line-clamp: 1;
+}
+
+.clamp-2 {
+	-webkit-line-clamp: 2;
+}
+
+.clamp-3 {
+	-webkit-line-clamp: 3;
+}
+
+.clamp-4 {
+	-webkit-line-clamp: 4;
+}
+
+.clamp-5 {
+	-webkit-line-clamp: 5;
+}
+
+.clamp-6 {
+	-webkit-line-clamp: 6;
+}
+
+.display {
+	font-family: var(--font-display);
+	font-weight: 400;
+	line-height: 1;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

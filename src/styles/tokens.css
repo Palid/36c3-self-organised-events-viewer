@@ -1,0 +1,127 @@
+/* 40C3 session browser: design tokens. Colours come from the official 40C3 styleguide (CC0) or are tints of its near-black. */
+
+@font-face {
+	font-family: "Atkinson Next";
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("./assets/fonts/atkinson-next-latin.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Atkinson Next";
+	font-weight: 200 800;
+	font-display: swap;
+	src: url("./assets/fonts/atkinson-next-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+1E00-1EFF;
+}
+@font-face {
+	font-family: "Jersey 10";
+	font-weight: 400;
+	font-display: swap;
+	src: url("./assets/fonts/jersey-10-latin.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Jersey 10";
+	font-weight: 400;
+	font-display: swap;
+	src: url("./assets/fonts/jersey-10-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+1E00-1EFF;
+}
+
+:root {
+	--font-text: 'Atkinson Next', 'Helvetica Neue', Arial, sans-serif;
+	--font-display:
+		'Jersey 10', 'Arial Narrow', sans-serif; /* 30px and up only, weight 400 */
+
+	/* styleguide colours */
+	--near-black: #031202;
+	--pale: #dfeed5;
+	--green: #75b54b;
+
+	/* one colour per session type */
+	--type-official: #75b54b;
+	--type-assembly: #fab93e;
+	--type-sos: #eb5d9d;
+	--type-other: #999fcd;
+
+	/* one colour per track (Fahrplan and the Track filter) */
+	--track-community: #7eae83; /* Chaos Community Creations */
+	--track-art: #fab93e; /* Art, Culture and Beauty */
+	--track-ethics: #eb6f83; /* Ethics, Society and Politics */
+	--track-security: #999fcd; /* Security and Hacking */
+	--track-hardware: #f28931; /* chosen for this design, not checked against the official Fahrplan */
+	--track-science: #13aea3; /* same */
+	--track-entertainment: #b78fbf; /* same */
+
+	/* type sizes */
+	--size-view-heading: 48px; /* "On now", "12:30" on desktop; 42px on the phone */
+	--size-session-title-large: 46px; /* details panel; 36px when the title is longer than 60 characters */
+	--size-card-title: 18px;
+	--size-text: 16px;
+	--size-table: 15px; /* the smallest text in the design is 14px */
+
+	--control: 44px; /* least touch target on the phone */
+}
+
+:root,
+[data-theme="light"] {
+	color-scheme: light;
+	--bg: #f8fbf4;
+	--ink: #031202;
+	--muted: #4b5947;
+	--line: #d8e2d0;
+	--hover: #ebf3e3;
+	--field: #ffffff;
+	--citizen-outline: #031202;
+}
+
+[data-theme="dark"] {
+	color-scheme: dark;
+	--bg: #0b1709;
+	--ink: #eef5e9;
+	--muted: #a9b8a2;
+	--line: #263a20;
+	--hover: #142510;
+	--field: #142510;
+	--panel: #16290f;
+	--citizen-outline: transparent;
+}
+
+/* The sidebar (desktop) and header (phone) are near-black in both themes. */
+.sidebar {
+	color-scheme: dark;
+	background: #031202;
+	--ink: #eef5e9;
+	--muted: #a9b8a2;
+	--line: #263a20;
+	--hover: #142510;
+	--citizen-outline: transparent;
+}
+
+/*
+ * A "colour plane": the details panel and the selected row. Set --c to the type colour (the track colour in the Fahrplan view).
+ * Light theme: the whole area takes the colour, all text is near-black, the main button is near-black.
+ * Dark theme: the area stays dark, the title and the main button take the colour.
+ */
+[data-theme="light"] .plane,
+:root:not([data-theme="dark"]) .plane {
+	background: var(--c);
+	color: #031202;
+	--muted: #031202;
+	--line: rgb(3 18 2 / 0.35);
+	--hover: rgb(3 18 2 / 0.1);
+	--title: #031202;
+	--button: #031202;
+	--button-ink: #f8fbf4;
+	--citizen-fill: #f8fbf4;
+}
+/* biome-ignore lint/style/noDescendingSpecificity: the two themes never match at once */
+[data-theme="dark"] .plane {
+	background: var(--panel);
+	color: var(--ink);
+	--line: #35502b;
+	--hover: #203818;
+	--title: var(--c);
+	--button: var(--c);
+	--button-ink: #031202;
+	--citizen-fill: var(--c);
+}
