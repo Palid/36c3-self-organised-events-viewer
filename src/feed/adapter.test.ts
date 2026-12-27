@@ -168,11 +168,16 @@ describe("the mapping", () => {
 		expect(session({ subtitle: " " })).not.toHaveProperty("subtitle");
 	});
 
-	it("keeps the id and the link unchanged", () => {
-		expect(session({ guid: " a ", url: "/event/a " })).toMatchObject({
-			id: " a ",
-			url: "/event/a ",
-		});
+	it("keeps the id unchanged", () => {
+		expect(session({ guid: " a " })?.id).toBe(" a ");
+	});
+
+	it.each([
+		[" https://events.ccc.de/a?b=%20#c\n", "https://events.ccc.de/a?b=%20#c"],
+		["http://events.ccc.de", "http://events.ccc.de"],
+		["HTTPS://events.ccc.de/", "HTTPS://events.ccc.de/"],
+	])("passes on the link %p as %p", (url, link) => {
+		expect(session({ url })?.url).toBe(link);
 	});
 
 	it.each([
@@ -209,8 +214,36 @@ describe("the mapping", () => {
 		[{ name: " ", guid: "x" }, { name: " Foyer " }, "Foyer"],
 		[undefined, { name: "Foyer" }, "Foyer"],
 		[undefined, { name: " " }, ""],
+		[{ name: "TBD", guid: "x" }, { name: "Foyer" }, "Foyer"],
+		[{ name: "TBD", guid: "x" }, { name: "tba" }, ""],
 	])("names the place from %p and %p", (room, location, name) => {
 		expect(session({ room, location })?.room).toBe(name);
+	});
+
+	it.each([
+		"TBD",
+		"tbd",
+		"Tbd",
+		"TBA",
+		" tba ",
+		"t.b.d.",
+		"T.B.A",
+		"To be decided",
+		"To be defined",
+		"To be determined at time of event",
+		"Will be confirmed",
+		"Angabe folgt",
+	])("treats the place %p as not named", (name) => {
+		expect(session({ location: { name } })?.room).toBe("");
+	});
+
+	it.each([
+		"TBD (likely Meow Meow Village)",
+		"near VOC Office – TBD",
+		"t-b-d",
+		"TBC",
+	])("keeps the place %p", (name) => {
+		expect(session({ location: { name } })?.room).toBe(name);
 	});
 
 	it.each([
@@ -233,6 +266,13 @@ describe("the mapping", () => {
 		expect(
 			session({ participants: [{ name: "Zoe" }, { name: "Ada" }] })?.speakers,
 		).toEqual(["Zoe", "Ada"]);
+	});
+
+	it("lists a repeated speaker once, in the first place", () => {
+		const participants = ["Zoe", "Ada", " Zoe ", "zoe"].map((name) => ({
+			name,
+		}));
+		expect(session({ participants })?.speakers).toEqual(["Zoe", "Ada", "zoe"]);
 	});
 
 	it("names the track, or shows the slug of an unknown one", () => {
@@ -304,6 +344,13 @@ describe("skipped entries", () => {
 		["no start or end time", { end: null }],
 		["no link to the hub", { url: " ", guid: 7 }],
 		["no link to the hub", { url: undefined }],
+		["no link to the hub", { url: "javascript:alert(1)//https://ccc.de" }],
+		["no link to the hub", { url: "data:text/html,https://ccc.de" }],
+		["no link to the hub", { url: "ftp://events.ccc.de/" }],
+		["no link to the hub", { url: "/congress/2026/hub/" }],
+		["no link to the hub", { url: "//events.ccc.de/" }],
+		["no link to the hub", { url: "https:event" }],
+		["no link to the hub", { url: "https://" }],
 		["unreadable entry", { guid: " " }],
 		["unreadable entry", { guid: undefined }],
 		["unreadable entry", { languages: "de" }],

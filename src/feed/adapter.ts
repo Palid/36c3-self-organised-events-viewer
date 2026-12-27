@@ -98,7 +98,7 @@ const toSession = (
 		room: event.room?.name || event.location?.name || "",
 		type: TYPES.get(event.meta?.kind) ?? "other",
 		languages: normalizeLanguages(event.languages),
-		speakers: event.participants.map(({ name }) => name),
+		speakers: [...new Set(event.participants.map(({ name }) => name))],
 		...(trackSlug && {
 			track: nameOf(conference.tracks, trackSlug) ?? trackSlug,
 			trackSlug,
