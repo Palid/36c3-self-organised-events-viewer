@@ -237,8 +237,8 @@ async function tabTo(
 			expect(left, "times past the last control").toBeLessThan(3);
 			continue;
 		}
-		if (stop.isDialog) continue;
 		expect(stop.problems, stop.name).toEqual([]);
+		if (stop.isDialog) continue;
 		expect(stop.index, `“${stop.name}” is a control`).toBeGreaterThan(-1);
 		if (stop.isTarget) return;
 	}
@@ -277,7 +277,8 @@ async function walk(page: Page, { back = false } = {}): Promise<Stop[]> {
 	for (let step = 0; step < MOST_STOPS; step++) {
 		const stop = await tab(page, { back });
 		if (stop === null) break;
-		if (!stop.isDialog) stops.push(stop);
+		if (stop.isDialog) expect(stop.problems, stop.name).toEqual([]);
+		else stops.push(stop);
 	}
 	expect(
 		stops.flatMap(({ name, problems }) =>
@@ -561,21 +562,33 @@ test.describe("keys", () => {
 		});
 	}
 
-	test("Enter in the phone's search leaves the field and keeps the text", async ({
-		page,
-		viewport,
-	}) => {
-		test.skip(isDesktop({ viewport }), "phone layout");
-		test.fixme(true, "waits for the review fixes");
-		await start(page);
-		await tabTo(page, searchBox(page), { back: true });
-		await page.keyboard.type("radio");
-		await page.keyboard.press("Enter");
+	for (const { result, text, find } of [
+		{
+			result: "the first result",
+			text: "radio",
+			find: (page: Page) => sessionButtons(page).first(),
+		},
+		{
+			result: "the button of the empty state",
+			text: "zeppelin",
+			find: (page: Page) => button(main(page), "Show all sessions"),
+		},
+	]) {
+		test(`Enter in the phone's search goes to ${result}`, async ({
+			page,
+			viewport,
+		}) => {
+			test.skip(isDesktop({ viewport }), "phone layout");
+			await start(page);
+			await tabTo(page, searchBox(page), { back: true });
+			await page.keyboard.type(text);
+			await page.keyboard.press("Enter");
 
-		await expect(searchBox(page)).not.toBeFocused();
-		await expect(searchBox(page)).toHaveValue("radio");
-		expect((await tab(page))?.problems).toEqual([]);
-	});
+			await expectFocus(find(page));
+			await expect(searchBox(page)).toHaveValue(text);
+			await expect(details(page)).toBeHidden();
+		});
+	}
 
 	test("Space ticks the boxes, and the arrows leave them alone", async ({
 		page,
@@ -1048,36 +1061,54 @@ test.describe("Try again", () => {
 	});
 });
 
+const AT_12_12 = "2026-12-27T12:12:00+01:00";
+
+const openLive = async (
+	page: Page,
+	search = "",
+	{ sessions = sample.sessions, saved = [] as string[] } = {},
+) => {
+	await page.addInitScript(
+		(settings) => localStorage.setItem("sessions-settings", settings),
+		JSON.stringify({ version: 1, saved }),
+	);
+	await page.unroute("**/api/sessions");
+	await mockSessions(page, { ...sample, sessions });
+	await fixClock(page, NOON);
+	await openApp(page, search);
+	await expect(sessionButton(page, TALK)).toBeVisible();
+};
+
+const setClock = async (page: Page, time: string) => {
+	await fixClock(page, time);
+	await page.evaluate(() =>
+		document.dispatchEvent(new Event("visibilitychange")),
+	);
+};
+
 test.describe("when the clock moves on", () => {
-	const LATER = "2026-12-27T12:11:00+01:00";
-
-	const open = async (page: Page, search = "") => {
-		await page.unroute("**/api/sessions");
-		await mockSessions(page, sample);
-		await fixClock(page, NOON);
-		await openApp(page, search);
-		await expect(sessionButton(page, TALK)).toBeVisible();
-	};
-	const moveOn = async (page: Page) => {
-		await fixClock(page, LATER);
-		await page.evaluate(() =>
-			document.dispatchEvent(new Event("visibilitychange")),
-		);
-	};
-
 	for (const { name, find } of [
 		{ name: "button", find: sessionButton },
 		{ name: "star", find: star },
+		{
+			name: "hub link",
+			find: (page: Page, title: string) =>
+				main(page).getByRole("link", { name: `Open on the hub: ${title}` }),
+		},
 	]) {
 		test(`the ${name} of a session that starts keeps the focus`, async ({
 			page,
+			viewport,
 		}) => {
-			test.fixme(true, "waits for the review fixes");
-			await open(page);
+			test.skip(
+				name === "hub link" && isPhone({ viewport }),
+				"the phone has no links in its rows",
+			);
+			await openLive(page);
 			const control = find(page, TALK);
 			await tabTo(page, control);
 
-			await moveOn(page);
+			await setClock(page, AT_12_12);
 
 			await expect(
 				main(page)
@@ -1085,15 +1116,15 @@ test.describe("when the clock moves on", () => {
 					.first()
 					.getByRole("button", { name: TALK, exact: true }),
 			).toHaveCount(1);
+			// The list stays where it is, so the row may have moved out of sight.
 			await expect(control).toBeFocused();
 		});
 	}
 
-	test("a session that ends hands the focus to a neighbour", async ({
+	test("a session that ends hands the focus to the next one", async ({
 		page,
 	}) => {
-		test.fixme(true, "waits for the review fixes");
-		await open(page, "?view=table");
+		await openLive(page, "?view=table");
 		const ending = idOf("Nomi and Co");
 		const ids = await sessionButtons(page).evaluateAll((all) =>
 			all.map((one) => one.getAttribute("data-session")),
@@ -1102,18 +1133,200 @@ test.describe("when the clock moves on", () => {
 		const row = main(page).locator(`[data-session="${ending}"]`);
 		await tabTo(page, row);
 
-		await moveOn(page);
+		await setClock(page, AT_12_12);
 
 		await expect(row).toHaveCount(0);
+		await expectFocus(main(page).locator(`[data-session="${ids[at + 1]}"]`));
+	});
+});
+
+test.describe("the place in the list", () => {
+	const list = (page: Page) =>
+		page.locator(".desktop-shell__list, .phone-shell__list");
+	const scrolled = (page: Page) => list(page).evaluate((one) => one.scrollTop);
+
+	const scrollDown = async (page: Page) => {
+		await press(page, jump(page, "14:00"), "Enter");
+		await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
+		await expect(jump(page, "14:00")).toHaveAttribute("aria-pressed", "true");
+	};
+	const expectTop = async (page: Page) => {
+		await expect.poll(() => scrolled(page)).toBe(0);
+		const labels = jumpBar(page).getByRole("button");
+		await expect(labels.first()).toHaveAttribute("aria-pressed", "true");
+		await expect(labels.and(page.locator('[aria-pressed="true"]'))).toHaveCount(
+			1,
+		);
+		// Without this, a list too short to scroll would pass.
+		expect(
+			await list(page).evaluate((one) => one.scrollHeight - one.clientHeight),
+		).toBeGreaterThan(100);
+	};
+
+	for (const view of ["list", "table", "plan"]) {
+		test(`returns to the top after each change in the ${view} view`, async ({
+			page,
+			viewport,
+		}) => {
+			const phone = isPhone({ viewport });
+			await openLive(page, `?view=${view}`, {
+				saved: sample.sessions.map(({ id }) => id),
+			});
+
+			await scrollDown(page);
+			await tabTo(page, searchBox(page), { back: !phone });
+			await page.keyboard.type("e");
+			await expectTop(page);
+
+			await scrollDown(page);
+			if (phone) await press(page, filtersButton(page), "Enter");
+			const filters = phone ? filtersSheet(page) : sidebar(page);
+			const german = filters.getByRole("checkbox", { name: /^German/ });
+			await press(page, german, "Space", { back: !phone });
+			await expect(german).toBeChecked();
+			await expectTop(page);
+			if (phone) await page.keyboard.press("Escape");
+
+			await scrollDown(page);
+			if (phone) await press(page, filtersButton(page), "Enter");
+			await press(page, button(filters, "Edit filters"), "Enter", {
+				back: !phone,
+			});
+			const field = fieldsPanel(page).getByRole("checkbox", {
+				name: "Search in Room",
+			});
+			await press(page, field, "Space");
+			await expect(field).not.toBeChecked();
+			await expectTop(page);
+			await page.keyboard.press("Escape");
+			if (phone) await page.keyboard.press("Escape");
+
+			await scrollDown(page);
+			await press(page, savedToggle(page), "Enter", { back: true });
+			await expect(savedToggle(page)).toHaveAttribute("aria-pressed", "true");
+			await expectTop(page);
+		});
+
+		test(`stays after a clock tick and after saving in the ${view} view`, async ({
+			page,
+			viewport,
+		}) => {
+			await openLive(page, `?view=${view}`);
+			await scrollDown(page);
+			const focused = main(page).locator(":focus");
+			const id = await focused.getAttribute("data-session");
+			const row = main(page).locator(`[data-session="${id}"]`);
+			const place = async () => Math.round((await row.boundingBox())?.y ?? -1);
+			const position = async () => ({
+				place: await place(),
+				top: await scrolled(page),
+			});
+			let before = await position();
+			const markup = await list(page).innerHTML();
+
+			await setClock(page, "2026-12-27T12:06:00+01:00");
+			await expect.poll(() => list(page).innerHTML()).not.toBe(markup);
+			await expectFocus(row);
+			expect(await position()).toEqual(before);
+
+			const condensed = view === "table" && isPhone({ viewport });
+			if (condensed) {
+				await page.keyboard.press("Enter");
+				await press(page, button(details(page), "Save"), "Enter");
+				await page.keyboard.press("Escape");
+			} else {
+				// In the Fahrplan the star comes before the title.
+				await tab(page, { back: view === "plan" && isDesktop({ viewport }) });
+				await expect(page.locator(":focus")).toHaveAccessibleName(/^Save: /);
+				// Tab may scroll a little to show the whole star.
+				before = await position();
+				await page.keyboard.press("Enter");
+			}
+			await expect(savedToggle(page)).toHaveAccessibleName(/ 1$/);
+			expect(await position()).toEqual(before);
+		});
+	}
+});
+
+test.describe("details of the first session in the List", () => {
+	test.skip(isPhone, "desktop layout");
+
+	const title = (page: Page) =>
+		details(page).getByRole("heading", { level: 2 });
+	const pane = (page: Page) => details(page).evaluate((one) => one.scrollTop);
+
+	test("stay the same until the visitor changes something", async ({
+		page,
+	}) => {
+		const description = "One more line about this session.\n".repeat(80);
+		await openLive(page, "", {
+			sessions: sample.sessions.map((session) => ({ ...session, description })),
+		});
+		const shown = (await sessionButtons(page).first().textContent()) ?? "";
+		await expect(title(page)).toHaveText(shown);
+		const save = button(details(page), "Save");
+		await tabTo(page, save, { back: true });
+		await page.keyboard.press("PageDown");
+		await expect.poll(() => pane(page)).toBeGreaterThan(100);
+		// Chromium scrolls smoothly after a key press.
+		let last = -1;
 		await expect
 			.poll(async () => {
-				const focused = page.locator(":focus");
-				if ((await focused.count()) === 0) return null;
-				return focused.getAttribute("data-session");
+				const before = last;
+				last = await pane(page);
+				return last - before;
 			})
-			.toMatch(/./);
-		const next = await page.locator(":focus").getAttribute("data-session");
-		expect([ids[at - 1], ids[at + 1]]).toContain(next);
+			.toBe(0);
+
+		await setClock(page, AT_12_12);
+
+		await expect(sessionButtons(page).first()).toHaveText(TALK);
+		await expect(title(page)).toHaveText(shown);
+		expect(await pane(page)).toBe(last);
+		await expect(save).toBeFocused();
+		expect(new URL(page.url()).searchParams.has("s")).toBe(false);
+
+		await press(
+			page,
+			sidebar(page)
+				.getByRole("checkbox", { name: /^Other/ })
+				.first(),
+			"Space",
+		);
+		await expect(title(page)).toHaveText(
+			(await sessionButtons(page).first().textContent()) ?? "",
+		);
+		await expect(title(page)).not.toHaveText(shown);
+		expect(new URL(page.url()).searchParams.has("s")).toBe(false);
+	});
+
+	test("take two quick presses on their star for the same session", async ({
+		page,
+	}) => {
+		await openLive(page, "", {
+			saved: [TALK, "Securing Future", "Reclaiming"].map(idOf),
+		});
+		await press(page, savedToggle(page), "Enter");
+		await expect(sessionButtons(page)).toHaveCount(3);
+		await expect(title(page)).toHaveText(TALK);
+		const save = button(details(page), /^Saved?$/);
+		await tabTo(page, save, { back: true });
+
+		await Promise.all([
+			page.keyboard.press("Enter"),
+			page.keyboard.press("Enter"),
+		]);
+
+		await expect(save).toHaveText("Saved");
+		await expect(savedToggle(page)).toHaveAccessibleName(/ 3$/);
+		await expect(sessionButtons(page)).toHaveCount(3);
+		await expect(title(page)).toHaveText(TALK);
+		await expectFocus(save);
+
+		await page.keyboard.press("Enter");
+		await expect(sessionButtons(page)).toHaveCount(2);
+		await expect(title(page)).toHaveText(TALK);
+		await expectFocus(save);
 	});
 });
 
@@ -1342,7 +1555,6 @@ test.describe("on the phone", () => {
 	test("the details show the focus when they have it themselves", async ({
 		page,
 	}) => {
-		test.fixme(true, "the ring of the full-screen dialog lies off screen");
 		await start(page, `&s=${idOf(TALK)}`);
 		await expect(details(page)).toBeVisible();
 		const problems: string[] = [];
