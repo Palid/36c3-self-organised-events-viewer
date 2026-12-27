@@ -446,6 +446,13 @@ describe("a good answer", () => {
 		expect((await ask()).status).toBe(502);
 	});
 
+	it("is read again when the clock has been set back", async () => {
+		await ask();
+		after(-3600);
+		await ask();
+		expect(upstream).toHaveBeenCalledTimes(2);
+	});
+
 	it("does not hide a refusal", async () => {
 		await ask();
 		expect((await handle(new Request(`${ADDRESS}?x=1`))).status).toBe(400);
@@ -518,6 +525,37 @@ describe("after a failure", () => {
 		expect((await ask()).headers.get("retry-after")).toBe("1");
 		upstream.mockResolvedValue(Response.json(goodFeed));
 		expect((await ask()).status).toBe(200);
+	});
+
+	it("asks the feed again at once when the clock has been set back", async () => {
+		await fail();
+		after(-3600);
+		expect((await ask()).headers.get("retry-after")).toBe("60");
+		expect(upstream).toHaveBeenCalledTimes(2);
+	});
+
+	it("never asks for a longer wait when the clock is set back meanwhile", async () => {
+		upstream.mockImplementation((async () => {
+			after(-3600);
+			throw new TypeError("secret detail");
+		}) as never);
+		expect((await ask()).headers.get("retry-after")).toBe("1");
+		upstream.mockResolvedValue(Response.json(goodFeed));
+		expect((await ask()).status).toBe(200);
+	});
+
+	it("waits for the running read when the clock is set back meanwhile", async () => {
+		await fail();
+		after(60);
+		const feed = Promise.withResolvers<Response>();
+		upstream.mockReturnValue(feed.promise);
+		const first = ask();
+		after(30);
+		const second = ask();
+		feed.resolve(Response.json(goodFeed));
+		expect((await first).status).toBe(200);
+		expect((await second).status).toBe(200);
+		expect(upstream).toHaveBeenCalledTimes(2);
 	});
 
 	it.each([

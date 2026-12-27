@@ -113,6 +113,12 @@ interface Attempt {
 	pauseUntil: number;
 }
 
+// A longer rest than the pause itself means that the clock has been set back.
+const pauseLeft = ({ pauseUntil }: Attempt): number => {
+	const left = pauseUntil - Date.now();
+	return left > PAUSE_MS ? 0 : left;
+};
+
 export function createSessionsHandler(): (
 	request: Request,
 ) => Promise<Response> {
@@ -144,13 +150,12 @@ export function createSessionsHandler(): (
 		if (request.url.includes("?")) {
 			return refuse(400, "the address must not have a query");
 		}
-		const { answer, pauseUntil } =
-			!running && last && last.pauseUntil > Date.now()
-				? last
-				: await nextAttempt();
+		const result =
+			!running && last && pauseLeft(last) > 0 ? last : await nextAttempt();
+		const { answer } = result;
 		if (answer.status === 200) return answer;
 		// An older good answer is not given instead: the CDN would count its age from now and hide how old it is.
-		const seconds = Math.ceil((pauseUntil - Date.now()) / 1000);
+		const seconds = Math.ceil(pauseLeft(result) / 1000);
 		return {
 			...answer,
 			headers: {
