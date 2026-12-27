@@ -49,9 +49,11 @@ export const rowJumps = (
 export const gridJumps = (timeline: Timeline, now: Date): string[] => {
 	if (!timeline.height) return [];
 	const offset = nowOffset(timeline, now);
-	const hours = timeline.marks
-		.filter((mark) => mark.full)
-		.map((mark) => mark.label);
+	const hours = [
+		...new Set(
+			timeline.marks.filter((mark) => mark.full).map((mark) => mark.label),
+		),
+	];
 	return offset >= 0 && offset <= timeline.height ? ["Now", ...hours] : hours;
 };
 
