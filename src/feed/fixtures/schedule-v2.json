@@ -1,0 +1,1935 @@
+{
+	"$schema": "https://c3voc.de/schedule/schema2.json#beta-2",
+	"schedule": {
+		"version": "40c3; bitsundbaeume_aboutfreedom: 1.1; c3kidspace: 0.7; cdc: v1.7; hackertours: a0dba6b1b569; haecksen: _2; rdf: 0.0.6; sendezentrum: 0.9; wikipaka: 0.4.3; ccc: PHP2Shell; lounge: 0.1; orga: 2026:12-20 22:58; spaetverkauf: 1.9; 2026-12-27 02:15:38.524338+00:00",
+		"conference": {
+			"acronym": "40c3",
+			"title": "40th Chaos Communication Congress",
+			"days": [
+				{
+					"index": 1,
+					"date": "2026-12-27",
+					"start": "2026-12-27T06:00:00+01:00",
+					"end": "2026-12-28T06:00:00+01:00"
+				},
+				{
+					"index": 2,
+					"date": "2026-12-28",
+					"start": "2026-12-28T06:00:00+01:00",
+					"end": "2026-12-29T06:00:00+01:00"
+				},
+				{
+					"index": 3,
+					"date": "2026-12-29",
+					"start": "2026-12-29T06:00:00+01:00",
+					"end": "2026-12-30T06:00:00+01:00"
+				},
+				{
+					"index": 4,
+					"date": "2026-12-30",
+					"start": "2026-12-30T06:00:00+01:00",
+					"end": "2026-12-31T06:00:00+01:00"
+				}
+			],
+			"tracks": [
+				{
+					"name": "Hardware",
+					"slug": "hardware",
+					"colors": {
+						"light": "#c892d6",
+						"dark": "#c892d6"
+					}
+				},
+				{
+					"name": "Chaos Community Creations",
+					"slug": "chaos-community-creations",
+					"colors": {
+						"light": "#7eae83",
+						"dark": "#7eae83"
+					}
+				},
+				{
+					"name": "Art, Culture and Beauty",
+					"slug": "art-culture-beauty",
+					"colors": {
+						"light": "#ffbc40",
+						"dark": "#ffbc40"
+					}
+				},
+				{
+					"name": "Ethics, Society and Politics",
+					"slug": "ethics-society-politics",
+					"colors": {
+						"light": "#ea6f82",
+						"dark": "#ea6f82"
+					}
+				},
+				{
+					"name": "Science",
+					"slug": "science",
+					"colors": {
+						"light": "#15ada3",
+						"dark": "#15ada3"
+					}
+				},
+				{
+					"name": "Security and Hacking",
+					"slug": "security-hacking",
+					"colors": {
+						"light": "#9fa4e8",
+						"dark": "#9fa4e8"
+					}
+				},
+				{
+					"name": "Entertainment",
+					"slug": "entertainment",
+					"colors": {
+						"light": "#b69d93",
+						"dark": "#b69d93"
+					}
+				},
+				{
+					"name": "DJ-Set",
+					"slug": "dj-set",
+					"colors": {
+						"light": "#4bf31c",
+						"dark": "#4bf31c"
+					}
+				},
+				{
+					"name": "live!",
+					"slug": "live",
+					"colors": {
+						"light": "#f147d5",
+						"dark": "#f147d5"
+					}
+				}
+			],
+			"rooms": [
+				{
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2",
+					"name": "access",
+					"type": "LECTURE_HALL",
+					"features": {
+						"recording": "RECORD_BY_DEFAULT"
+					}
+				},
+				{
+					"guid": "b36c394a-f75a-5c20-9f04-790d25d8144e",
+					"name": "distribute",
+					"type": "LECTURE_HALL",
+					"features": {
+						"recording": "RECORD_BY_DEFAULT"
+					}
+				},
+				{
+					"guid": "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b",
+					"name": "c3lounge",
+					"type": "STAGE",
+					"features": {
+						"recording": "RECORDING_FORBIDDEN"
+					}
+				},
+				{
+					"guid": "3fd7f12e-7ffd-4e54-be42-c7f9c1d1d622",
+					"name": "Chill Floor",
+					"type": "STAGE",
+					"features": {
+						"recording": "NOT_RECORDED_BY_DEFAULT"
+					}
+				},
+				{
+					"guid": "23f94be7-c040-4ea3-8308-f03ef1449fd9",
+					"name": "Call for Art Workshops",
+					"type": "WORKSHOP"
+				},
+				{
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f64",
+					"name": "SoS Lecture A1.b",
+					"type": "STAGE",
+					"features": {
+						"recording": "RECORDING_NOT_POSSIBLE"
+					}
+				},
+				{
+					"guid": "ebf78e86-6a6b-504b-a3ab-b33c864b47fa",
+					"name": "SoS Prag",
+					"type": "STAGE",
+					"features": {
+						"recording": "RECORDING_NOT_POSSIBLE"
+					}
+				},
+				{
+					"guid": "8393b698-f290-5064-9c6b-479618581e0f",
+					"name": "SoS Petersburg",
+					"type": "STAGE",
+					"features": {
+						"recording": "RECORDING_NOT_POSSIBLE"
+					}
+				},
+				{
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f63",
+					"name": "SoS Workshop A1.a",
+					"type": "STAGE",
+					"features": {
+						"recording": "RECORDING_NOT_POSSIBLE"
+					}
+				}
+			],
+			"meta": {
+				"assemblies": [
+					{
+						"guid": "c3c2d299-f94e-4755-8043-e1182f765d6e",
+						"name": "Art&Play",
+						"slug": "art"
+					},
+					{
+						"guid": "0b7ab120-e62b-4315-a23c-90b70fd93696",
+						"name": "CCC",
+						"slug": "ccc"
+					},
+					{
+						"guid": "667d4101-9f9b-4782-bd3d-f8763078600a",
+						"name": "KinkyGeeks",
+						"slug": "kinkygeeks"
+					},
+					{
+						"guid": "35417f65-b16c-43fb-a7d3-434e0793097c",
+						"name": "Lounge",
+						"slug": "lounge"
+					},
+					{
+						"guid": "59590a12-adb2-4def-9739-c07d5d6f57a3",
+						"name": "Self Organized Sessions",
+						"slug": "sos"
+					}
+				]
+			}
+		},
+		"events": [
+			{
+				"type": "CEREMONY",
+				"guid": "67fc59ed-a487-5e7c-97bf-1a508a460e10",
+				"code": "9YJPRF",
+				"slug": "40c3-2576-40c3-opening-ceremony",
+				"start": "2026-12-27T11:00:00+01:00",
+				"end": "2026-12-27T11:30:00+01:00",
+				"title": "40C3: Opening Ceremony",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en", "fr"],
+				"abstract": "Model Citizens, Platz nehmen!",
+				"description": {
+					"en": "Hier gibt’s die wichtigsten Infos für den Congress und den Einstieg in vier Tage voller Ideen, Hacks, Party und Community. Bitte vorbildlich…",
+					"de": "Hier gibt’s die wichtigsten Infos für den Congress und den Einstieg in vier Tage voller Ideen, Hacks, Party und Community. Bitte vorbildlich…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "tomate"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "LJ"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "chaos-community-creations"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2576-40c3-opening-ceremony/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "9aa88220-831d-57ed-bac7-7e186adae291",
+				"code": "DEZLDY",
+				"slug": "40c3-3955-they-can-t-stop-the-signal",
+				"start": "2026-12-27T11:40:00+01:00",
+				"end": "2026-12-27T12:20:00+01:00",
+				"title": "They Can't Stop the Signal",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de", "es"],
+				"abstract": "8 years, 100 countries, 500 releases: Distributed Denial of Secrets (DDoSecrets) has worked to continue the legacy of leaks, revealing and p…",
+				"description": {
+					"en": ". \n",
+					"de": ". \n"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Emma Best"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "ethics-society-politics"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3955-they-can-t-stop-the-signal/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "7b727f8c-4afc-565b-98de-b28418b3763e",
+				"code": "L9PAUJ",
+				"slug": "40c3-3529-bikesharing-selber-hacken-der-esel-lauft",
+				"start": "2026-12-27T12:35:00+01:00",
+				"end": "2026-12-27T13:15:00+01:00",
+				"title": "Bikesharing selber hacken: Der Esel läuft",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en", "es"],
+				"abstract": "2019 wurde auf dem 36c3 im Talk „Verkehrswende selber hacken“ gezeigt, wie man ein Bikesharing selbst baut. In Aachen haben wir das wörtlich…",
+				"description": {
+					"en": "Der Talk „Verkehrswende selber hacken“ hat 2019 gefragt, warum wir Mobilität risikokapitalgetriebenen Unternehmen überlassen sollten. esel.a…",
+					"de": "Der Talk „Verkehrswende selber hacken“ hat 2019 gefragt, warum wir Mobilität risikokapitalgetriebenen Unternehmen überlassen sollten. esel.a…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Gero Gerke"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Lukas Liesenberg"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "hardware"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3529-bikesharing-selber-hacken-der-esel-lauft/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "b86d2c37-d623-5c84-965c-2ee97e790fed",
+				"code": "9CM33G",
+				"slug": "40c3-3620-digitale-brieftaschen-fur-alle-wohin-fuhrt-die-eudi-wallet",
+				"start": "2026-12-27T13:30:00+01:00",
+				"end": "2026-12-27T14:30:00+01:00",
+				"title": "Digitale Brieftaschen für alle? Wohin führt die EUDI-Wallet?",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en", "es"],
+				"abstract": "Eine Bestandsaufnahme kurz vor dem Start des deutschen Ablegers einer EUDI‑Wallet. Wo stehen wir rechtlich, technisch und funktional? Wie ha…",
+				"description": {
+					"en": "Anfang Januar 2027 startet der deutsche Ableger einer EUDI-Wallet: d-you. \nNeben der Möglichkeit des Personalausweises auf dem Handy soll di…",
+					"de": "Anfang Januar 2027 startet der deutsche Ableger einer EUDI-Wallet: d-you. \nNeben der Möglichkeit des Personalausweises auf dem Handy soll di…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Bianca Kastl"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "ethics-society-politics"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3620-digitale-brieftaschen-fur-alle-wohin-fuhrt-die-eudi-wallet/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "fef3fe5d-7978-578f-aabd-6dd0a22a48a4",
+				"code": "JDVCR9",
+				"slug": "40c3-3268-wir-haben-dutgemacht-what-did-we-do",
+				"start": "2026-12-27T14:45:00+01:00",
+				"end": "2026-12-27T15:25:00+01:00",
+				"title": "Wir haben #DUTgemacht – What DID we do?",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en", "es"],
+				"abstract": "Ein Jahr ehrenamtliche Arbeit für die digitale Unabhängigkeit. Haben wir alle unsere Ziele erreicht? Wurde jedes Excel von allen Rechnern ge…",
+				"description": {
+					"en": "Nachdem auf dem 39C3 der monatlich stattfindende Digitale Unabhängigkeitstag ausgerufen wurde, erhörten die Chaos Community und ihre Freunde…",
+					"de": "Nachdem auf dem 39C3 der monatlich stattfindende Digitale Unabhängigkeitstag ausgerufen wurde, erhörten die Chaos Community und ihre Freunde…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Alexton"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "uhuspecht"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "byzzyy"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "NiklasMitK"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "chaos-community-creations"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3268-wir-haben-dutgemacht-what-did-we-do/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "65db076e-0533-593f-8857-b3380ac8ab11",
+				"code": "RBXEML",
+				"slug": "40c3-2870-lessons-learned-building-open-chips-in-a-closed-fab",
+				"start": "2026-12-27T15:40:00+01:00",
+				"end": "2026-12-27T16:20:00+01:00",
+				"title": "Lessons Learned: Building Open Chips in a Closed Fab",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de", "fr"],
+				"abstract": "I helped build a mostly-open RTL microcontroller, the Baochip-1x. It is the first widely available mostly-open hardware MCU fabricated using…",
+				"description": {
+					"en": "The Baochip-1x is a mostly-open RTL microcontroller built for high-assurance applications. It is the first open hardware MCU fabricated on T…",
+					"de": "The Baochip-1x is a mostly-open RTL microcontroller built for high-assurance applications. It is the first open hardware MCU fabricated on T…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "bunnie"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "hardware"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2870-lessons-learned-building-open-chips-in-a-closed-fab/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "94ddd68c-f74c-585d-a604-5d20d84df0b6",
+				"code": "Q8BUSN",
+				"slug": "40c3-2813-youre-telling-me-a-qr-coded-this",
+				"start": "2026-12-27T16:35:00+01:00",
+				"end": "2026-12-27T17:15:00+01:00",
+				"title": "youre telling me a QR coded this?",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de", "pl"],
+				"abstract": "Get your phones ready, because you're gonna see QR codes far more cursed than the ones with just a corporate logo shoved onto them.",
+				"description": {
+					"en": "QR codes are a really fun barcode format with a bunch of silly quirks in how they can be made, error-corrected, and scanned.\n\nIn this talk I…",
+					"de": "QR codes are a really fun barcode format with a bunch of silly quirks in how they can be made, error-corrected, and scanned.\n\nIn this talk I…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Lyra Rebane"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "art-culture-beauty"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2813-youre-telling-me-a-qr-coded-this/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "9a6b9edb-4450-53ac-bb3e-511290b09327",
+				"code": "EC7K99",
+				"slug": "40c3-2782-how-to-run-an-ebola-disease-treatment-center",
+				"start": "2026-12-27T20:40:00+01:00",
+				"end": "2026-12-27T21:20:00+01:00",
+				"title": "How to run an Ebola disease Treatment Center...",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de", "fr"],
+				"abstract": "... when there is no licensed vaccine and no approved specific treatment, you are in the middle of nowhere in Africa and the only thing that…",
+				"description": {
+					"en": "/me (cbro - Dr. med. Christian Brodowski) worked as a Medical Activity Manager (MAM) for Doctors without Borders (Médecins sans frontières,…",
+					"de": "/me (cbro - Dr. med. Christian Brodowski) worked as a Medical Activity Manager (MAM) for Doctors without Borders (Médecins sans frontières,…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "cbro / Dr. med. Christian Brodowski"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "science"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2782-how-to-run-an-ebola-disease-treatment-center/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "bbe362e2-0fdc-578e-90b8-fd7c8589cdb4",
+				"code": "W7VJFV",
+				"slug": "40c3-3205-zwillingswelten",
+				"start": "2026-12-28T00:15:00+01:00",
+				"end": "2026-12-28T01:45:00+01:00",
+				"title": "Zwillingswelten",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en"],
+				"abstract": "Eine Lecture Performance über digitale Zwillinge, philosophische Kartierungslust, algorithmische Orakelmaschinen, Spiele, militärische Train…",
+				"description": {
+					"en": "Mit der Erfindung des Computers konnten Rechenergebnisse automatisch in die mathematischen Modelle zurückgespeist werden, aus denen sie stam…",
+					"de": "Mit der Erfindung des Computers konnten Rechenergebnisse automatisch in die mathematischen Modelle zurückgespeist werden, aus denen sie stam…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Arne Vogelgesang"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "entertainment"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3205-zwillingswelten/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "2e19fbbb-f3cc-575b-86c7-4cf36ed1d5bb",
+				"code": "WHBEMZ",
+				"slug": "40c3-3936-online-ads-and-mercenary-spyware-a-match-made-in-heaven",
+				"start": "2026-12-28T11:00:00+01:00",
+				"end": "2026-12-28T11:40:00+01:00",
+				"title": "Online Ads and Mercenary Spyware: A Match Made in Heaven?",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de"],
+				"abstract": "Imagine if you and your friend both saw an ad for the same product, but the ad shown to you contained a little something extra: a malicious…",
+				"description": {
+					"en": "The advertisements you see on websites and in apps harvest a vast array of identifying information, and allow an opaque supply chain of comp…",
+					"de": "The advertisements you see on websites and in apps harvest a vast array of identifying information, and allow an opaque supply chain of comp…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Bill Marczak"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "ethics-society-politics"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3936-online-ads-and-mercenary-spyware-a-match-made-in-heaven/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "b09d9b6e-f0ca-5b70-bbf0-5208049cee83",
+				"code": "7ZTQLZ",
+				"slug": "40c3-2989-science-pub-quiz",
+				"start": "2026-12-29T00:25:00+01:00",
+				"end": "2026-12-29T01:55:00+01:00",
+				"title": "Science Pub Quiz",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de"],
+				"abstract": "This event will be both in English & German! If possible, please bring pen & paper (but you'll be fine without). / Falls möglich, bitte Stif…",
+				"description": {
+					"en": "Kommt vorbei und rätselt mit! Bei uns geht's nicht darum, zu wissen, wer wann welchen Oscar gewonnen hat - dafür ist es umso wichtiger, gut…",
+					"de": "Kommt vorbei und rätselt mit! Bei uns geht's nicht darum, zu wissen, wer wann welchen Oscar gewonnen hat - dafür ist es umso wichtiger, gut…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Dennis Schulz"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Emily Tempus"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "entertainment"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2989-science-pub-quiz/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "7206198d-1e3f-5439-91d3-6bff3654e06f",
+				"code": "Q8TJKC",
+				"slug": "40c3-2897-netflix-on-the-autobahn",
+				"start": "2026-12-29T11:00:00+01:00",
+				"end": "2026-12-29T11:40:00+01:00",
+				"title": "Netflix on the Autobahn",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en"],
+				"abstract": "Chinesische Autoradios auf Androidbasis gibt es für viele ältere Autos zum Nachrüsten. So bekommt man moderne Features wie Streaming, Blueto…",
+				"description": {
+					"en": "Das durchschnittliche Alter von Fahrzeugen in Europa beträgt 12 Jahre aber das verbaute Infotainmentsystem (aka. Radio oder Headunit) ist of…",
+					"de": "Das durchschnittliche Alter von Fahrzeugen in Europa beträgt 12 Jahre aber das verbaute Infotainmentsystem (aka. Radio oder Headunit) ist of…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "David Wischnjak"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Caroline Berger"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "hardware"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2897-netflix-on-the-autobahn/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "1dffd455-0f94-5180-9251-53674f1aba63",
+				"code": "XVL8F8",
+				"slug": "40c3-3512-hacker-jeopardy",
+				"start": "2026-12-30T00:25:00+01:00",
+				"end": "2026-12-30T01:55:00+01:00",
+				"title": "Hacker Jeopardy",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en"],
+				"abstract": "The Hacker Jeopardy is a quiz show.",
+				"description": {
+					"en": "The well known reversed quiz format, but of course hacker style. It once was entitled „number guessing for geeks“ by a German publisher, whi…",
+					"de": "The well known reversed quiz format, but of course hacker style. It once was entitled „number guessing for geeks“ by a German publisher, whi…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Sec"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Ray"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "entertainment"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3512-hacker-jeopardy/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "74023aea-c6cf-5c65-85d8-8bd005451908",
+				"code": "8TBHUA",
+				"slug": "40c3-3109-from-finding-bugs-to-shipping-fixes-scaling-firefox-security-in-the-age-of-llms",
+				"start": "2026-12-30T11:00:00+01:00",
+				"end": "2026-12-30T11:40:00+01:00",
+				"title": "From Finding Bugs to Shipping Fixes: Scaling Firefox Security in the Age of LLMs",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de"],
+				"abstract": "In January-August 2026, LLM-driven bug discovery using models such as Claude Mythos Preview became Firefox's largest source of security bugs…",
+				"description": {
+					"en": "Outline of the presentation content:\n* A spreadsheet is not enough. Manually reviewing bugs is already outpaced by tooling on the very first…",
+					"de": "Outline of the presentation content:\n* A spreadsheet is not enough. Manually reviewing bugs is already outpaced by tooling on the very first…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Frederik Braun"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Christian Holler"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "security-hacking"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3109-from-finding-bugs-to-shipping-fixes-scaling-firefox-security-in-the-age-of-llms/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "CEREMONY",
+				"guid": "9d805730-9787-51ac-a646-d85f53de3d3b",
+				"code": "VRXNC3",
+				"slug": "40c3-2577-40c3-closing-ceremony",
+				"start": "2026-12-30T15:45:00+01:00",
+				"end": "2026-12-30T16:30:00+01:00",
+				"title": "40C3: Closing Ceremony",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en"],
+				"abstract": "Der Ausgang ist ausgeschildert.",
+				"description": {
+					"en": "Das war er also, der 40C3. Lasst uns noch einmal zusammenkommen, Danke sagen, die vier Tage Revue passieren lassen und den Congress-Geist mi…",
+					"de": "Das war er also, der 40C3. Lasst uns noch einmal zusammenkommen, Danke sagen, die vier Tage Revue passieren lassen und den Congress-Geist mi…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "tomate"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "LJ"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "chaos-community-creations"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2577-40c3-closing-ceremony/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "3484a798-8b98-50e1-87aa-bda582acd2b3",
+				"code": "G3NYPB",
+				"slug": "40c3-2594-textile-repairs-for-everyone",
+				"start": "2026-12-28T00:15:00+01:00",
+				"end": "2026-12-28T00:55:00+01:00",
+				"title": "Textile Repairs for Everyone",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de"],
+				"abstract": "Textiles often break, but more often than not you can and should fix them. The best thing about it? You can do so at any skill level and wit…",
+				"description": {
+					"en": "Have moths eaten your beloved heirloom sweater? Has your favourite pair of pants suffered from a tragic accident and now spots holes in vari…",
+					"de": "Have moths eaten your beloved heirloom sweater? Has your favourite pair of pants suffered from a tragic accident and now spots holes in vari…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "octoprog"
+					}
+				],
+				"room": {
+					"name": "distribute",
+					"slug": "37-distribute",
+					"guid": "b36c394a-f75a-5c20-9f04-790d25d8144e"
+				},
+				"track": {
+					"slug": "hardware"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2594-textile-repairs-for-everyone/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "d97da6e1-8550-56db-accf-6e93ed4e4380",
+				"code": "EENWWZ",
+				"slug": "40c3-3822-hacking-the-medical-industrial-complex-or-how-i-accidentally-started-a-community-research-group",
+				"start": "2026-12-29T20:15:00+01:00",
+				"end": "2026-12-29T20:55:00+01:00",
+				"title": "Hacking the Medical-Industrial Complex or: How I accidentally started a community research group",
+				"subtitle": null,
+				"languages": ["en"],
+				"interpretations": ["de"],
+				"abstract": "--- Big Pharma discontinues widespread medicine in search of higher profits ---\n--- Abortion care banned for 40% of the world's population -…",
+				"description": {
+					"en": "Over 50 years ago, the Woman's Health Movement pioneered self-administered contraception as a form of communal healthcare. Nowadays, the mos…",
+					"de": "Over 50 years ago, the Woman's Health Movement pioneered self-administered contraception as a form of communal healthcare. Nowadays, the mos…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Lea"
+					}
+				],
+				"room": {
+					"name": "distribute",
+					"slug": "37-distribute",
+					"guid": "b36c394a-f75a-5c20-9f04-790d25d8144e"
+				},
+				"track": {
+					"slug": "chaos-community-creations"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3822-hacking-the-medical-industrial-complex-or-how-i-accidentally-started-a-community-research-group/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "e8f2423e-c4dc-59a6-90c5-c71aff29314b",
+				"code": "XRFTPM",
+				"slug": "40c3-3485-der-parrafraktor-zwischen-determinismus-und-chaos-mit-36-steuerbaren-spiegeln-fokussiertes-licht-im-raum-zerlegen",
+				"start": "2026-12-30T00:15:00+01:00",
+				"end": "2026-12-30T00:55:00+01:00",
+				"title": "Der Parrafraktor zwischen Determinismus und Chaos: Mit 36 steuerbaren Spiegeln fokussiertes Licht im Raum zerlegen",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en"],
+				"abstract": "Über den Entstehungsprozess einer Lichtinstallation. Vom ersten Modell bis zur bühnenfüllenden Installation, ausgestellt auf dem 40c3 im Foy…",
+				"description": {
+					"en": "Der Parrafraktor ist ein Gerät, bestehend aus drei Ebenen von je 12 rotierenden Spiegellamellen, das einen fokussierten Lichtstrahl aufspalt…",
+					"de": "Der Parrafraktor ist ein Gerät, bestehend aus drei Ebenen von je 12 rotierenden Spiegellamellen, das einen fokussierten Lichtstrahl aufspalt…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "fritz gobbesso"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Stefan Schmidt"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Eggert"
+					}
+				],
+				"room": {
+					"name": "distribute",
+					"slug": "37-distribute",
+					"guid": "b36c394a-f75a-5c20-9f04-790d25d8144e"
+				},
+				"track": {
+					"slug": "art-culture-beauty"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-3485-der-parrafraktor-zwischen-determinismus-und-chaos-mit-36-steuerbaren-spiegeln-fokussiertes-licht-im-raum-zerlegen/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "248c890f-0496-51e4-9f21-88f8e3b3e7e0",
+				"code": "KVPEVJ",
+				"slug": "40c3-chaos-computer-music-club-4082-hamburg-hackertours-40c3-congress-lounge",
+				"start": "2026-12-27T12:00:00+01:00",
+				"end": "2026-12-27T13:00:00+01:00",
+				"title": "Hamburg Hackertours - 40C3 Congress Lounge",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "https://hackertours.hamburg.ccc.de/de/40c3/congress-lounge/\n\nBitte um Anmeldung - Please sign up",
+				"description": null,
+				"participants": [],
+				"room": {
+					"name": "c3lounge",
+					"slug": "33-c3lounge",
+					"guid": "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-4082-hamburg-hackertours-40c3-congress-lounge/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "2e093159-a4ee-566f-8eb3-6a20d6b01ae4",
+				"code": "VCFYEM",
+				"slug": "40c3-chaos-computer-music-club-2694-atmosynth-offene-synth-patches-die-der-community-gehoren",
+				"start": "2026-12-27T13:00:00+01:00",
+				"end": "2026-12-27T14:00:00+01:00",
+				"title": "ATMOSYNTH – Offene Synth-Patches, die der Community gehören",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "Software-Synth-Presets gibt es meist in zwei Formen: Entweder stecken sie in einem Plugin, für das man eine Lizenz gekauft hat, und können n…",
+				"description": null,
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Sebastian"
+					}
+				],
+				"room": {
+					"name": "c3lounge",
+					"slug": "33-c3lounge",
+					"guid": "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-2694-atmosynth-offene-synth-patches-die-der-community-gehoren/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "32d1d621-418f-58d3-9e10-692e5f9104fa",
+				"code": "9LCLKE",
+				"slug": "40c3-chaos-computer-music-club-2683-non-linear-composition-for-video-games",
+				"start": "2026-12-27T14:00:00+01:00",
+				"end": "2026-12-27T15:00:00+01:00",
+				"title": "Non-linear composition for video games",
+				"subtitle": null,
+				"languages": ["en"],
+				"abstract": "I want to give you an insight into how to tackle the challenges of writing music for games that don’t follow a linear narrative and what kin…",
+				"description": null,
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Juc"
+					}
+				],
+				"room": {
+					"name": "c3lounge",
+					"slug": "33-c3lounge",
+					"guid": "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-2683-non-linear-composition-for-video-games/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "b9071d4e-7206-5a7b-b94c-9318641f2541",
+				"code": "EYUACW",
+				"slug": "40c3-chaos-computer-music-club-3408-avocadoom-liquid-dnb",
+				"start": "2026-12-27T15:00:00+01:00",
+				"end": "2026-12-27T16:00:00+01:00",
+				"title": "avocadoom - Liquid DnB",
+				"subtitle": null,
+				"languages": ["en"],
+				"abstract": "After a long day of being a model citizen, it is time for you to let the smooth and warm tones of liquid DnB take over your body.",
+				"description": null,
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "avocadoom"
+					}
+				],
+				"room": {
+					"name": "c3lounge",
+					"slug": "33-c3lounge",
+					"guid": "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b"
+				},
+				"track": {
+					"slug": "dj-set"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-3408-avocadoom-liquid-dnb/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "CONCERT",
+				"guid": "664b1959-f2ab-5956-9067-c3ebd2b9c536",
+				"code": "ZJRST3",
+				"slug": "40c3-chaos-computer-music-club-4076-nymmer",
+				"start": "2026-12-27T19:00:00+01:00",
+				"end": "2026-12-27T20:00:00+01:00",
+				"title": "Nymmer",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "NYMMER ist das neuste Projekt des Berliner Komponisten-Duos Lisa Buchholz (Trompete) und Niko Zeidler (Saxophon).\nIhre Musik bewegt sich zwi…",
+				"description": {
+					"en": "NYMMER is the latest project by the Berlin-based composer duo Lisa Buchholz (trumpet) and Niko Zeidler (saxophone).\nTheir music oscillates b…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Nymmer"
+					}
+				],
+				"room": {
+					"name": "c3lounge",
+					"slug": "33-c3lounge",
+					"guid": "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b"
+				},
+				"track": {
+					"slug": "live"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-4076-nymmer/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "CONCERT",
+				"guid": "23b245b8-734e-557a-8899-e91551da820a",
+				"code": "ZVAW7K",
+				"slug": "40c3-chaos-computer-music-club-2817-menschroboter-a-tribute-to-kraftwerk",
+				"start": "2026-12-27T20:00:00+01:00",
+				"end": "2026-12-27T21:00:00+01:00",
+				"title": "MenschRoboter, a tribute to Kraftwerk",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "Als MenschRoboter treten drei Roboter mit ihrem Erbauer, Claus de Maus, auf und spielen Songs von Kraftwerk nach.\nHierbei werden die Songs i…",
+				"description": {
+					"en": "Mensch, Maschine und die Hits von Kraftwerk sind seit den 70ger-Jahren\nbis heute jedem bekannt. Kaum eine andere deutsche Band hat die inter…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Claus de Maus"
+					}
+				],
+				"room": {
+					"name": "c3lounge",
+					"slug": "33-c3lounge",
+					"guid": "fd9d8ea5-f5df-466b-aba0-7267aeacdc8b"
+				},
+				"track": {
+					"slug": "live"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-2817-menschroboter-a-tribute-to-kraftwerk/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "42ef312a-9fb6-5e3a-b8c9-5cd4c04d5a57",
+				"code": "SKEYDM",
+				"slug": "40c3-chaos-computer-music-club-3995-ralf-koster-mfoc-golden-pudel",
+				"start": "2026-12-27T12:00:00+01:00",
+				"end": "2026-12-27T14:00:00+01:00",
+				"title": "Ralf Köster / MFOC / Golden Pudel",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "He is older than God and also owns more records. That’s one of the many myths about Ralf Köster doing the rounds in Hamburg and the surround…",
+				"description": {
+					"en": "https://soundcloud.com/gr4ustufe/ralfs-ambient-mix\n"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Ralf Köster"
+					}
+				],
+				"room": {
+					"name": "Chill Floor",
+					"slug": "34-chill-floor",
+					"guid": "3fd7f12e-7ffd-4e54-be42-c7f9c1d1d622"
+				},
+				"track": {
+					"slug": "dj-set"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-3995-ralf-koster-mfoc-golden-pudel/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "0388dfda-317f-533b-8f8e-ee22cee33a54",
+				"code": "XTGJBZ",
+				"slug": "40c3-chaos-computer-music-club-3980-captain-of-none",
+				"start": "2026-12-27T14:00:00+01:00",
+				"end": "2026-12-27T16:00:00+01:00",
+				"title": "Captain of None",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "Captain of None moves freely between the familiar and the slightly out of place. Her sets are guided less by genre than by curiosity, weavin…",
+				"description": {
+					"en": "https://soundcloud.com/captain-of-none\n"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Captain of None"
+					}
+				],
+				"room": {
+					"name": "Chill Floor",
+					"slug": "34-chill-floor",
+					"guid": "3fd7f12e-7ffd-4e54-be42-c7f9c1d1d622"
+				},
+				"track": {
+					"slug": "dj-set"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-chaos-computer-music-club-3980-captain-of-none/",
+				"meta": {
+					"kind": "official",
+					"assembly": "lounge"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "8ece8f09-da76-4080-bb62-cbe36af51e02",
+				"code": "E3GRMTU",
+				"slug": "love-work-machine-9a94b6b1-tag4-1300",
+				"start": "2026-12-30T13:00:00+01:00",
+				"end": "2026-12-30T14:00:00+01:00",
+				"title": "LOVE WORK MACHINE",
+				"subtitle": null,
+				"languages": ["de", "en"],
+				"abstract": "Interactive media art for up to 60 participants: through dialogue with the machine, visitors explore the near future of work shaped by artif…",
+				"description": {
+					"en": "LOVE WORK MACHINE is interactive media art. Up to 60 participants interact directly with the machine and collectively shape their vision of…",
+					"de": "LOVE WORK MACHINE ist interaktive Medienkunst. Bis zu 60 Teilnehmer*innen agieren direkt mit der Maschine und gestalten gemeinsam ihre Visio…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Lajos Talamonti & Georg Werner"
+					}
+				],
+				"room": {
+					"name": "Call for Art Workshops",
+					"slug": "call-for-art-workshops",
+					"guid": "23f94be7-c040-4ea3-8308-f03ef1449fd9"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/love-work-machine-9a94b6b1-tag4-1300/",
+				"meta": {
+					"kind": "official",
+					"assembly": "art"
+				}
+			},
+			{
+				"type": "TALK",
+				"guid": "f15cd5a0-07c1-4f52-8443-3fd6160c537b",
+				"code": "EFJ33X9",
+				"slug": "love-work-machine-9a94b6b1-tag4-1430",
+				"start": "2026-12-30T14:30:00+01:00",
+				"end": "2026-12-30T15:30:00+01:00",
+				"title": "LOVE WORK MACHINE",
+				"subtitle": null,
+				"languages": ["de", "en"],
+				"abstract": "Interactive media art for up to 60 participants: through dialogue with the machine, visitors explore the near future of work shaped by artif…",
+				"description": {
+					"en": "LOVE WORK MACHINE is interactive media art. Up to 60 participants interact directly with the machine and collectively shape their vision of…",
+					"de": "LOVE WORK MACHINE ist interaktive Medienkunst. Bis zu 60 Teilnehmer*innen agieren direkt mit der Maschine und gestalten gemeinsam ihre Visio…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Lajos Talamonti & Georg Werner"
+					}
+				],
+				"room": {
+					"name": "Call for Art Workshops",
+					"slug": "call-for-art-workshops",
+					"guid": "23f94be7-c040-4ea3-8308-f03ef1449fd9"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/love-work-machine-9a94b6b1-tag4-1430/",
+				"meta": {
+					"kind": "official",
+					"assembly": "art"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "bcb23ee9-715e-4413-8916-4ec4f5e21efd",
+				"code": "ETNBNTK",
+				"slug": "frikadellendiplom-hygieneschulung-nach-42-43-ifsg",
+				"start": "2026-12-27T11:30:00+01:00",
+				"end": "2026-12-27T12:55:00+01:00",
+				"title": "Frikadellendiplom (Hygieneschulung nach §§ 42, 43 IfSG)",
+				"subtitle": null,
+				"languages": ["de", "en"],
+				"abstract": "",
+				"description": {
+					"en": "Hygiene Training according to § 43 IfSG (German Infection Protection Act)\nWe are again conducting hygiene training sessions — also known as…",
+					"de": "Für alle, die in die Lebensmittelzubereitung für andere eingebunden sind führen wir wieder die verpflichtenden Hygieneschulungen - vulgo \"Fr…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "m4rtin"
+					}
+				],
+				"room": {
+					"name": "SoS Lecture A1.b",
+					"slug": "sos-lecture-a1b",
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f64"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/frikadellendiplom-hygieneschulung-nach-42-43-ifsg/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "08842f3a-40d0-42e9-b0d2-c81b121bb2ef",
+				"code": "EVKRHWV",
+				"slug": "fairphone-meetup-all-creatures-welcome",
+				"start": "2026-12-27T13:00:00+01:00",
+				"end": "2026-12-27T14:25:00+01:00",
+				"title": "Fairphone Meetup (all creatures welcome)",
+				"subtitle": null,
+				"languages": ["de", "en"],
+				"abstract": "",
+				"description": {
+					"en": "We look forward to seeing all users, interested parties, and other beings! We ourselves are Fairphone Angels and will be bringing Fairphone…",
+					"de": "Wir freuen uns auf alle Nutzenden, Interessierten und andere Wesen! Wir selbst sind Fairphone Angels und bringen Fairphone 3, Fairphone 4, F…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Dia"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "mde (he/him)"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "t_aus_m (er/ihm, he/him, they/them)"
+					}
+				],
+				"room": {
+					"name": "SoS Lecture A1.b",
+					"slug": "sos-lecture-a1b",
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f64"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/fairphone-meetup-all-creatures-welcome/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "2aea66ca-7a6c-43ae-9b63-2374dc670211",
+				"code": "E3QF38T",
+				"slug": "greg-egans-permutation-city",
+				"start": "2026-12-27T14:30:00+01:00",
+				"end": "2026-12-27T14:55:00+01:00",
+				"title": "Greg Egan's Permutation City: What if Consciousness was Turing-Computable?",
+				"subtitle": null,
+				"languages": ["en", "de"],
+				"abstract": "",
+				"description": {
+					"en": "In \"Permutation City\" von 1994, Greg Egan describes a late 21th century, in which consciousness has turned out to be Turing-computable and c…",
+					"de": "In \"Permutation City\" from 1994 beschreibt Greg Egan ein spätes 21. Jahrhundert, in welcher sich das Bewusstsein als Turing-berechenbar hera…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "samueladrianantz"
+					}
+				],
+				"room": {
+					"name": "SoS Lecture A1.b",
+					"slug": "sos-lecture-a1b",
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f64"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/greg-egans-permutation-city/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "eaad6a71-b379-4c2f-811d-8e6099e0015a",
+				"code": "EJNKWEV",
+				"slug": "roger-penroses-the-emperors-new-mind",
+				"start": "2026-12-27T15:00:00+01:00",
+				"end": "2026-12-27T15:25:00+01:00",
+				"title": "Roger Penrose's The Emperor's New Mind: What if Consciousness was not Turing-Computable?",
+				"subtitle": null,
+				"languages": ["en", "de"],
+				"abstract": "",
+				"description": {
+					"en": "Consciousness is an odd thing; it's still unknown what it is exactly and how it arises. in \"The Emperor's New Mind\" from 1989, the physicist…",
+					"de": "Das Bewusstsein ist eine seltsame Sache; es ist immer noch unbekannt was es genau ist und wie es zustandekommt. In \"The Emperor's New Mind\"…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "samueladrianantz"
+					}
+				],
+				"room": {
+					"name": "SoS Lecture A1.b",
+					"slug": "sos-lecture-a1b",
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f64"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/roger-penroses-the-emperors-new-mind/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "5938340c-2b01-4b59-a57f-8023987895c3",
+				"code": "ENZZUY8",
+				"slug": "positive-affirmations-for-s-types-or-anyone-really",
+				"start": "2026-12-27T15:30:00+01:00",
+				"end": "2026-12-27T16:55:00+01:00",
+				"title": "Forced Happiness - Positive Affirmations for s-Types (or anyone really)",
+				"subtitle": null,
+				"languages": ["de", "en"],
+				"abstract": "",
+				"description": {
+					"en": "Are you exceptionally good at being submissive but absolutely terrible at accepting praise? Do you dismiss your own achievements faster than…",
+					"de": "Du bist außergewöhnlich gut darin, submissiv zu sein, aber absolut schlecht darin, Lob anzunehmen? Du redest deine eigenen Erfolge schneller…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "cirdancalime"
+					}
+				],
+				"room": {
+					"name": "SoS Lecture A1.b",
+					"slug": "sos-lecture-a1b",
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f64"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/positive-affirmations-for-s-types-or-anyone-really/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "abf06fc4-6752-4730-9309-d1a0dd3244c2",
+				"code": "E8HEZDT",
+				"slug": "end-cement-uber-deutschlands-groten-klimakiller-weltweiten-widerstand-und-kreative-proteste",
+				"start": "2026-12-27T18:00:00+01:00",
+				"end": "2026-12-27T18:55:00+01:00",
+				"title": "End Cement - Über Deutschlands größten Klimakiller, weltweiten Widerstand und kreative Proteste",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "",
+				"description": {
+					"de": "Beton ist überall und bedeutet Zerstörung: Allein die Herstellung des nötigen Zements sorgt für acht Prozent der gesamten menschengemachten…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Marlene314"
+					}
+				],
+				"room": {
+					"name": "SoS Lecture A1.b",
+					"slug": "sos-lecture-a1b",
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f64"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/end-cement-uber-deutschlands-groten-klimakiller-weltweiten-widerstand-und-kreative-proteste/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "WORKSHOP",
+				"guid": "6f4ead83-e1da-4f05-a513-ea8175bfe796",
+				"code": "EMUJ8NQ",
+				"slug": "dante-aes67-smpte-st-2110-ptp-tinkering-session",
+				"start": "2026-12-28T14:00:00+01:00",
+				"end": "2026-12-28T15:00:00+01:00",
+				"title": "Dante / AES67 / SMPTE ST 2110 / PTP Tinkering Session",
+				"subtitle": null,
+				"languages": ["en"],
+				"abstract": "",
+				"description": {
+					"en": "Bring your AoIP gear, plug it into a shared switch and let's see what breaks. Something will.\n\nNo talk, no slides. The plan is to build a sm…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Oliver Ettlin"
+					}
+				],
+				"room": {
+					"name": "SoS Prag",
+					"slug": "sos-prag",
+					"guid": "ebf78e86-6a6b-504b-a3ab-b33c864b47fa"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/dante-aes67-smpte-st-2110-ptp-tinkering-session/",
+				"meta": {
+					"kind": "assembly",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "WORKSHOP",
+				"guid": "4ce99b66-7b5c-4755-b621-87f8c1eaa71f",
+				"code": "EVLCAZ9",
+				"slug": "germany-taiwan-lets-build-civic-tech-together",
+				"start": "2026-12-29T15:00:00+01:00",
+				"end": "2026-12-29T16:30:00+01:00",
+				"title": "Germany × Taiwan: Let's Build Civic Tech together!",
+				"subtitle": null,
+				"languages": ["en"],
+				"abstract": "",
+				"description": {
+					"en": "How can we turn political frustration into collective action? Following\nour talk, we want to bring together hackers, civic-tech communities…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Melanie Stein"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "Peter Cui"
+					}
+				],
+				"room": {
+					"name": "SoS Prag",
+					"slug": "sos-prag",
+					"guid": "ebf78e86-6a6b-504b-a3ab-b33c864b47fa"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/germany-taiwan-lets-build-civic-tech-together/",
+				"meta": {
+					"kind": "assembly",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "WORKSHOP",
+				"guid": "bc327701-cd44-4255-8ae9-172a732527d8",
+				"code": "ETT3UEZ",
+				"slug": "digital-rite-of-passage-try-the-conversations",
+				"start": "2026-12-30T14:00:00+01:00",
+				"end": "2026-12-30T15:00:00+01:00",
+				"title": "Digital Rite of Passage: Try the Conversations",
+				"subtitle": null,
+				"languages": ["en"],
+				"abstract": "",
+				"description": {
+					"en": "The Digital Rite of Passage is a framework for parents guiding their children into digital life. It is a series of eight conversations, one…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "Yoav Aviram"
+					}
+				],
+				"room": {
+					"name": "SoS Prag",
+					"slug": "sos-prag",
+					"guid": "ebf78e86-6a6b-504b-a3ab-b33c864b47fa"
+				},
+				"flags": ["DO_NOT_RECORD"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/digital-rite-of-passage-try-the-conversations/",
+				"meta": {
+					"kind": "assembly",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "6dd31dfc-1ccf-4ade-b9dd-78d5b481346f",
+				"code": "E33JLBC",
+				"slug": "disclosureccc",
+				"start": "2026-12-27T20:30:00+01:00",
+				"end": "2026-12-27T21:25:00+01:00",
+				"title": "disclosure@ccc",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "",
+				"description": null,
+				"participants": [
+					{
+						"role": "HOST",
+						"name": "kantorkel"
+					},
+					{
+						"role": "HOST",
+						"name": "Poschi"
+					},
+					{
+						"role": "HOST",
+						"name": "smeky"
+					}
+				],
+				"room": {
+					"name": "SoS Petersburg",
+					"slug": "sos-petersburg",
+					"guid": "8393b698-f290-5064-9c6b-479618581e0f"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/disclosureccc/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "031f9418-16aa-4520-a800-3d86ad74ef31",
+				"code": "EGQCECW",
+				"slug": "introduction-to-contact-improvisation-dance",
+				"start": "2026-12-27T19:00:00+01:00",
+				"end": "2026-12-27T20:25:00+01:00",
+				"title": "Introduction to contact improvisation (dance)",
+				"subtitle": null,
+				"languages": ["en", "nl-NL"],
+				"abstract": "",
+				"description": {
+					"en": "A fun and gentle introduction to contact improvisation. Through simple exercises we explore how to listen, connect and move together.\n\nConta…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "CiHi"
+					}
+				],
+				"room": {
+					"name": "SoS Workshop A1.a",
+					"slug": "sos-workshop-a1a",
+					"guid": "51ca6c4d-f56a-4927-b25c-d5da5ace6f63"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/introduction-to-contact-improvisation-dance/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "737bf1d2-549d-467d-a46b-f5e78e7eb92f",
+				"code": "EUYDEMX",
+				"slug": "outdoors-workout-lets-sport-together-day-0",
+				"start": "2026-12-27T11:30:00+01:00",
+				"end": "2026-12-27T12:00:00+01:00",
+				"title": "Outdoors Workout: Let's sport together! Day 1",
+				"subtitle": null,
+				"languages": ["de", "en"],
+				"abstract": "",
+				"description": {
+					"en": "Sport alone is no fun. Let's do sports together!\n\nBring your sportswear, a water bottle and a deodorant and start the day with a workout! We…",
+					"de": "Sport allein macht keinen Spaß. Lass uns zusammen Sport treiben!\n\nBring deine Sportkleidung, eine Wasserflasche und ein Deodorant mit und st…"
+				},
+				"participants": [],
+				"location": {
+					"@type": "Place",
+					"name": "Eingang der Messehalle Hamburg (Messeplatz 1)"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/outdoors-workout-lets-sport-together-day-0/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "89ad731a-b9cc-4061-8bf7-809cf8f8c044",
+				"code": "E8NNYEB",
+				"slug": "workshop-for-the-cutest-led-earringspins-ever-45-minutes-deeng",
+				"start": "2026-12-27T12:00:00+01:00",
+				"end": "2026-12-27T12:45:00+01:00",
+				"title": "Workshop for the cutest LED earrings/pins EVER! (45 minutes) (DE/ENG)",
+				"subtitle": null,
+				"languages": ["de", "en"],
+				"abstract": "",
+				"description": {
+					"en": "Learn to solder! Be proud of what you have learnt! Wear your blinking LED earrings/pins and they'll light your way to the next cute party pl…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "M4R4R"
+					}
+				],
+				"location": {
+					"@type": "Place",
+					"name": "Ewiger Lötworkshop"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/workshop-for-the-cutest-led-earringspins-ever-45-minutes-deeng/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "99ff3213-d17a-48c7-bdf0-13f7c3c994f9",
+				"code": "EZXYJ3H",
+				"slug": "ich-glaub-es-dect-dect-games",
+				"start": "2026-12-27T12:00:00+01:00",
+				"end": "2026-12-27T12:30:00+01:00",
+				"title": "Ich glaub es DECT - DECT Games",
+				"subtitle": null,
+				"languages": ["de"],
+				"abstract": "",
+				"description": {
+					"en": "What the DECT?! This is no raffle, you have to earn it: the prize is an Avaya Enterprise DECT with charging cradle. The games are open to an…",
+					"de": "Ich glaub, es DECT! Wir verlosen nichts, du musst es dir verdienen: Zu gewinnen gibt es ein Avaya Enterprise DECT mit Ladestation. Teilnehme…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "kerbenzahn"
+					}
+				],
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/ich-glaub-es-dect-dect-games/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "7953072e-3cec-499a-b0c6-d338d14f25fd",
+				"code": "EU7RACT",
+				"slug": "feelings-check-in-day-1",
+				"start": "2026-12-27T13:00:00+01:00",
+				"end": "2026-12-27T14:00:00+01:00",
+				"title": "Feelings check-in (day 1)",
+				"subtitle": null,
+				"languages": ["en"],
+				"abstract": "",
+				"description": {
+					"en": "Attending Congress can be challenging. The Feelings Check-in provides a safe space where we can reflect upon how we're doing and receive gen…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "marcin"
+					}
+				],
+				"location": {
+					"@type": "Place",
+					"name": "Recurse Center assembly (B2, lower level)"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/feelings-check-in-day-1/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "c4e09ef3-a233-4252-b0e7-a4f379895b61",
+				"code": "ENVXSEX",
+				"slug": "ava-kissing-booth",
+				"start": "2026-12-27T16:10:00+01:00",
+				"end": "2026-12-27T16:50:00+01:00",
+				"title": "ava petting booth",
+				"subtitle": null,
+				"languages": [],
+				"abstract": "",
+				"description": {
+					"en": "lesbians, sapphics and cute enbies pet and touch the ava\n\nit's quite simple, really!\n"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "avastar"
+					}
+				],
+				"location": {
+					"@type": "Place",
+					"name": "polyproto Assembly"
+				},
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/ava-kissing-booth/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "a08c5a47-6d12-4efc-b3c3-1d9a728d1dc2",
+				"code": "EEDVJUZ",
+				"slug": "chaos-meets-museumsbahn",
+				"start": "2026-12-28T10:30:00+01:00",
+				"end": "2026-12-28T11:30:00+01:00",
+				"title": "Chaos meets Museumsbahn",
+				"subtitle": null,
+				"languages": ["de", "en", "pt-PT"],
+				"abstract": "",
+				"description": {
+					"en": "Meetup for everybody who wants to create a network between chaos entities and heritage trains. Heritage trains need people who know modern t…",
+					"de": "Meetup für alle, die die Chaos-Welt mit der Musuemsbahnwelt vernetzen wollen. Museumsbahnen brauchen Menschen die moderne Technik beherrsche…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "nils-dfs"
+					}
+				],
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/chaos-meets-museumsbahn/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "90e70684-4444-4761-9c61-166d58e1eae8",
+				"code": "EUZ9TJW",
+				"slug": "c3fitti",
+				"start": "2026-12-28T11:00:00+01:00",
+				"end": "2026-12-28T11:25:00+01:00",
+				"title": "c3fitti",
+				"subtitle": null,
+				"languages": ["en", "de"],
+				"abstract": "",
+				"description": {
+					"en": "we'll meet at chaos events to chat and work out. working with computers can be depressing. lifting weights helps you ease the pain -- both p…"
+				},
+				"participants": [],
+				"flags": ["SELF_ORGANIZED"],
+				"url": "https://events.ccc.de/congress/2026/hub/event/c3fitti/",
+				"meta": {
+					"kind": "sos",
+					"assembly": "sos"
+				}
+			},
+			{
+				"type": "WORKSHOP",
+				"guid": "eb29a1b3-247e-4055-be2a-d8cc2c511a6c",
+				"code": "ELBZJGF",
+				"slug": "halsbander-basteln-59",
+				"start": "2026-12-29T16:00:00+01:00",
+				"end": "2026-12-29T18:00:00+01:00",
+				"title": "KinkyGeeks: Halsbänder basteln (AUSGEBUCHT)",
+				"subtitle": null,
+				"languages": ["de-DE"],
+				"abstract": "",
+				"description": {
+					"en": "We make collars from BioThane®, a vegan leather alternative.\nThe base colour will be black, we have a range of options for the second colour…",
+					"de": "Wir basteln Halsbänder aus BioThane®, einem veganen Lederersatz.\nDie Grundfarbe wird schwarz sein, als 2. Farbe haben wir verschiedenes zur…"
+				},
+				"participants": [],
+				"location": {
+					"@type": "Place",
+					"name": "KinkyGeeks Assembly"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/halsbander-basteln-59/",
+				"meta": {
+					"kind": "assembly",
+					"assembly": "kinkygeeks"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "00000000-0000-4000-8000-000000000001",
+				"start": "2026-12-28T12:00:00+01:00",
+				"end": "2026-12-28T13:00:00+01:00",
+				"title": " ",
+				"url": "https://events.ccc.de/congress/2026/hub/event/broken-1/",
+				"meta": {
+					"kind": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "00000000-0000-4000-8000-000000000002",
+				"start": "soon",
+				"end": "2026-12-28T13:00:00+01:00",
+				"title": "Broken entry 2",
+				"url": "https://events.ccc.de/congress/2026/hub/event/broken-2/",
+				"meta": {
+					"kind": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "00000000-0000-4000-8000-000000000003",
+				"start": "2026-12-28T12:00:00+01:00",
+				"end": "2026-12-28T13:00:00+01:00",
+				"title": "Broken entry 3",
+				"url": "",
+				"meta": {
+					"kind": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "00000000-0000-4000-8000-000000000004",
+				"start": "2026-12-28T12:00:00+01:00",
+				"end": "2026-12-28T11:00:00+01:00",
+				"title": "Broken entry 4",
+				"url": "https://events.ccc.de/congress/2026/hub/event/broken-4/",
+				"meta": {
+					"kind": "sos"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "00000000-0000-4000-8000-000000000005",
+				"start": "2026-12-26T12:00:00+01:00",
+				"end": "2026-12-28T13:00:00+01:00",
+				"title": "Broken entry 5",
+				"url": "https://events.ccc.de/congress/2026/hub/event/broken-5/",
+				"meta": {
+					"kind": "sos"
+				}
+			},
+			{
+				"type": "CEREMONY",
+				"guid": "67fc59ed-a487-5e7c-97bf-1a508a460e10",
+				"code": "9YJPRF",
+				"slug": "40c3-2576-40c3-opening-ceremony",
+				"start": "2026-12-27T11:00:00+01:00",
+				"end": "2026-12-27T11:30:00+01:00",
+				"title": "40C3: Opening Ceremony",
+				"subtitle": null,
+				"languages": ["de"],
+				"interpretations": ["en", "fr"],
+				"abstract": "Model Citizens, Platz nehmen!",
+				"description": {
+					"en": "Hier gibt’s die wichtigsten Infos für den Congress und den Einstieg in vier Tage voller Ideen, Hacks, Party und Community. Bitte vorbildlich…",
+					"de": "Hier gibt’s die wichtigsten Infos für den Congress und den Einstieg in vier Tage voller Ideen, Hacks, Party und Community. Bitte vorbildlich…"
+				},
+				"participants": [
+					{
+						"role": "SPEAKER",
+						"name": "tomate"
+					},
+					{
+						"role": "SPEAKER",
+						"name": "LJ"
+					}
+				],
+				"room": {
+					"name": "access",
+					"slug": "29-access",
+					"guid": "1f2ddfbc-7e8c-5af7-b018-ccdac5b7f5c2"
+				},
+				"track": {
+					"slug": "chaos-community-creations"
+				},
+				"url": "https://events.ccc.de/congress/2026/hub/event/40c3-2576-40c3-opening-ceremony/",
+				"meta": {
+					"kind": "official",
+					"assembly": "ccc"
+				}
+			},
+			{
+				"type": "OTHER",
+				"guid": "00000000-0000-4000-8000-000000000006",
+				"start": "2026-12-28T12:00:00+01:00",
+				"end": "2026-12-28T13:00:00+01:00",
+				"title": "Broken entry 6",
+				"url": "https://events.ccc.de/congress/2026/hub/event/broken-6/",
+				"meta": {
+					"kind": "sos"
+				},
+				"languages": "de"
+			},
+			null
+		]
+	}
+}
