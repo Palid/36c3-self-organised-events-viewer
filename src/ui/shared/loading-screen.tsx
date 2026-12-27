@@ -1,13 +1,11 @@
 import { useSignal } from "@preact/signals";
 import { failedState, LOADING_TEXT } from "../../core/messages";
+import type { DataProblem } from "../../core/types";
 import { refreshData, retryData } from "../../data/loader";
 import { dataStatus } from "../../state/store";
 import { revealSessions } from "./empty-state";
 
-export function LoadingScreen() {
-	const { phase, problem } = dataStatus.value;
-	const failed = phase === "failed" && problem ? failedState(problem) : null;
-
+export function useRetry(problem: DataProblem | null) {
 	const working = useSignal(false);
 	const retry = async () => {
 		if (working.value) return;
@@ -16,6 +14,13 @@ export function LoadingScreen() {
 		await refreshData();
 		working.value = false;
 	};
+	return { working: working.value, retry };
+}
+
+export function LoadingScreen() {
+	const { phase, problem } = dataStatus.value;
+	const failed = phase === "failed" && problem ? failedState(problem) : null;
+	const { working, retry } = useRetry(problem);
 
 	return (
 		<div class="loading-screen" role="status">
@@ -26,12 +31,12 @@ export function LoadingScreen() {
 					<button
 						type="button"
 						class="loading-screen__button"
-						aria-disabled={working.value}
+						aria-disabled={working}
 						onClick={({ currentTarget }) =>
 							revealSessions(currentTarget, retry)
 						}
 					>
-						{working.value ? LOADING_TEXT : failed.action}
+						{working ? LOADING_TEXT : failed.action}
 					</button>
 				</>
 			) : (

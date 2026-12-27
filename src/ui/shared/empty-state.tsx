@@ -23,7 +23,21 @@ import {
 	view,
 } from "../../state/store";
 
-// The button goes away with its message, so focus moves on to the first session it revealed.
+// A button that goes away with its message would drop focus to the page.
+export function moveFocusOn(
+	button: HTMLElement,
+	list: HTMLElement,
+	findSession: () => HTMLElement | null | undefined,
+	options?: FocusOptions,
+): void {
+	requestAnimationFrame(() => {
+		if (button.isConnected || document.activeElement !== document.body) return;
+		const session = findSession();
+		if (!session) list.tabIndex = -1;
+		(session ?? list).focus(options);
+	});
+}
+
 export async function revealSessions(
 	button: HTMLElement,
 	reveal: () => void | Promise<void>,
@@ -32,12 +46,9 @@ export async function revealSessions(
 	const sessions = () => [...list.querySelectorAll<HTMLElement>(".cover")];
 	const before = sessions();
 	await reveal();
-	requestAnimationFrame(() => {
-		if (button.isConnected || document.activeElement !== document.body) return;
-		const revealed = sessions().find((session) => !before.includes(session));
-		if (!revealed) list.tabIndex = -1;
-		(revealed ?? list).focus();
-	});
+	moveFocusOn(button, list, () =>
+		sessions().find((session) => !before.includes(session)),
+	);
 }
 
 const otherDayWithSessions = () =>
