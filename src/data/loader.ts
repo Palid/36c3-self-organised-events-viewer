@@ -153,7 +153,11 @@ function showCopy(copy: Copy, problem: DataProblem | null): void {
 	try {
 		batch(() => {
 			schedule.value = copy.schedule;
-			dataStatus.value = { phase: "ready", dataAt: copy.dataAt, problem };
+			dataStatus.value = {
+				phase: "ready",
+				dataAt: copy.dataAt,
+				problem: problem ?? (copy.fromSnapshot ? "failed" : null),
+			};
 		});
 	} catch (error) {
 		// The copy is only a head start; the request has to follow.
@@ -183,10 +187,7 @@ async function showSnapshot(limit: AbortController): Promise<boolean> {
 	const stored = await readLastGood(showLate);
 	if (!limit.signal.aborted) {
 		const copy = stored?.fromSnapshot === false ? stored : snapshot;
-		showCopy(
-			copy,
-			copy.fromSnapshot || isOld(copy.dataAt, Date.now()) ? "failed" : null,
-		);
+		showCopy(copy, isOld(copy.dataAt, Date.now()) ? "failed" : null);
 		// Stored, so that the next visit shows it at once, also without a connection.
 		writeSnapshot(snapshot.body, snapshot.etag, snapshot.dataAt);
 	}

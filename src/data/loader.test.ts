@@ -1340,6 +1340,16 @@ describe("the snapshot", () => {
 		expect(confirmedTime()).toBe(START.toISOString());
 	});
 
+	it("has its notice at once after a reload, until an answer arrives", async () => {
+		snapshotReply = taken(HOUR);
+		await start(broken);
+		const sessions = later();
+		await reopen(sessions.waiting);
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+		await sessions.answer(good('"b"'));
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+	});
+
 	it("is replaced after a reload by an answer that seems older", async () => {
 		snapshotReply = taken(2 * MINUTE);
 		await start(broken);
@@ -1542,6 +1552,7 @@ describe("a stored copy that is read late", () => {
 		await startSlowly(3, untilAborted);
 		await until(3);
 		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value.problem).toBe("failed");
 	});
 
 	it("replaces a snapshot when another tab has stored it since", async () => {
