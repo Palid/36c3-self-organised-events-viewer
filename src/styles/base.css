@@ -47,6 +47,12 @@ input {
 	border-radius: 0;
 	color: inherit;
 	font: inherit;
+}
+
+a,
+button,
+input,
+label {
 	touch-action: manipulation;
 }
 
