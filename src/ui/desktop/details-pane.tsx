@@ -26,6 +26,15 @@ document.addEventListener("click", ({ target, detail }) => {
 	});
 });
 
+// Keeps the place beside the list, whose width would jump with the first and the last match.
+export function EmptyDetailsPane() {
+	return (
+		<aside class="details-pane is-empty" aria-label="Session details">
+			<p class="details-pane__empty">No session to show.</p>
+		</aside>
+	);
+}
+
 export function DetailsPane() {
 	const session = current.value;
 	const pane = useRef<HTMLElement>(null);

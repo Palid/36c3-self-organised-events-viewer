@@ -5,6 +5,15 @@
 	overflow-y: auto;
 }
 
+.details-pane.is-empty {
+	border-left: 1px solid var(--line);
+	color: var(--muted);
+}
+
+.details-pane__empty {
+	margin: 0;
+}
+
 .details-pane__actions {
 	position: absolute;
 	top: 24px;

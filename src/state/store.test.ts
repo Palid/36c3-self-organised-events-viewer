@@ -881,6 +881,34 @@ describe("details", () => {
 			expect(id()).toBe("tomorrow");
 		});
 
+		test("stay while the list is empty, until it has a first row again", () => {
+			store.setSearch("nothing like it");
+			expect(ids(visible())).toEqual([]);
+			expect(shown()).toEqual([first, true]);
+			store.setSearch("");
+			expect(id()).toBe("second");
+			store.setSearch("nothing like it");
+			load([make("nothing like it"), second]);
+			expect(id()).toBe("nothing like it");
+		});
+
+		test("take the first row when the list fills by itself", () => {
+			store.toggleSaved("first");
+			store.toggleSaved("second");
+			store.toggleSavedOnly();
+			expect(id()).toBe("first");
+			store.toggleSaved("second");
+			expect(id()).toBe("second");
+			store.toggleSaved("first");
+			expect(id()).toBe("second");
+		});
+
+		test("go when fresh data no longer has the session of an empty list", () => {
+			store.setSearch("nothing like it");
+			load([second]);
+			expect(shown()).toEqual([null, false]);
+		});
+
 		test("appear once an empty list has a session", () => {
 			load([]);
 			expect(id()).toBeUndefined();

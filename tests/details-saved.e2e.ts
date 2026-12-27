@@ -193,6 +193,70 @@ async function closeOnPhone(page: Page): Promise<void> {
 	await expect(details(page)).toBeHidden();
 }
 
+test.describe("the details beside the List", () => {
+	test.skip(isPhone, "The phone shows the details on their own.");
+
+	const box = async (locator: Locator) => {
+		const found = await locator.boundingBox();
+		if (!found) throw new Error("not on screen");
+		return found;
+	};
+	const search = (page: Page): Locator =>
+		page.getByRole("searchbox", { name: "Search sessions" });
+	const nothing = (page: Page): Locator =>
+		page.getByRole("heading", { name: "Nothing here" });
+
+	test("keep the last session and their place when nothing matches", async ({
+		page,
+	}) => {
+		await start(page);
+		await expect(detailsTitle(page, early.title)).toBeVisible();
+		const list = await box(page.getByRole("main"));
+		const pane = await box(details(page));
+
+		await search(page).fill("zeppelin");
+		await expect(nothing(page)).toBeVisible();
+		await expect(detailsTitle(page, early.title)).toBeVisible();
+		expect(await box(page.getByRole("main"))).toEqual(list);
+		expect(await box(details(page))).toEqual(pane);
+
+		await search(page).fill("lock picking");
+		await expect(detailsTitle(page, third.title)).toBeVisible();
+		expect(await box(details(page))).toEqual(pane);
+	});
+
+	test("say that there is no session until the first match", async ({
+		page,
+	}) => {
+		await start(page, { search: "?q=zeppelin" });
+		await expect(nothing(page)).toBeVisible();
+		await expect(details(page)).toHaveText("No session to show.");
+		const list = await box(page.getByRole("main"));
+		const pane = await box(details(page));
+
+		await search(page).fill("lock picking");
+		await expect(detailsTitle(page, third.title)).toBeVisible();
+		expect(await box(page.getByRole("main"))).toEqual(list);
+		expect(await box(details(page))).toEqual(pane);
+
+		await page.getByRole("button", { name: "Table", exact: true }).click();
+		await expect(details(page)).toHaveCount(0);
+	});
+
+	test("give focus to the list when Back closes the session beside an empty one", async ({
+		page,
+	}) => {
+		await start(page);
+		await open(page, third);
+		await search(page).fill("zeppelin");
+		await expect(nothing(page)).toBeVisible();
+		await detailsSave(page).focus();
+		await page.goBack();
+		await expect(details(page)).not.toContainText(third.title);
+		await expect(page.locator(":focus")).toHaveCount(1);
+	});
+});
+
 test.describe("what the details say", () => {
 	test("shows a talk in the designed order with every filled field", async ({
 		page,

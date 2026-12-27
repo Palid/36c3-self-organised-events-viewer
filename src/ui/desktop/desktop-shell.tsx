@@ -9,7 +9,7 @@ import { setListElement } from "../shared/list-scroll";
 import { LoadingScreen } from "../shared/loading-screen";
 import { ResultStatus } from "../shared/result-status";
 import { SkippedDialog } from "../shared/skipped-dialog";
-import { DetailsPane } from "./details-pane";
+import { DetailsPane, EmptyDetailsPane } from "./details-pane";
 import { ListView } from "./list-view";
 import { PlanGrid } from "./plan-grid";
 import { Sidebar } from "./sidebar";
@@ -26,8 +26,12 @@ const VIEWS: Record<View, ComponentType> = {
 export function DesktopShell() {
 	const Sessions = VIEWS[view.value];
 	const scrollbar = view.value === "list" ? "no-scrollbar" : "thin-scrollbar";
+	const ready = dataStatus.value.phase === "ready";
+	const emptyPane = ready && view.value === "list" && !detailsOpen.value;
 	return (
-		<div class={`desktop-shell${detailsOpen.value ? " is-details-open" : ""}`}>
+		<div
+			class={`desktop-shell${detailsOpen.value || emptyPane ? " is-details-open" : ""}`}
+		>
 			<Sidebar />
 			<main class="desktop-shell__main">
 				<Toolbar />
@@ -35,9 +39,9 @@ export function DesktopShell() {
 				<FieldsPanel />
 				<DataNotice />
 				<ResultStatus />
-				{dataStatus.value.phase === "ready" && <GridNotice />}
+				{ready && <GridNotice />}
 				<div class={`desktop-shell__list ${scrollbar}`} ref={setListElement}>
-					{dataStatus.value.phase === "ready" ? (
+					{ready ? (
 						<>
 							<Sessions />
 							<HiddenBanner />
@@ -49,6 +53,7 @@ export function DesktopShell() {
 				</div>
 			</main>
 			{detailsOpen.value && <DetailsPane />}
+			{emptyPane && <EmptyDetailsPane />}
 			<SkippedDialog />
 		</div>
 	);

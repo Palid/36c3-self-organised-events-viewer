@@ -494,6 +494,15 @@ for (const theme of THEMES) {
 			await expectAccessible(page);
 		});
 
+		test("List without a session to show", async ({ page }) => {
+			await openSample(page, { theme, view: "table", q: "no such session" });
+			await page.getByRole("button", { name: "List", exact: true }).click();
+			await expect(
+				page.getByRole("complementary", { name: "Session details" }),
+			).toHaveText("No session to show.");
+			await expectAccessible(page);
+		});
+
 		test("saved sessions while none is saved", async ({ page }) => {
 			await openSample(page, { theme });
 			await page.getByRole("button", { name: "Saved 0" }).click();

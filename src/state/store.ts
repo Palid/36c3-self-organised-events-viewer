@@ -200,8 +200,10 @@ effect(() => {
 	}
 	const kept = sessions.value.some((s) => s.id === firstRowId.peek());
 	if (kept && listChoices.value === firstRowChoices) return;
-	firstRowChoices = listChoices.value;
-	firstRowId.value = listGroups.value.flatMap((g) => g.sessions)[0]?.id;
+	const first = listGroups.value.flatMap((g) => g.sessions)[0]?.id;
+	// An empty list has no first row to take, so the session stays until the list has one again.
+	firstRowChoices = first && listChoices.value;
+	if (first || !kept) firstRowId.value = first;
 });
 export const current: ReadonlySignal<Session | null> = computed(
 	() =>

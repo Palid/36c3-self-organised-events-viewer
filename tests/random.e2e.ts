@@ -195,6 +195,7 @@ const look = (page: Page) =>
 					count: Number(button.textContent?.match(/\d+/)?.[0]),
 				}))[0],
 			details: texts("[aria-label='Session details'] h2"),
+			emptyPanes: count(".details-pane.is-empty"),
 			dialogs: [...document.querySelectorAll("dialog[open]")].map(label),
 			modals: count("dialog:modal"),
 			top: top ? label(top) : null,
@@ -263,7 +264,14 @@ function brokenProperties(screen: Screen, width: number): string[] {
 	if (address.session !== null) {
 		same("session in the address", session?.id, address.session);
 	}
-	same("open session", screen.details, session ? [session.title] : []);
+	const list = !phone && view.value === "list";
+	if (list && address.session === null && shownCount.value === 0) {
+		// The session shown last stays beside an empty list. Which one depends on every letter typed on the way.
+		same("details pane", screen.details.length + screen.emptyPanes, 1);
+	} else {
+		same("open session", screen.details, session ? [session.title] : []);
+		same("empty details pane", screen.emptyPanes, 0);
+	}
 
 	const grid = !phone && view.value === "plan";
 	const blocks = timeline.value.rooms.flatMap((room) => room.blocks).length;
