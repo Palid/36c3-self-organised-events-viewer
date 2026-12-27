@@ -12,9 +12,13 @@ const phone = {
 	hasTouch: true,
 };
 
+// This suite asks the public schedule feed, so only test:feed runs it.
+const ignored = process.env.E2E_FEED ? [] : ["**/real-feed.e2e.ts"];
+
 export default defineConfig({
 	testDir: "tests",
 	testMatch: "**/*.e2e.ts",
+	testIgnore: ignored,
 	fullyParallel: true,
 	forbidOnly: Boolean(process.env.CI),
 	workers: 2,
@@ -27,12 +31,12 @@ export default defineConfig({
 	projects: [
 		{
 			name: "desktop",
-			testIgnore: "**/phone.e2e.ts",
+			testIgnore: [...ignored, "**/phone.e2e.ts"],
 			use: { viewport: { width: 1440, height: 1000 } },
 		},
 		{
 			name: "laptop",
-			testIgnore: "**/phone.e2e.ts",
+			testIgnore: [...ignored, "**/phone.e2e.ts"],
 			use: { viewport: { width: 1200, height: 780 } },
 		},
 		{ name: "phone", use: phone },

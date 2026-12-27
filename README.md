@@ -55,6 +55,7 @@ You can add `&view=table`, `&view=plan`, `&theme=dark` or `&now=2026-12-27T12:05
 | `bun run test:unit` | Runs the unit tests |
 | `bun run knip` | Looks for unused code and dependencies |
 | `bun run test:e2e` | Runs the Playwright tests |
+| `bun run test:feed` | Tests the app with the real schedule |
 | `bun run test:mutation` | Runs the mutation tests |
 
 ### End-to-end tests
@@ -71,6 +72,14 @@ The tests make both builds and serve them on ports 24173 and 24174. To run one s
 E2E_PORT=25000 bun run test:e2e -- tests/smoke.e2e.ts
 ```
 
+`bun run test:e2e` does not use the public schedule feed. To test the app with the real schedule, run:
+
+```sh
+bun run test:feed
+```
+
+It makes one request to the public feed. Run it before a release or when someone asks for it, not on every push. It can fail because the feed is slow or has changed, even if the code has not.
+
 ### Mutation tests
 
 `bun run test:mutation` covers the rules, the data and feed code, and part of the state. It takes several minutes. For one file that has a test beside it:
@@ -85,7 +94,7 @@ Any surviving mutant fails the run. The report is in `reports/mutation/index.htm
 
 - On each commit: format and lint of the staged files. `bun install` sets up these Git hooks.
 - On each push: `typecheck`, `test:unit` and `knip`.
-- On GitHub, for pull requests to `master`: `lint`, `format:check`, `typecheck`, `test:unit`, `knip`, `build` and `test:e2e`. Mutation tests do not run there.
+- On GitHub, for pull requests to `master`: `lint`, `format:check`, `typecheck`, `test:unit`, `knip`, `build` and `test:e2e`. `test:feed` and the mutation tests do not run there.
 
 ## How it is put together
 
