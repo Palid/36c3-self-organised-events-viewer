@@ -1,10 +1,3 @@
-/* Text sizes and the time columns are in rem so they follow the visitor's font size. */
-.phone-list,
-.phone-condensed,
-.phone-plan {
-	font-size: 1rem;
-}
-
 .phone-list__head,
 .phone-condensed__heading,
 .phone-plan__heading {
@@ -42,9 +35,9 @@
 	font-size: 2rem;
 }
 
-/* A focused control must not end up under the sticky heading. */
+/* A focused control must not end up under the sticky heading, whose note moves to a second line with large text. */
 .phone-list button {
-	scroll-margin-top: 4rem;
+	scroll-margin-top: calc(4.025rem + 22px);
 }
 
 .phone-condensed button,

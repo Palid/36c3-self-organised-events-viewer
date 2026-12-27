@@ -34,7 +34,7 @@
 .phone-header__title {
 	flex: 1;
 	margin: 0;
-	font-size: 38px;
+	font-size: 2.375rem;
 }
 
 .phone-header__saved {
@@ -115,7 +115,7 @@
 .phone-view-bar__note {
 	display: block;
 	color: var(--muted);
-	font-size: 15px;
+	font-size: 0.9375rem;
 }
 
 .phone-view-bar__outside {
@@ -159,7 +159,8 @@
 	width: 100%;
 	height: 50px;
 	padding: 0 8px 0 46px;
-	font-size: 17px;
+	font-size: 1.0625rem;
+	text-overflow: ellipsis;
 }
 
 .phone-bottom-bar__filters {
