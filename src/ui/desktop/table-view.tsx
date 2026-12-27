@@ -144,7 +144,10 @@ export function TableView() {
 
 	return (
 		<div ref={container}>
-			<table class="table-view" style={{ minWidth: tableMinWidth(columns) }}>
+			<table
+				class="table-view"
+				style={{ minWidth: `${tableMinWidth(columns)}px` }}
+			>
 				{shownDay && (
 					<caption class="visually-hidden">
 						Sessions on {dayLabels(shownDay).long}
