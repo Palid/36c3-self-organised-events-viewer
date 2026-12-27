@@ -52,7 +52,8 @@ input {
 a,
 button,
 input,
-label {
+label,
+summary {
 	touch-action: manipulation;
 }
 

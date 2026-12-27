@@ -544,6 +544,9 @@ describe("details", () => {
 		const both = { subtitle: "Sub", description: "Text" };
 		expect(cardLine(make("s", both))).toBe("Sub");
 		expect(cardLine(make("s", { ...both, subtitle: "" }))).toBe("Text");
+		expect(cardLine(make("s", { description: "Text", abstract: "Abs" }))).toBe(
+			"Abs",
+		);
 		expect(cardLine(bare)).toBe("");
 	});
 });

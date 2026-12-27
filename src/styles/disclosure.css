@@ -1,0 +1,40 @@
+.disclosure {
+	border-block: 1px solid var(--line);
+}
+
+.disclosure__summary {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: var(--control);
+	padding: 6px 0;
+	font-weight: 700;
+	list-style: none;
+	cursor: pointer;
+}
+
+.disclosure__summary::-webkit-details-marker {
+	display: none;
+}
+
+.disclosure__label {
+	flex: 1;
+}
+
+.disclosure__summary .icon {
+	flex: none;
+	transition: transform 200ms ease-in-out;
+}
+
+.disclosure[open]:not([data-moving="closing"]) > .disclosure__summary .icon {
+	transform: rotate(180deg);
+}
+
+/* Holds the margins of the text inside, so that the measured height is the whole height. */
+.disclosure__content {
+	display: flow-root;
+}
+
+.disclosure[data-moving] > .disclosure__content {
+	overflow: hidden;
+}

@@ -1,5 +1,6 @@
 import { trackClass } from "./colours";
 import { languageName } from "./languages";
+import { firstText } from "./texts";
 import { formatLength, formatTime, TIME_ZONE } from "./time";
 import type { FieldDef, FieldState, Session, SessionType } from "./types";
 
@@ -117,7 +118,8 @@ export const FIELDS: FieldDef[] = [
 		width: 27,
 		minWidth: 230,
 		rank: 7,
-		cell: (s) => s.description ?? "",
+		cell: firstText,
+		searchText: (s) => [s.description, s.abstract].join("\n"),
 	},
 	{
 		key: "language",

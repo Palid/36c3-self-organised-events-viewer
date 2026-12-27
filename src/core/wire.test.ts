@@ -42,6 +42,7 @@ describe("isPayload, inside the lists", () => {
 			{
 				subtitle: "a",
 				description: "b",
+				abstract: "f",
 				track: "c",
 				trackSlug: "d",
 				host: "e",
@@ -78,6 +79,7 @@ describe("isPayload, inside the lists", () => {
 	it.each([
 		["subtitle", null],
 		["description", 1],
+		["abstract", null],
 		["track", {}],
 		["trackSlug", 1],
 		["host", []],

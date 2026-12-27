@@ -174,6 +174,15 @@ describe("cells and values", () => {
 		]);
 	});
 
+	it("shows the shorter of two texts and searches both", () => {
+		const s = make({ description: "A longer text", abstract: "Abstract" });
+		expect(cell("description", s)).toBe("Abstract");
+		expect(searchTextOf(fieldByKey("description"), s)).toBe(
+			"A longer text\nAbstract",
+		);
+		expect(searchTextOf(fieldByKey("description"), bare)).not.toMatch(/\S/);
+	});
+
 	it("names each type", () => {
 		expect(
 			(["official", "assembly", "sos", "other"] as const).map((type) =>

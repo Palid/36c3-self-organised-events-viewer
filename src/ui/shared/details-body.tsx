@@ -11,6 +11,7 @@ import {
 	titleIsLong,
 	typeName,
 } from "../../core/details";
+import { textsOf } from "../../core/texts";
 import { endsOnLaterDay, formatLength, statusOf } from "../../core/time";
 import type { Session } from "../../core/types";
 import {
@@ -21,11 +22,16 @@ import {
 	savedSessions,
 } from "../../state/store";
 import { Citizen } from "./citizen";
+import { Disclosure } from "./disclosure";
 import { ArrowIcon } from "./icons";
 
 interface DetailsBodyProps {
 	session: Session;
 	variant: "pane" | "screen";
+}
+
+function SessionText({ text }: { text: string }) {
+	return <p class="details-body__description">{text}</p>;
 }
 
 export function DetailsBody({ session, variant }: DetailsBodyProps) {
@@ -45,6 +51,7 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 	};
 
 	const { from, to } = timeRange(session);
+	const { shown, more } = textsOf(session);
 	const known = facts(session, available.value);
 	const overlaps = overlapRows(session, savedSessions.value);
 	const next = nextRows(session, daySessions.value);
@@ -97,8 +104,15 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 					<ArrowIcon />
 				</a>
 			)}
-			{session.description && (
-				<p class="details-body__description">{session.description}</p>
+			{shown.map((text) => (
+				<SessionText key={text} text={text} />
+			))}
+			{more && (
+				<div class="details-body__more" key={session.id}>
+					<Disclosure label="More about this session">
+						<SessionText text={more} />
+					</Disclosure>
+				</div>
 			)}
 			{known.length > 0 && (
 				<dl class="details-body__facts">

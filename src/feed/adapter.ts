@@ -95,14 +95,25 @@ const languagesOf = (codes: string[]): string[] =>
 
 const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 
-// Some hosts fill the description with ".", "(see abstract)" or the like.
-const descriptionOf = ({ description, abstract }: FeedEvent): string => {
-	const text = [description.en, description.de].find(hasWords) ?? "";
-	return text.length < SHORTEST_DESCRIPTION &&
-		abstract.length > text.length &&
-		hasWords(abstract)
-		? abstract
-		: text;
+const flat = (text: string): string => text.replace(/\s+/g, " ").toLowerCase();
+
+const textsOf = ({
+	description: { en, de },
+	abstract,
+}: FeedEvent): Pick<WireSession, "description" | "abstract"> => {
+	const description = [en, de].find(hasWords) ?? "";
+	if (!hasWords(abstract)) return description ? { description } : {};
+	// Some hosts fill the description with ".", "(see abstract)" or the like.
+	if (
+		description.length < SHORTEST_DESCRIPTION &&
+		abstract.length > description.length
+	) {
+		return { description: abstract };
+	}
+	if (flat(description).includes(flat(abstract))) return { description };
+	return flat(abstract).includes(flat(description))
+		? { description: abstract }
+		: { description, abstract };
 };
 
 const toSession = (
@@ -110,7 +121,6 @@ const toSession = (
 	event: FeedEvent,
 	day: number,
 ): WireSession => {
-	const description = descriptionOf(event);
 	const trackSlug = event.track.slug;
 	const track = nameOf(conference.tracks, trackSlug) ?? trackSlug;
 	const host = nameOf(conference.meta.assemblies, event.meta.assembly);
@@ -118,7 +128,7 @@ const toSession = (
 		id: event.guid,
 		title: event.title,
 		...(event.subtitle && { subtitle: event.subtitle }),
-		...(description && { description }),
+		...textsOf(event),
 		start: event.start,
 		minutes: minutesBetween(new Date(event.start), new Date(event.end)),
 		day,

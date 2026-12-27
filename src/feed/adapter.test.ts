@@ -116,6 +116,7 @@ describe("the saved feed", () => {
 			id: "67fc59ed-a487-5e7c-97bf-1a508a460e10",
 			title: "40C3: Opening Ceremony",
 			description: expect.stringMatching(/^Hier gibt’s die/),
+			abstract: "Model Citizens, Platz nehmen!",
 			start: "2026-12-27T11:00:00+01:00",
 			minutes: 30,
 			day: 1,
@@ -230,6 +231,44 @@ describe("the mapping", () => {
 			);
 		},
 	);
+
+	it.each([
+		[
+			"Bring your own rope",
+			"All about knots",
+			["Bring your own rope", "All about knots"],
+		],
+		["Seil", "Knot", ["Seil", "Knot"]],
+		["All about knots", "Ambient-Set", ["All about knots", "Ambient-Set"]],
+		["Bring your own rope", "***************", ["Bring your own rope"]],
+		["All about knots", "all  About\nKNOTS", ["All about knots"]],
+		[
+			"All about  knots and ropes",
+			"about knots AND",
+			["All about  knots and ropes"],
+		],
+		[
+			"about knots AND",
+			"All about  knots and ropes",
+			["All about  knots and ropes"],
+		],
+		[
+			"All aboutknots, really",
+			"All about knots",
+			["All aboutknots, really", "All about knots"],
+		],
+		[
+			"Das große Löten am Abend",
+			"DAS GROSSE LÖTEN",
+			["Das große Löten am Abend", "DAS GROSSE LÖTEN"],
+		],
+	])("keeps of the texts %p and %p only %p", (en, abstract, kept) => {
+		const [description, other] = kept;
+		const found = session({ description: { en }, abstract });
+		expect(found?.description).toBe(description);
+		expect(found?.abstract).toBe(other);
+		expect(found && "abstract" in found).toBe(kept.length === 2);
+	});
 
 	it.each([
 		["2026-12-27T06:00:00+01:00", 1],

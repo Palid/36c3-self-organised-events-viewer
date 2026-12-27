@@ -10,6 +10,7 @@ export interface Session {
 	title: string;
 	subtitle?: string;
 	description?: string;
+	abstract?: string;
 	start: Date;
 	minutes: number;
 	day: number;

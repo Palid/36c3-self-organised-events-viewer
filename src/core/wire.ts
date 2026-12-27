@@ -36,6 +36,7 @@ const isSession = shaped<WireSession>({
 	title: isText,
 	subtitle: maybe(isText),
 	description: maybe(isText),
+	abstract: maybe(isText),
 	start: isDate,
 	minutes: Number.isFinite,
 	day: Number.isFinite,

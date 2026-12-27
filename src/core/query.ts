@@ -1,4 +1,5 @@
 import { fieldByKey, searchTextOf, sortValueOf } from "./fields";
+import { firstText } from "./texts";
 import { endOf, formatSpan, formatTime, minutesUntil, statusOf } from "./time";
 import type {
 	FieldContext,
@@ -296,5 +297,4 @@ export const nextInRoom = (
 				.slice(0, limit)
 		: [];
 
-export const cardLine = (s: Session): string =>
-	s.subtitle || s.description || "";
+export const cardLine = (s: Session): string => s.subtitle || firstText(s);
