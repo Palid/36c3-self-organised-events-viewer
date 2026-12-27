@@ -14,6 +14,7 @@ import { DataFooter } from "../shared/data-footer";
 import { FilterFacets } from "../shared/filter-facets";
 import { FilterLanguage } from "../shared/filter-language";
 import { FilterType } from "../shared/filter-type";
+import { ResultStatus } from "../shared/result-status";
 import { useModal } from "../shared/use-modal";
 
 const filtersButton = () =>
@@ -24,6 +25,8 @@ export function PhoneFilters() {
 	return (
 		<dialog class="phone-filters" aria-label="Filters" ref={ref}>
 			{filtersOpen.value && <Sheet />}
+			{/* The page's own status region is inert behind the sheet. This one stays mounted, so opening the sheet announces nothing. */}
+			<ResultStatus />
 		</dialog>
 	);
 }
