@@ -22,8 +22,10 @@ export const stateLabel = (s: Session, now: Date): string => {
 		: `Starts in ${formatSpan(minutesUntil(s.start, now))}`;
 };
 
+const inWords = new Intl.ListFormat("en-GB");
+
 export const languagesLabel = (s: Session): string =>
-	s.languages.map(languageName).join(" and ") || "Language not given";
+	inWords.format(s.languages.map(languageName)) || "Language not given";
 
 export const roomLabel = (s: Session): string => s.room || "No room given";
 

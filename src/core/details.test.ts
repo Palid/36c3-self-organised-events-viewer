@@ -84,6 +84,7 @@ describe("the headline", () => {
 			languagesLabel(make("a", { languages }));
 		expect(label(["en"])).toBe("English");
 		expect(label(["de", "en"])).toBe("German and English");
+		expect(label(["en", "de", "es"])).toBe("English, German and Spanish");
 		expect(label([])).toBe("Language not given");
 	});
 
