@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import type { Payload } from "../core/types";
+import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
 import { confirmLastGood, readLastGood, writeLastGood } from "./last-good";
 
@@ -6,7 +8,10 @@ const body = JSON.stringify(sample);
 const etag = '"abc"';
 const dataAt = new Date("2026-12-27T11:05:00Z");
 
+const schedule = wire.reviveSchedule(sample as Payload);
+
 let stores: Map<string, Map<string, Response>>;
+let deleted: string[];
 
 const useCaches = (value: unknown) => {
 	Object.defineProperty(globalThis, "caches", { value, configurable: true });
@@ -18,6 +23,7 @@ const store = (response: Response) => {
 
 beforeEach(() => {
 	stores = new Map();
+	deleted = [];
 	useCaches({
 		open: async (name: string) => {
 			const entries = stores.get(name) ?? new Map<string, Response>();
@@ -27,6 +33,10 @@ beforeEach(() => {
 					entries.set(key, response);
 				},
 				match: async (key: string) => entries.get(key)?.clone(),
+				delete: async (key: string) => {
+					deleted.push(key);
+					return entries.delete(key);
+				},
 			};
 		},
 	});
@@ -40,7 +50,7 @@ describe("the last good copy", () => {
 	it("comes back as it was written", async () => {
 		await writeLastGood(body, etag, dataAt);
 		expect(await readLastGood()).toEqual({
-			payload: sample as never,
+			schedule,
 			etag,
 			dataAt,
 		});
@@ -70,7 +80,7 @@ describe("the confirmed time", () => {
 		const copy = stores.get("sessions-data-v1")?.get("/api/sessions");
 		await confirmLastGood(etag, later);
 		expect(await readLastGood()).toEqual({
-			payload: sample as never,
+			schedule,
 			etag,
 			dataAt: later,
 		});
@@ -125,14 +135,27 @@ describe("the confirmed time", () => {
 
 describe("readLastGood", () => {
 	const headers = { etag, "x-generated-at": dataAt.toISOString() };
+	const [session] = sample.sessions;
+	const holding = (...sessions: unknown[]) =>
+		new Response(JSON.stringify({ ...sample, sessions }), { headers });
 
 	it("finds nothing on the first visit", async () => {
 		expect(await readLastGood()).toBeNull();
+		expect(deleted).toEqual([]);
 	});
 
 	it.each([
 		["is not a payload", new Response("{}", { headers })],
 		["is not JSON", new Response("<html>", { headers })],
+		["holds nothing as a session", holding(null)],
+		[
+			"holds a session without languages",
+			holding({ ...session, languages: undefined }),
+		],
+		[
+			"holds an unreadable date",
+			holding(session, { ...session, start: "soon" }),
+		],
 		[
 			"has no etag",
 			new Response(body, {
@@ -140,9 +163,24 @@ describe("readLastGood", () => {
 			}),
 		],
 		["has no time", new Response(body, { headers: { etag } })],
-	])("ignores a copy that %s", async (_, response) => {
+		[
+			"has an unreadable time",
+			new Response(body, { headers: { etag, "x-generated-at": "soon" } }),
+		],
+	])("deletes a copy that %s", async (_, response) => {
 		store(response);
 		expect(await readLastGood()).toBeNull();
+		expect(deleted).toEqual(["/api/sessions"]);
+	});
+
+	it("deletes a copy that cannot be turned into a schedule", async () => {
+		store(new Response(body, { headers }));
+		const reviving = spyOn(wire, "reviveSchedule").mockImplementation(() => {
+			throw new TypeError("not an object");
+		});
+		expect(await readLastGood()).toBeNull();
+		reviving.mockRestore();
+		expect(deleted).toEqual(["/api/sessions"]);
 	});
 });
 

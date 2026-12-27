@@ -9,7 +9,7 @@ import {
 	spyOn,
 } from "bun:test";
 import type { DataProblem, Payload } from "../core/types";
-import { reviveSchedule } from "../core/wire";
+import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
 import { dataStatus, schedule } from "../state/store";
 
@@ -52,6 +52,13 @@ const broken: Reply = () =>
 	new Response('{"error":"upstream"}', { status: 502 });
 const invalid: Reply = () => new Response('{"version":1}');
 
+const holding =
+	(...sessions: unknown[]): Reply =>
+	() =>
+		new Response(JSON.stringify({ ...payload, sessions }), {
+			headers: { etag: '"x"', "x-generated-at": START.toISOString() },
+		});
+
 const PROBLEMS: [string, Reply, DataProblem][] = [
 	["the network is gone", offline, "offline"],
 	[
@@ -82,6 +89,17 @@ const PROBLEMS: [string, Reply, DataProblem][] = [
 	["a page comes back", () => new Response("<html>"), "challenged"],
 	["the server has no data", broken, "failed"],
 	["the JSON is something else", invalid, "invalid"],
+	["a session is nothing", holding(null), "invalid"],
+	[
+		"a session has no languages",
+		holding({ ...payload.sessions[0], languages: undefined }),
+		"invalid",
+	],
+	[
+		"a session has an unreadable date",
+		holding(payload.sessions[0], { ...payload.sessions[1], start: "soon" }),
+		"invalid",
+	],
 ];
 
 let loader: typeof import("./loader");
@@ -158,6 +176,7 @@ beforeEach(async () => {
 				stored.set(key, response);
 			},
 			match: async (key: string) => stored.get(key)?.clone(),
+			delete: async (key: string) => stored.delete(key),
 		}),
 	});
 	session = new Map();
@@ -192,7 +211,7 @@ describe("startData", () => {
 		expect(fetching.mock.calls).toEqual([
 			["/api/sessions", { cache: "no-cache", signal: expect.any(AbortSignal) }],
 		]);
-		expect(schedule.value).toEqual(reviveSchedule(payload));
+		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
 		expect(dataStatus.value).toEqual({
 			phase: "ready",
 			dataAt: START,
@@ -207,7 +226,7 @@ describe("startData", () => {
 	it("shows the last good copy before the answer arrives", async () => {
 		keepCopy('"a"', 30 * MINUTE);
 		await start(() => new Promise(() => {}));
-		expect(schedule.value).toEqual(reviveSchedule(payload));
+		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
 		expect(dataStatus.value).toEqual({
 			phase: "ready",
 			dataAt: ago(30 * MINUTE),
@@ -227,6 +246,47 @@ describe("startData", () => {
 		expect(stored.get("/api/sessions")).toBe(copy as Response);
 		expect(confirmedTime()).toBe(START.toISOString());
 		expect(dataStatus.value.dataAt).toEqual(START);
+	});
+
+	it.each([
+		["nothing as a session", holding(null)],
+		[
+			"a session without languages",
+			holding({ ...payload.sessions[0], languages: undefined }),
+		],
+		["an unreadable date", holding({ ...payload.sessions[0], start: "soon" })],
+	])("loads the sessions when the copy holds %s", async (_, copy) => {
+		stored.set("/api/sessions", answered(copy));
+		await start(good('"x"'));
+		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
+		expect(dataStatus.value.problem).toBeNull();
+		expect(await stored.get("/api/sessions")?.json()).toEqual(sample);
+	});
+
+	it("deletes a malformed copy although the answer never comes", async () => {
+		stored.set("/api/sessions", answered(holding(null)));
+		await start(offline);
+		expect(stored.size).toBe(0);
+		expect(dataStatus.value.phase).toBe("failed");
+	});
+
+	it("goes on when showing the copy fails", async () => {
+		keepCopy('"a"', MINUTE);
+		const stop = schedule.subscribe((value) => {
+			if (value !== null) throw new Error("cannot be shown");
+		});
+		const reported = jest.fn();
+		replace("reportError", reported);
+		await start(offline);
+		stop();
+		expect(reported).toHaveBeenCalledTimes(1);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		reply = good('"b"');
+		device.dispatchEvent(new Event("online"));
+		await settle();
+		expect(dataStatus.value.problem).toBeNull();
+		await pass(5 * MINUTE);
+		expect(fetching).toHaveBeenCalledTimes(3);
 	});
 
 	it("loads the sessions when storage is unavailable", async () => {
@@ -432,7 +492,7 @@ describe("a slow download", () => {
 		expect(dataStatus.value.phase).toBe("loading");
 		body.close();
 		await settle();
-		expect(schedule.value).toEqual(reviveSchedule(payload));
+		expect(schedule.value).toEqual(wire.reviveSchedule(payload));
 		expect(dataStatus.value.problem).toBeNull();
 	});
 
@@ -473,6 +533,20 @@ describe("a problem", () => {
 			problem,
 		});
 		expect(keptEtag()).toBe('"a"');
+	});
+
+	it("is reported when the sessions cannot be turned into a schedule", async () => {
+		await start(offline);
+		const reviving = spyOn(wire, "reviveSchedule").mockImplementation(() => {
+			throw new TypeError("not an object");
+		});
+		await refresh(good('"a"'));
+		reviving.mockRestore();
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem: "invalid",
+		});
 	});
 
 	it("goes away with the next good answer", async () => {

@@ -23,6 +23,106 @@ describe("isPayload", () => {
 	});
 });
 
+const [day] = sample.days;
+const [first, ...others] = sample.sessions;
+const withDay = (changes: object) => ({
+	...sample,
+	days: [{ ...day, ...changes }],
+});
+const withSession = (changes: object) => ({
+	...sample,
+	sessions: [...others, { ...first, ...changes }],
+});
+
+describe("isPayload, inside the lists", () => {
+	it.each([
+		["the optional fields missing", { track: undefined, trackSlug: undefined }],
+		[
+			"the optional fields filled",
+			{
+				subtitle: "a",
+				description: "b",
+				track: "c",
+				trackSlug: "d",
+				host: "e",
+			},
+		],
+		["nothing said about a recording", { recorded: null }],
+		["no recording", { recorded: false }],
+		["the type official", { type: "official" }],
+		["the type assembly", { type: "assembly" }],
+		["the type sos", { type: "sos" }],
+		["the type other", { type: "other" }],
+	])("accepts a session with %s", (_, changes) => {
+		expect(isPayload(withSession(changes))).toBe(true);
+	});
+
+	it.each([
+		"id",
+		"title",
+		"start",
+		"minutes",
+		"day",
+		"room",
+		"type",
+		"languages",
+		"speakers",
+		"recorded",
+		"interpretations",
+		"format",
+		"url",
+	])("rejects a session without its %s", (key) => {
+		expect(isPayload(withSession({ [key]: undefined }))).toBe(false);
+	});
+
+	it.each([
+		["subtitle", null],
+		["description", 1],
+		["track", {}],
+		["trackSlug", 1],
+		["host", []],
+		["start", "soon"],
+		["minutes", "30"],
+		["minutes", Number.POSITIVE_INFINITY],
+		["day", "1"],
+		["type", "party"],
+		["languages", "en"],
+		["languages", ["en", null]],
+		["speakers", [1]],
+		["interpretations", [{}]],
+		["recorded", "yes"],
+	])("rejects a session whose %s is %p", (key, value) => {
+		expect(isPayload(withSession({ [key]: value }))).toBe(false);
+	});
+
+	it.each([null, undefined, "text", 1])("rejects %p as a session", (value) => {
+		expect(isPayload({ ...sample, sessions: [value] })).toBe(false);
+	});
+
+	it.each([
+		["index", "1"],
+		["date", "soon"],
+		["start", undefined],
+		["end", ""],
+	])("rejects a day whose %s is %p", (key, value) => {
+		expect(isPayload(withDay({ [key]: value }))).toBe(false);
+	});
+
+	it.each([
+		["a track without a slug", { tracks: [{ name: "Science" }] }],
+		["a track without a name", { tracks: [{ slug: "science" }] }],
+		["a skipped entry without a label", { skipped: [{ reason: "a" }] }],
+		["a skipped entry without a reason", { skipped: [{ label: "a" }] }],
+	])("rejects %s", (_, changes) => {
+		expect(isPayload({ ...sample, ...changes })).toBe(false);
+	});
+
+	it("accepts skipped entries", () => {
+		const skipped = [{ label: "Broken entry", reason: "no start time" }];
+		expect(isPayload({ ...sample, skipped })).toBe(true);
+	});
+});
+
 describe("reviveSchedule", () => {
 	const payload: Payload = {
 		...(sample as Payload),

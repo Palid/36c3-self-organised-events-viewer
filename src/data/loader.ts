@@ -1,5 +1,5 @@
 import { batch } from "@preact/signals";
-import type { DataProblem, Payload } from "../core/types";
+import type { DataProblem, Schedule } from "../core/types";
 import { isPayload, reviveSchedule } from "../core/wire";
 import { dataStatus, schedule } from "../state/store";
 import { confirmLastGood, readLastGood, writeLastGood } from "./last-good";
@@ -14,7 +14,7 @@ const RELOAD_KEY = "sessions-reload-at";
 
 interface Answer {
 	body: string;
-	payload: Payload;
+	schedule: Schedule;
 	etag: string;
 	dataAt: Date;
 }
@@ -81,20 +81,25 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 		return "challenged";
 	}
 	if (!isPayload(payload)) return "invalid";
-	return {
-		body,
-		payload,
-		etag: headers.get("etag") ?? "",
-		dataAt: generatedAt(headers),
-	};
+	try {
+		return {
+			body,
+			schedule: reviveSchedule(payload),
+			etag: headers.get("etag") ?? "",
+			dataAt: generatedAt(headers),
+		};
+	} catch {
+		return "invalid";
+	}
 }
 
-function apply({ body, payload, etag, dataAt }: Answer): void {
+function apply(answer: Answer): void {
+	const { body, etag, dataAt } = answer;
 	// Another location of the CDN can still hold an older copy than the one shown.
 	if (dataAt.getTime() < Number(dataStatus.value.dataAt)) return;
 	batch(() => {
 		if (etag === "" || etag !== appliedEtag) {
-			schedule.value = reviveSchedule(payload);
+			schedule.value = answer.schedule;
 			appliedEtag = etag;
 			// Not awaited: slow storage must not hold up the next refresh.
 			writeLastGood(body, etag, dataAt);
@@ -159,15 +164,20 @@ function onVisibilityChange(): void {
 async function start(): Promise<void> {
 	const copy = await readLastGood();
 	if (copy !== null) {
-		batch(() => {
-			schedule.value = reviveSchedule(copy.payload);
-			dataStatus.value = {
-				phase: "ready",
-				dataAt: copy.dataAt,
-				problem: null,
-			};
-		});
-		appliedEtag = copy.etag;
+		try {
+			batch(() => {
+				schedule.value = copy.schedule;
+				dataStatus.value = {
+					phase: "ready",
+					dataAt: copy.dataAt,
+					problem: null,
+				};
+			});
+			appliedEtag = copy.etag;
+		} catch (error) {
+			// The copy is only a head start; the request has to follow.
+			reportError(error);
+		}
 	}
 	refreshData();
 	setInterval(() => {
