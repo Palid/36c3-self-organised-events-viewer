@@ -324,7 +324,24 @@ test.describe("saving a session", () => {
 			"Saved. Overlaps with 2 saved sessions.",
 		);
 		await star(page, maps).click();
-		await expect(status(page)).toHaveText("6 sessions");
+		await expect(status(page)).toHaveText("");
+
+		await star(page, maps).click();
+		await expect(status(page)).toContainText("Saved.");
+		await star(page, after).click();
+		await expect(status(page)).toHaveText("");
+	});
+
+	test("says how many sessions are left when a star is removed in Saved", async ({
+		page,
+	}) => {
+		await start(page, { settings: { saved: ids(radios) } });
+		await star(page, locks).click();
+		await expect(status(page)).toContainText("Saved.");
+		await savedToggle(page).click();
+		await expect(status(page)).toHaveText("2 sessions");
+		await star(page, locks).click();
+		await expect(status(page)).toHaveText("1 session");
 	});
 
 	test("is not announced again when the visitor comes back to the same choices", async ({
@@ -390,7 +407,7 @@ test.describe("saving a session", () => {
 		await expectMark(other, locks, ONE, "quiet");
 		await star(other, locks).click();
 		await expect(status(other)).toContainText("Saved.");
-		await expect(status(page)).not.toContainText("Saved.");
+		await expect(status(page)).toHaveText("");
 		await expectMark(page, radios, ONE, "strong");
 		await expectMark(page, locks, ONE, "strong");
 		await star(other, radios).click();

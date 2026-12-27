@@ -233,11 +233,18 @@ export const shownClashes: ReadonlySignal<number> = computed(() => {
 // Belongs to one save in this tab, with the count at that moment.
 export const newClash: Signal<{ id: string; count: number } | null> =
 	signal(null);
-const forgetSave = () => {
+const shownBeforeSave: Signal<number | null> = signal(null);
+// Saving a session or removing it says nothing about the number of sessions, unless the number changes with it.
+export const countIsNews: ReadonlySignal<boolean> = computed(
+	() => shownCount.value !== shownBeforeSave.value,
+);
+saved.subscribe(() => {
 	newClash.value = null;
-};
-listChoices.subscribe(forgetSave);
-saved.subscribe(forgetSave);
+});
+listChoices.subscribe(() => {
+	newClash.value = null;
+	shownBeforeSave.value = null;
+});
 export const resolvedTheme: ReadonlySignal<Theme> = computed(
 	() => theme.value ?? systemTheme.value,
 );
@@ -280,6 +287,7 @@ export function closeSession(): void {
 export function toggleSaved(id: string): void {
 	const next = new Set(saved.value);
 	if (!next.delete(id)) next.add(id);
+	shownBeforeSave.value = shownCount.value;
 	saved.value = next;
 	const count = savedClashes.value.get(id);
 	if (count) newClash.value = { id, count };

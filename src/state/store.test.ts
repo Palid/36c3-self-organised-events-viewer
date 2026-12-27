@@ -1071,6 +1071,51 @@ describe("overlaps with saved sessions", () => {
 	});
 });
 
+describe("the number of sessions is news", () => {
+	const plain = make("plain", { start: at("13:00") });
+	const other = make("other", { start: at("15:00") });
+	const isNews = () => store.countIsNews.value;
+
+	beforeEach(() => {
+		load([plain, other]);
+		store.saved.value = new Set();
+	});
+
+	test("until a session is saved or removed", () => {
+		expect(isNews()).toBe(true);
+		store.toggleSaved("plain");
+		expect(isNews()).toBe(false);
+		store.toggleSaved("plain");
+		expect(isNews()).toBe(false);
+	});
+
+	test("again after another choice, save or number", () => {
+		store.toggleSaved("plain");
+		store.setSearch("plain");
+		expect(isNews()).toBe(true);
+		store.setSearch("");
+		store.toggleSaved("plain");
+		store.setView("table");
+		expect(isNews()).toBe(true);
+		store.toggleSaved("plain");
+		store.now.value = at("14:00");
+		expect(isNews()).toBe(true);
+	});
+
+	test("not after a save in another tab", () => {
+		store.toggleSaved("plain");
+		store.saved.value = new Set(["plain", "other"]);
+		expect(isNews()).toBe(false);
+	});
+
+	test("when a star is removed in Saved", () => {
+		store.saved.value = new Set(["plain", "other"]);
+		store.toggleSavedOnly();
+		store.toggleSaved("plain");
+		expect(isNews()).toBe(true);
+	});
+});
+
 describe("saved sessions", () => {
 	test("toggleSaved adds and removes one session", () => {
 		load([talk, german, tomorrow]);

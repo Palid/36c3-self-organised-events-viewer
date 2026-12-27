@@ -2,7 +2,13 @@ import { useSignal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { footerParts } from "../../core/messages";
 import { savedNotice } from "../../core/overlaps";
-import { dataStatus, newClash, now, shownCount } from "../../state/store";
+import {
+	countIsNews,
+	dataStatus,
+	newClash,
+	now,
+	shownCount,
+} from "../../state/store";
 import { emptyAnnouncement } from "./empty-state";
 
 const ANNOUNCE_AFTER = 500;
@@ -38,7 +44,9 @@ export function ResultStatus() {
 	const { count } = footerParts(shownCount.value, null, now.value, false, 0);
 	const clash = useNewClash();
 	const text =
-		dataStatus.value.phase === "ready" ? (emptyAnnouncement() ?? count) : "";
+		dataStatus.value.phase === "ready" && countIsNews.value
+			? (emptyAnnouncement() ?? count)
+			: "";
 
 	return (
 		<div class="result-status visually-hidden" role="status">
