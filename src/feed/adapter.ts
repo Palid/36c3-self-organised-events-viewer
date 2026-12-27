@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { normalizeLanguages } from "../core/languages";
-import { plainText } from "../core/markdown";
+import { plainText, readMarkdown } from "../core/markdown";
 import { minutesBetween } from "../core/time";
 import type {
 	Payload,
@@ -99,6 +99,20 @@ const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
 const flat = (text: string): string =>
 	plainText(text).replace(/\s+/g, " ").toLowerCase();
 
+const linksOf = (text: string): Set<string> => {
+	const links = new Set<string>();
+	JSON.stringify(readMarkdown(text), (key, value) => {
+		if (key === "href") links.add(value);
+		return value;
+	});
+	return links;
+};
+
+const hasLinksOf = (kept: string, dropped: string): boolean => {
+	const links = linksOf(kept);
+	return [...linksOf(dropped)].every((link) => links.has(link));
+};
+
 const textsOf = ({
 	description: { en, de },
 	abstract,
@@ -106,14 +120,18 @@ const textsOf = ({
 	const description = [en, de].find(hasWords) ?? "";
 	if (!hasWords(abstract)) return description ? { description } : {};
 	// Some hosts fill the description with ".", "(see abstract)" or the like.
-	if (
+	const isFiller =
 		description.length < SHORTEST_DESCRIPTION &&
-		abstract.length > description.length
+		abstract.length > description.length;
+	if (
+		!isFiller &&
+		flat(description).includes(flat(abstract)) &&
+		hasLinksOf(description, abstract)
 	) {
-		return { description: abstract };
+		return { description };
 	}
-	if (flat(description).includes(flat(abstract))) return { description };
-	return flat(abstract).includes(flat(description))
+	return (isFiller || flat(abstract).includes(flat(description))) &&
+		hasLinksOf(abstract, description)
 		? { description: abstract }
 		: { description, abstract };
 };

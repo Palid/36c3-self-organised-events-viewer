@@ -272,6 +272,46 @@ describe("the mapping", () => {
 			"# All about\n[knots and](https://c3.example/) ropes",
 			["# All about\n[knots and](https://c3.example/) ropes"],
 		],
+		[
+			"Bring a laptop and [register here](https://c3.example/form).",
+			"We solder. Bring a laptop and register here. See you",
+			[
+				"Bring a laptop and [register here](https://c3.example/form).",
+				"We solder. Bring a laptop and register here. See you",
+			],
+		],
+		[
+			"We solder. Bring a laptop and register here. See you",
+			"Bring a laptop and [register here](https://c3.example/form)",
+			[
+				"We solder. Bring a laptop and register here. See you",
+				"Bring a laptop and [register here](https://c3.example/form)",
+			],
+		],
+		[
+			"See [all](https://c3.example/a) [knots](https://c3.example/b)",
+			"See [all knots](https://c3.example/a)",
+			["See [all](https://c3.example/a) [knots](https://c3.example/b)"],
+		],
+		[
+			"See [all](https://c3.example/a) [knots](https://c3.example/b)",
+			"See [all knots](https://c3.example/a) and ropes",
+			[
+				"See [all](https://c3.example/a) [knots](https://c3.example/b)",
+				"See [all knots](https://c3.example/a) and ropes",
+			],
+		],
+		[
+			"All about knots",
+			"All about [knots](https://c3.example/)",
+			["All about [knots](https://c3.example/)"],
+		],
+		["http://c3.de", "All about knots", ["http://c3.de", "All about knots"]],
+		[
+			"http://c3.de",
+			"All about knots: http://c3.de",
+			["All about knots: http://c3.de"],
+		],
 	])("keeps of the texts %p and %p only %p", (en, abstract, kept) => {
 		const [description, other] = kept;
 		const found = session({ description: { en }, abstract });
