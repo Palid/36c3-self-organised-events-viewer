@@ -1117,15 +1117,16 @@ describe("the snapshot", () => {
 		});
 	});
 
-	it("counts as old data in another tab too", async () => {
+	it("is shown and kept instead of one that another tab has stored since", async () => {
 		const snapshot = later();
 		snapshotReply = snapshot.waiting;
 		await start(untilAborted);
 		await pass(5 * SECOND);
-		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
-		await snapshot.answer(taken(HOUR));
-		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		await writeSnapshot(JSON.stringify(partial), '"t"', ago(2 * HOUR));
+		await snapshot.answer(taken(MINUTE));
+		expect(schedule.value?.skipped).toEqual([]);
 		expect(dataStatus.value).toEqual(shownAs("failed", MINUTE));
+		expect(keptEtag()).toBe('"s"');
 	});
 
 	it("does not keep a challenged page from reloading while it seems fresh", async () => {
@@ -1133,6 +1134,17 @@ describe("the snapshot", () => {
 		await start(challenge);
 		await show("visible");
 		expect(reload).toHaveBeenCalledTimes(1);
+	});
+
+	it("leaves sessions alone that another tab stores while it is drawn", async () => {
+		snapshotReply = taken(HOUR);
+		const stop = schedule.subscribe((value) => {
+			if (value !== null) keepCopy('"a"', MINUTE);
+		});
+		await start(broken);
+		stop();
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+		expect(keptEtag()).toBe('"a"');
 	});
 
 	it("shows recent sessions from another tab without a notice", async () => {
@@ -1275,6 +1287,8 @@ describe("the snapshot", () => {
 		await sessions.answer(broken);
 		await pass(2 * SECOND);
 		expect(dataStatus.value).toMatchObject({ phase, problem: "failed" });
+		// The look before the write gives up in the same way.
+		await pass(2 * SECOND);
 	});
 
 	it("is replaced by the function's answer, even one that seems older", async () => {

@@ -39,14 +39,14 @@ let appliedEtag = "";
 let lastAttempt = 0;
 let running: Promise<void> | null = null;
 let snapshotLimit = new AbortController();
-let snapshotShown = false;
+let snapshotShown: boolean | undefined;
 
 const isOld = (dataAt: Date | null, at: number): boolean =>
 	at - Number(dataAt) > OLD_AFTER;
 
 // The snapshot has the build machine's time, which no other clock can judge, so it always counts as old.
 const showsOldData = (at: number): boolean =>
-	snapshotShown || isOld(dataStatus.value.dataAt, at);
+	snapshotShown === true || isOld(dataStatus.value.dataAt, at);
 
 // The CDN turns "x" into W/"x" when it compresses the answer.
 const withoutWeakMark = (etag: string): string =>
@@ -156,15 +156,13 @@ async function showSnapshot(limit: AbortController): Promise<boolean> {
 	// Another tab can have stored newer sessions in the meantime.
 	const stored = await readLastGood();
 	if (!limit.signal.aborted) {
-		const copy = stored ?? snapshot;
+		const copy = stored === null || stored.fromSnapshot ? snapshot : stored;
 		showCopy(
 			copy,
 			copy.fromSnapshot || isOld(copy.dataAt, Date.now()) ? "failed" : null,
 		);
-		if (stored === null) {
-			// Stored, so that the next visit shows it at once, also without a connection.
-			writeSnapshot(snapshot.body, snapshot.etag, snapshot.dataAt);
-		}
+		// Stored, so that the next visit shows it at once, also without a connection.
+		writeSnapshot(snapshot.body, snapshot.etag, snapshot.dataAt);
 	}
 	return true;
 }

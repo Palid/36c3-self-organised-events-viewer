@@ -43,9 +43,12 @@ export function writeSnapshot(
 	etag: string,
 	dataAt: Date,
 ): Promise<void> {
-	written = written.then(() =>
-		putCopy(body, etag, dataAt, { [SNAPSHOT_MARK]: "1" }),
-	);
+	written = written.then(async () => {
+		// Another tab can have stored an answer while this one drew the snapshot.
+		const stored = await readLastGood();
+		if (stored?.fromSnapshot === false) return;
+		await putCopy(body, etag, dataAt, { [SNAPSHOT_MARK]: "1" });
+	});
 	return written;
 }
 
@@ -86,7 +89,7 @@ async function readCopy(response: Response): Promise<Copy | null> {
 		schedule: reviveSchedule(payload),
 		etag,
 		dataAt: new Date(time),
-		fromSnapshot: response.headers.has(SNAPSHOT_MARK),
+		fromSnapshot: response.headers.get(SNAPSHOT_MARK) === "1",
 	};
 }
 

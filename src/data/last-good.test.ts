@@ -204,6 +204,24 @@ describe("a stored snapshot", () => {
 		});
 	});
 
+	it("never takes the place of an answer", async () => {
+		await writeLastGood(body, '"next"', earlier);
+		await writeSnapshot(body, etag, dataAt);
+		expect((await readLastGood())?.etag).toBe('"next"');
+	});
+
+	it("never takes the place of an answer that is still being written", async () => {
+		const first = writeLastGood(body, '"next"', earlier);
+		await Promise.all([first, writeSnapshot(body, etag, dataAt)]);
+		expect((await readLastGood())?.etag).toBe('"next"');
+	});
+
+	it("takes the place of an earlier snapshot", async () => {
+		await writeSnapshot(body, etag, earlier);
+		await writeSnapshot(body, '"next"', dataAt);
+		expect((await readLastGood())?.etag).toBe('"next"');
+	});
+
 	it("keeps its mark when other data was confirmed", async () => {
 		await confirmLastGood('"next"', earlier);
 		await writeSnapshot(body, etag, dataAt);
