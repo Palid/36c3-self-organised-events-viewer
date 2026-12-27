@@ -16,6 +16,11 @@ import {
 import { NoRecordingIcon } from "../shared/icons";
 import { StarButton } from "../shared/star-button";
 
+// The sizes in the rules are pixels at this text size, and grow with the visitor's own.
+const DEFAULT_TEXT_SIZE = 16;
+
+const inRem = (pixels: number): string => `${pixels / DEFAULT_TEXT_SIZE}rem`;
+
 function showWholeBlock({ target }: FocusEvent) {
 	// Moving the grid under a pressed pointer would lose the click.
 	if (!(target instanceof Element) || target.matches(":active")) return;
@@ -43,7 +48,11 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 	return (
 		<article
 			class={look.className}
-			style={look.style}
+			style={{
+				...look.style,
+				top: inRem(Number.parseFloat(look.style.top)),
+				height: inRem(Number.parseFloat(look.style.height)),
+			}}
 			aria-labelledby={`${id}-title ${words}`}
 		>
 			<div class="plan-block__body">
@@ -100,7 +109,7 @@ export function PlanGrid() {
 	const selectedId = current.value?.id;
 	const nowTop = nowOffset(timeline.value, now.value);
 	return (
-		<div class="plan-grid" style={{ minWidth: `${planWidth(rooms.length)}px` }}>
+		<div class="plan-grid" style={{ minWidth: inRem(planWidth(rooms.length)) }}>
 			<div class="plan-grid__rooms">
 				{rooms.map(({ room }, index) => (
 					<div key={room} class="plan-grid__room">
@@ -116,7 +125,7 @@ export function PlanGrid() {
 			</div>
 			<div
 				class="plan-grid__hours"
-				style={{ height: `${height}px` }}
+				style={{ height: inRem(height) }}
 				onFocusIn={showWholeBlock}
 			>
 				{marks.map((mark) => (
@@ -124,13 +133,13 @@ export function PlanGrid() {
 						key={mark.top}
 						class={`plan-grid__mark${mark.full ? " is-full" : ""}`}
 						data-j={mark.full ? mark.label : undefined}
-						style={{ top: `${mark.top}px` }}
+						style={{ top: inRem(mark.top) }}
 					>
 						<span>{mark.label}</span>
 					</div>
 				))}
 				{nowTop >= 0 && nowTop <= height && (
-					<div class="plan-grid__now" data-now style={{ top: `${nowTop}px` }}>
+					<div class="plan-grid__now" data-now style={{ top: inRem(nowTop) }}>
 						<span>{formatTime(now.value)}</span>
 					</div>
 				)}

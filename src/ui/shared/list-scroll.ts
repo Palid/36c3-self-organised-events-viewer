@@ -14,6 +14,9 @@ import {
 } from "../../state/store";
 import { keepFocus } from "./list-focus";
 
+// The offsets in the rules are pixels at this text size. The grid and its sticky room names grow with the visitor's own.
+const DEFAULT_TEXT_SIZE = 16;
+
 interface Position {
 	top: number;
 	range: number;
@@ -31,6 +34,14 @@ const positionOf = (list: HTMLElement): Position => ({
 const topInList = (list: HTMLElement, element: Element): number =>
 	element.getBoundingClientRect().top - list.getBoundingClientRect().top;
 
+function offsetOnScreen(pixels: number): number {
+	if (jumpMode(view.value, layout.value) !== "grid") return pixels;
+	const textSize = Number.parseFloat(
+		getComputedStyle(document.documentElement).fontSize,
+	);
+	return (pixels * textSize) / DEFAULT_TEXT_SIZE;
+}
+
 function followScroll(): void {
 	if (!list) return;
 	if (jumpedTo) {
@@ -44,7 +55,7 @@ function followScroll(): void {
 		}
 		jumpedTo = null;
 	}
-	const limit = list.getBoundingClientRect().top + SPY_OFFSET;
+	const limit = list.getBoundingClientRect().top + offsetOnScreen(SPY_OFFSET);
 	const reached = [...list.querySelectorAll<HTMLElement>("[data-j]")].findLast(
 		(element) => element.getBoundingClientRect().top <= limit,
 	);
@@ -121,7 +132,7 @@ export function jumpTo(label: string): void {
 	} else {
 		list.scrollTop +=
 			topInList(list, target) -
-			(toNowLine ? GRID_NOW_OFFSET : JUMP_OFFSET[mode]);
+			offsetOnScreen(toNowLine ? GRID_NOW_OFFSET : JUMP_OFFSET[mode]);
 	}
 	setJumpSpy(label);
 	focusPlace(list, target);
