@@ -1,0 +1,30 @@
+.gallery {
+	max-width: 44rem;
+	margin: 0 auto;
+	padding: 32px 20px 64px;
+}
+
+.gallery__title {
+	margin: 0 0 16px;
+	font-size: 48px;
+}
+
+.gallery__list {
+	margin: 32px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.gallery__item {
+	padding: 20px 0;
+	border-top: 1px solid var(--line);
+}
+
+.gallery__item p {
+	margin: 8px 0 0;
+}
+
+.gallery__name {
+	margin: 0;
+	font-size: var(--size-card-title);
+}
