@@ -16,6 +16,7 @@ import { writeSnapshot } from "./last-good";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
 const LIMIT = 55 * SECOND;
 const ANSWER_LIMIT = 110 * SECOND;
 const START = new Date("2026-12-27T11:05:00Z");
@@ -54,6 +55,10 @@ const challenge: Reply = () =>
 const broken: Reply = () =>
 	new Response('{"error":"upstream"}', { status: 502 });
 const invalid: Reply = () => new Response('{"version":1}');
+const unchanged =
+	(headers: Record<string, string> = {}): Reply =>
+	() =>
+		new Response(null, { status: 304, headers });
 const missing: Reply = () => new Response(null, { status: 404 });
 
 const taken =
@@ -75,6 +80,31 @@ const holding =
 		new Response(JSON.stringify({ ...payload, sessions }), {
 			headers: { etag: '"x"', "x-generated-at": START.toISOString() },
 		});
+
+const later = () => {
+	const { promise, resolve, reject } = Promise.withResolvers<Response>();
+	const waiting: Reply = (signal) => {
+		signal.addEventListener("abort", () => reject(signal.reason));
+		return promise;
+	};
+	return {
+		waiting,
+		answer: async (next: Reply) => {
+			resolve(answered(next));
+			await settle();
+		},
+		fail: async () => {
+			reject(new TypeError("Failed to fetch"));
+			await settle();
+		},
+	};
+};
+
+const shownAs = (problem: DataProblem | null, age = HOUR) => ({
+	phase: "ready" as const,
+	dataAt: ago(age),
+	problem,
+});
 
 const PROBLEMS: [string, Reply, DataProblem][] = [
 	["the network is gone", offline, "offline"],
@@ -153,6 +183,20 @@ const hangReading = async () => {
 	});
 };
 
+const slowReading = async (seconds: number) => {
+	const cache = await caches.open("");
+	replace("caches", {
+		open: async () => ({
+			...cache,
+			match: async (key: string) => {
+				const found = await cache.match(key);
+				if (key === "/api/sessions") await Bun.sleep(seconds * SECOND);
+				return found;
+			},
+		}),
+	});
+};
+
 const settle = async () => {
 	for (let i = 0; i < 100; i++) await Promise.resolve();
 };
@@ -192,6 +236,10 @@ const show = async (visibilityState: string) => {
 };
 const keepCopy = (etag: string, age: number) => {
 	stored.set("/api/sessions", answered(good(etag, { age })));
+};
+const sentTag = () => {
+	const [, options] = fetching.mock.lastCall as [string, RequestInit];
+	return new Headers(options.headers).get("if-none-match");
 };
 const keptTime = () =>
 	stored.get("/api/sessions")?.headers.get("x-generated-at");
@@ -727,7 +775,6 @@ describe("old data from the server", () => {
 });
 
 describe("the age of an answer", () => {
-	const HOUR = 60 * MINUTE;
 	const dated =
 		(headers: Record<string, string>): Reply =>
 		() =>
@@ -810,15 +857,6 @@ describe("the age of an answer", () => {
 });
 
 describe("an unchanged answer", () => {
-	const unchanged =
-		(headers: Record<string, string> = {}): Reply =>
-		() =>
-			new Response(null, { status: 304, headers });
-	const sentTag = () => {
-		const [, options] = fetching.mock.lastCall as [string, RequestInit];
-		return new Headers(options.headers).get("if-none-match");
-	};
-
 	it("is asked for with the tag exactly as it came", async () => {
 		await start(good('W/"a"'));
 		await refresh(unchanged());
@@ -1050,31 +1088,6 @@ describe("retryData", () => {
 });
 
 describe("the snapshot", () => {
-	const HOUR = 60 * MINUTE;
-	const shownAs = (problem: DataProblem | null, age = HOUR) => ({
-		phase: "ready" as const,
-		dataAt: ago(age),
-		problem,
-	});
-	const later = () => {
-		const { promise, resolve, reject } = Promise.withResolvers<Response>();
-		const waiting: Reply = (signal) => {
-			signal.addEventListener("abort", () => reject(signal.reason));
-			return promise;
-		};
-		return {
-			waiting,
-			answer: async (next: Reply) => {
-				resolve(answered(next));
-				await settle();
-			},
-			fail: async () => {
-				reject(new TypeError("Failed to fetch"));
-				await settle();
-			},
-		};
-	};
-
 	it("is shown after 5 seconds without an answer, and the request goes on", async () => {
 		snapshotReply = taken(HOUR);
 		await start(untilAborted);
@@ -1385,4 +1398,300 @@ describe("the snapshot", () => {
 		expect(askingSnapshot).toHaveBeenCalledTimes(2);
 		expect(dataStatus.value).toEqual(shownAs("failed"));
 	});
+});
+
+describe("a stored copy that is read late", () => {
+	const keepPartial = (age: number) => {
+		stored.set("/api/sessions", answered(good('"a"', { data: partial, age })));
+	};
+	const showsCopy = () => schedule.value?.skipped.length === 1;
+	const startSlowly = async (seconds: number, first: Reply) => {
+		await slowReading(seconds);
+		await start(first);
+		await pass(2 * SECOND);
+	};
+	// The look before a snapshot is written would otherwise hold up the next test.
+	afterEach(() => pass(2 * SECOND));
+	const until = async (seconds: number) => {
+		await pass(START.getTime() + seconds * SECOND - Date.now());
+	};
+
+	it("is shown during loading, and no snapshot is asked for", async () => {
+		keepPartial(20 * MINUTE);
+		snapshotReply = taken(HOUR);
+		await startSlowly(3, untilAborted);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(dataStatus.value.phase).toBe("loading");
+		await until(3);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value).toEqual(shownAs(null, 20 * MINUTE + 3 * SECOND));
+		await until(100);
+		expect(askingSnapshot).not.toHaveBeenCalled();
+		await until(112);
+		expect(dataStatus.value.problem).toBe("failed");
+		expect(showsCopy()).toBe(true);
+		expect(askingSnapshot).not.toHaveBeenCalled();
+		expect(fetching).toHaveBeenCalledTimes(1);
+	});
+
+	it("stops a snapshot that is on its way", async () => {
+		keepPartial(20 * MINUTE);
+		snapshotReply = untilAborted;
+		await startSlowly(10, untilAborted);
+		await until(7);
+		const [, { signal }] = askingSnapshot.mock.lastCall as [
+			string,
+			RequestInit,
+		];
+		expect(signal?.aborted).toBe(false);
+		await until(10);
+		expect(signal?.aborted).toBe(true);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it("is shown with the failure while the snapshot is on its way", async () => {
+		keepPartial(MINUTE);
+		snapshotReply = untilAborted;
+		await startSlowly(3, offline);
+		expect(dataStatus.value.phase).toBe("loading");
+		await until(3);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value).toEqual(shownAs("offline", MINUTE + 3 * SECOND));
+	});
+
+	it("replaces the failure screen, and the next tries work from it", async () => {
+		keepPartial(20 * MINUTE);
+		await startSlowly(3, offline);
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem: "offline",
+		});
+		await until(3);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value).toEqual(
+			shownAs("offline", 20 * MINUTE + 3 * SECOND),
+		);
+		loader.retryData();
+		await settle();
+		expect(sentTag()).toBe('"a"');
+		expect(dataStatus.value.problem).toBe("offline");
+		expect(showsCopy()).toBe(true);
+		reply = unchanged({ age: "0" });
+		await pass(5 * MINUTE);
+		expect(sentTag()).toBe('"a"');
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+		expect(showsCopy()).toBe(true);
+	});
+
+	it.each([
+		["recent", MINUTE, null],
+		["old", 20 * MINUTE, "failed" as const],
+	])(
+		"replaces a snapshot while the request runs: %s",
+		async (_, age, problem) => {
+			keepPartial(age);
+			snapshotReply = taken(HOUR);
+			await startSlowly(10, untilAborted);
+			await until(7);
+			await until(9);
+			expect(showsCopy()).toBe(false);
+			expect(dataStatus.value.problem).toBe("failed");
+			await until(10);
+			expect(showsCopy()).toBe(true);
+			expect(dataStatus.value).toEqual(shownAs(problem, age + 10 * SECOND));
+			await until(20);
+			expect(dataStatus.value).toEqual(shownAs(problem, age + 20 * SECOND));
+			expect(fetching).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it.each([
+		["the server failed", broken, "failed"],
+		// The snapshot has proved that there is a connection.
+		["the connection dropped", offline, "failed"],
+		["the firewall answered", challenge, "challenged"],
+	] as const)(
+		"replaces a snapshot and keeps the failure: %s",
+		async (_, answer, problem) => {
+			keepPartial(MINUTE);
+			snapshotReply = taken(HOUR);
+			await startSlowly(6, answer);
+			await until(4);
+			expect(showsCopy()).toBe(false);
+			await until(6);
+			expect(showsCopy()).toBe(true);
+			expect(dataStatus.value).toEqual(shownAs(problem, MINUTE + 6 * SECOND));
+		},
+	);
+
+	it("replaces a snapshot that seems newer", async () => {
+		keepPartial(20 * MINUTE);
+		snapshotReply = taken(0);
+		await startSlowly(10, untilAborted);
+		await until(7);
+		await until(9);
+		expect(showsCopy()).toBe(false);
+		await until(10);
+		expect(showsCopy()).toBe(true);
+	});
+
+	it("is shown during loading when it is a snapshot too", async () => {
+		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
+		await startSlowly(3, untilAborted);
+		await until(3);
+		expect(showsCopy()).toBe(true);
+	});
+
+	it("replaces a snapshot when another tab has stored it since", async () => {
+		snapshotReply = taken(HOUR);
+		await start(untilAborted);
+		keepPartial(MINUTE);
+		await slowReading(3);
+		await pass(5 * SECOND);
+		await pass(2 * SECOND);
+		expect(showsCopy()).toBe(false);
+		await pass(SECOND);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it("does not replace a snapshot with an earlier one", async () => {
+		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
+		snapshotReply = taken(HOUR);
+		await startSlowly(10, untilAborted);
+		await until(7);
+		await until(9);
+		const status = dataStatus.value;
+		await until(10);
+		expect(showsCopy()).toBe(false);
+		expect(dataStatus.value).toBe(status);
+	});
+
+	it("replaces an older answer and is stored again", async () => {
+		keepPartial(2 * MINUTE);
+		const time = keptTime();
+		await startSlowly(3, good('"b"', { age: 9 * MINUTE }));
+		expect(showsCopy()).toBe(false);
+		expect(keptEtag()).toBe('"b"');
+		await until(3);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value).toEqual(shownAs(null, 2 * MINUTE + 3 * SECOND));
+		expect(keptEtag()).toBe('"a"');
+		expect(keptTime()).toBe(time);
+		expect(await stored.get("/api/sessions")?.json()).toEqual(partial);
+		await refresh(unchanged());
+		expect(sentTag()).toBe('"a"');
+	});
+
+	it.each([
+		["goes when the copy is recent", MINUTE, null],
+		["stays when the copy is old too", 20 * MINUTE, "failed" as const],
+	])("the notice of an old answer %s", async (_, age, problem) => {
+		keepPartial(age);
+		await startSlowly(80, good('"b"', { age: 2 * HOUR }));
+		await passChecks();
+		expect(dataStatus.value.problem).toBe("failed");
+		await until(80);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value.problem).toBe(problem);
+	});
+
+	it("does not bring back a failure that an answer has ended", async () => {
+		keepPartial(MINUTE);
+		await startSlowly(6, offline);
+		await refreshLater(good('"b"', { age: 2 * HOUR }));
+		await until(6);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it.each([
+		["newer", 2 * MINUTE, MINUTE],
+		["exactly as old", 2 * MINUTE + 2 * SECOND, 2 * MINUTE + 2 * SECOND],
+		["older, but the copy is from the future", -HOUR, MINUTE],
+	])("is dropped when the answer is %s", async (_, age, answerAge) => {
+		stored.set(
+			"/api/sessions",
+			answered(good('"a"', { data: partial, age: age - 2 * SECOND })),
+		);
+		await startSlowly(3, good('"b"', { age: answerAge }));
+		const status = dataStatus.value;
+		await until(3);
+		expect(showsCopy()).toBe(false);
+		expect(dataStatus.value).toBe(status);
+		expect(keptEtag()).toBe('"b"');
+		await refresh(unchanged());
+		expect(sentTag()).toBe('"b"');
+	});
+
+	it("is dropped when it is a snapshot and an answer is shown", async () => {
+		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
+		await startSlowly(3, good('"b"', { age: 9 * MINUTE }));
+		await until(3);
+		expect(showsCopy()).toBe(false);
+		expect(keptEtag()).toBe('"b"');
+	});
+
+	it("is not confirmed by an answer about the sessions it replaced", async () => {
+		keepPartial(2 * MINUTE);
+		await startSlowly(6, good('"b"', { age: 9 * MINUTE }));
+		const sessions = later();
+		await refreshLater(sessions.waiting);
+		expect(sentTag()).toBe('"b"');
+		await until(6);
+		expect(showsCopy()).toBe(true);
+		reply = good('"c"');
+		await sessions.answer(unchanged({ age: "0" }));
+		expect(fetching).toHaveBeenCalledTimes(3);
+		expect(sentTag()).toBe('"a"');
+		expect(showsCopy()).toBe(false);
+		expect(dataStatus.value).toEqual(shownAs(null, 0));
+		expect(keptEtag()).toBe('"c"');
+	});
+
+	it.each([
+		["during loading", 3, untilAborted, missing],
+		["after the failure", 3, offline, missing],
+		["over a snapshot", 10, untilAborted, taken(HOUR)],
+		["after an older answer", 3, good('"b"', { age: 9 * MINUTE }), missing],
+		["after a newer answer", 3, good('"b"'), missing],
+	] as [string, number, Reply, Reply][])(
+		"never makes two requests run at once: %s",
+		async (_, seconds, first, snapshot) => {
+			keepPartial(MINUTE);
+			snapshotReply = snapshot;
+			let active = 0;
+			let most = 0;
+			const counted =
+				(from: Reply): Reply =>
+				async (signal) => {
+					active += 1;
+					most = Math.max(most, active);
+					await Bun.sleep(100);
+					try {
+						return await from(signal);
+					} finally {
+						active -= 1;
+					}
+				};
+			// The address code asks for a refresh as soon as sessions are shown.
+			const stop = schedule.subscribe((value) => {
+				if (value !== null) loader.refreshData();
+			});
+			await startSlowly(seconds, counted(first));
+			for (let passed = 2; passed < 12; passed += 0.5) {
+				await pass(SECOND / 2);
+				loader.retryData();
+				device.dispatchEvent(new Event("online"));
+			}
+			reply = counted(good('"c"'));
+			await pass(5 * MINUTE);
+			await pass(5 * MINUTE);
+			stop();
+			expect(most).toBe(1);
+			expect(dataStatus.value.problem).toBeNull();
+		},
+	);
 });

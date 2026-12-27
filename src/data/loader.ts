@@ -40,6 +40,7 @@ let lastAttempt = 0;
 let running: Promise<void> | null = null;
 let snapshotLimit = new AbortController();
 let snapshotShown: boolean | undefined;
+let failure: DataProblem | null = null;
 
 const isOld = (dataAt: Date | null, at: number): boolean =>
 	at - Number(dataAt) > OLD_AFTER;
@@ -47,6 +48,13 @@ const isOld = (dataAt: Date | null, at: number): boolean =>
 // The snapshot has the build machine's time, which no other clock can judge, so it always counts as old.
 const showsOldData = (at: number): boolean =>
 	snapshotShown === true || isOld(dataStatus.value.dataAt, at);
+
+// A shown time in the future comes from a device clock that has been set back since.
+const isOlder = (
+	dataAt: Date | null,
+	shownAt: Date | null,
+	at: number,
+): boolean => Number(dataAt) < Number(shownAt) && Number(shownAt) <= at;
 
 // The CDN turns "x" into W/"x" when it compresses the answer.
 const withoutWeakMark = (etag: string): string =>
@@ -67,11 +75,12 @@ async function fetchSessions(
 	onAnswer: () => void,
 ): Promise<Answer | DataProblem> {
 	const limit = new AbortController();
+	const tag = appliedEtag;
 	const answer = await download(
 		"/api/sessions",
 		limit,
 		// Sent by the app, because then every browser passes the 304 on as it came.
-		appliedEtag === "" ? {} : { "If-None-Match": appliedEtag },
+		tag === "" ? {} : { "If-None-Match": tag },
 		onAnswer,
 		ANSWER_WITHIN,
 	).catch(() => null);
@@ -82,8 +91,11 @@ async function fetchSessions(
 	if (response.status === 429 || headers.has("x-vercel-mitigated")) {
 		return "challenged";
 	}
-	if (response.status === 304 && appliedEtag !== "") {
-		return { content: null, dataAt, answeredAt };
+	if (response.status === 304 && tag !== "") {
+		// A copy that was read late can have replaced the sessions that this answer confirms.
+		return tag === appliedEtag
+			? { content: null, dataAt, answeredAt }
+			: fetchSessions(onAnswer);
 	}
 	if (!response.ok) return "failed";
 
@@ -108,11 +120,10 @@ async function fetchSessions(
 }
 
 function apply({ content, dataAt, answeredAt }: Answer): void {
-	const shownAt = Number(dataStatus.value.dataAt);
-	// Another location of the CDN can still hold an older copy than the one shown. A shown time in the future comes from a device clock that has been set back since.
-	const isOlder = dataAt.getTime() < shownAt && shownAt <= answeredAt;
+	// Another location of the CDN can still hold an older copy than the one shown.
+	const older = isOlder(dataAt, dataStatus.value.dataAt, answeredAt);
 	// The function reads the feed after the build that took the snapshot, whatever the clocks say.
-	if (isOlder && !snapshotShown) return;
+	if (older && !snapshotShown) return;
 	snapshotLimit.abort();
 	snapshotShown = false;
 	batch(() => {
@@ -150,11 +161,26 @@ function showCopy(copy: Copy, problem: DataProblem | null): void {
 	}
 }
 
+function showLate(copy: Copy): void {
+	const { dataAt, problem } = dataStatus.value;
+	const at = Date.now();
+	if (schedule.value !== null) {
+		if (copy.fromSnapshot) return;
+		if (!snapshotShown) {
+			if (!isOlder(dataAt, copy.dataAt, at)) return;
+			// The older answer has taken its place in storage.
+			writeLastGood(copy.body, copy.etag, copy.dataAt);
+		}
+	}
+	snapshotLimit.abort();
+	showCopy(copy, failure ?? (isOld(copy.dataAt, at) ? problem : null));
+}
+
 async function showSnapshot(limit: AbortController): Promise<boolean> {
 	const snapshot = await readSnapshot(limit);
 	if (snapshot === null) return false;
 	// Another tab can have stored newer sessions in the meantime.
-	const stored = await readLastGood();
+	const stored = await readLastGood(showLate);
 	if (!limit.signal.aborted) {
 		const copy = stored === null || stored.fromSnapshot ? snapshot : stored;
 		showCopy(
@@ -172,7 +198,11 @@ async function check(
 	onAnswer: () => void,
 ): Promise<DataProblem | null> {
 	const answer = await fetchSessions(onAnswer);
-	if (typeof answer === "string") return answer;
+	if (typeof answer === "string") {
+		failure = answer;
+		return answer;
+	}
+	failure = null;
 	apply(answer);
 	const { dataAt, answeredAt } = answer;
 	if (pause !== undefined && isOld(dataAt, answeredAt)) {
@@ -192,14 +222,14 @@ async function refresh(): Promise<void> {
 		snapshot ??= showSnapshot(limit);
 		return snapshot;
 	};
-	const timer =
-		schedule.value === null
-			? setTimeout(askForSnapshot, SNAPSHOT_AFTER)
-			: undefined;
+	const timer = setTimeout(() => {
+		if (schedule.value === null) askForSnapshot();
+	}, SNAPSHOT_AFTER);
 	const problem = await check(CHECK_AGAIN_AFTER, () => clearTimeout(timer));
 	const arrived = schedule.value === null && (await askForSnapshot());
 	// A snapshot that arrives after the failure proves that there is a connection.
-	report(arrived && problem === "offline" ? "failed" : problem);
+	if (arrived && failure === "offline") failure = "failed";
+	report(failure ?? problem);
 }
 
 export function refreshData(): Promise<void> {
@@ -232,7 +262,7 @@ function onVisibilityChange(): void {
 }
 
 async function start(): Promise<void> {
-	const copy = await readLastGood();
+	const copy = await readLastGood(showLate);
 	if (copy !== null) showCopy(copy, null);
 	refreshData();
 	setInterval(() => {

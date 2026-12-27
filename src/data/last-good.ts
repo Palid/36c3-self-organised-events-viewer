@@ -71,6 +71,7 @@ export async function confirmLastGood(
 }
 
 export interface Copy {
+	body: string;
 	schedule: Schedule;
 	etag: string;
 	dataAt: Date;
@@ -83,9 +84,11 @@ const timeOf = ({ headers }: Response): number =>
 async function readCopy(response: Response): Promise<Copy | null> {
 	const etag = response.headers.get("etag");
 	const time = timeOf(response);
-	const payload: unknown = await response.json();
+	const body = await response.text();
+	const payload: unknown = JSON.parse(body);
 	if (etag === null || Number.isNaN(time) || !isPayload(payload)) return null;
 	return {
+		body,
 		schedule: reviveSchedule(payload),
 		etag,
 		dataAt: new Date(time),
@@ -120,12 +123,19 @@ async function findCopy(): Promise<Copy | null> {
 	}
 }
 
-// Storage can hang without an error; the app then goes on without the copy.
-export function readLastGood(): Promise<Copy | null> {
+// Storage can hang without an error; the app then goes on without the copy, and gets it later if the reading still succeeds.
+export function readLastGood(
+	onLate?: (copy: Copy) => void,
+): Promise<Copy | null> {
 	return new Promise((resolve) => {
-		const timer = setTimeout(resolve, READ_WITHIN, null);
+		let late = false;
+		const timer = setTimeout(() => {
+			late = true;
+			resolve(null);
+		}, READ_WITHIN);
 		findCopy().then((copy) => {
 			clearTimeout(timer);
+			if (late && copy !== null) onLate?.(copy);
 			resolve(copy);
 		});
 	});

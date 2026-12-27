@@ -63,6 +63,7 @@ describe("the last good copy", () => {
 	it("comes back as it was written", async () => {
 		await writeLastGood(body, etag, dataAt);
 		expect(await readLastGood()).toEqual({
+			body,
 			schedule,
 			etag,
 			dataAt,
@@ -113,6 +114,7 @@ describe("the confirmed time", () => {
 		const copy = stores.get("sessions-data-v1")?.get("/api/sessions");
 		await confirmLastGood(etag, later);
 		expect(await readLastGood()).toEqual({
+			body,
 			schedule,
 			etag,
 			dataAt: later,
@@ -182,6 +184,7 @@ describe("a stored snapshot", () => {
 	it("comes back with its mark", async () => {
 		await writeSnapshot(body, etag, dataAt);
 		expect(await readLastGood()).toEqual({
+			body,
 			schedule,
 			etag,
 			dataAt,
@@ -316,6 +319,61 @@ describe("storage that hangs", () => {
 		jest.advanceTimersByTime(1);
 		await settle();
 		expect(found.mock.calls).toEqual([[null]]);
+	});
+
+	const slowReading = async () => {
+		const cache = await caches.open("sessions-data-v1");
+		useCaches({
+			open: async () => ({
+				...cache,
+				match: async (key: string) => {
+					const found = await cache.match(key);
+					if (key === "/api/sessions") await Bun.sleep(3_000);
+					return found;
+				},
+			}),
+		});
+	};
+	const pass = async (ms: number) => {
+		jest.advanceTimersByTime(ms);
+		await settle();
+	};
+
+	it("hands over a copy that is read late", async () => {
+		await writeLastGood(body, etag, dataAt);
+		await slowReading();
+		const found = jest.fn();
+		const late = jest.fn();
+		readLastGood(late).then(found);
+		readLastGood();
+		await settle();
+		await pass(2_000);
+		expect(found.mock.calls).toEqual([[null]]);
+		await pass(999);
+		expect(late).not.toHaveBeenCalled();
+		await pass(1);
+		expect(late.mock.calls).toEqual([
+			[{ body, schedule, etag, dataAt, fromSnapshot: false }],
+		]);
+		expect(found).toHaveBeenCalledTimes(1);
+	});
+
+	it("hands over nothing late when there is no copy", async () => {
+		await slowReading();
+		const late = jest.fn();
+		readLastGood(late);
+		await settle();
+		await pass(2_000);
+		await pass(1_000);
+		expect(late).not.toHaveBeenCalled();
+	});
+
+	it("does not hand over a copy twice when it is read in time", async () => {
+		await writeLastGood(body, etag, dataAt);
+		const late = jest.fn();
+		expect((await readLastGood(late))?.etag).toBe(etag);
+		await pass(3_000);
+		expect(late).not.toHaveBeenCalled();
 	});
 
 	it("leaves no timer behind when it answers in time", async () => {

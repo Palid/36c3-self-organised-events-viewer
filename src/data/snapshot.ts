@@ -4,7 +4,7 @@ import type { Copy } from "./last-good";
 
 export async function readSnapshot(
 	limit: AbortController,
-): Promise<(Copy & { body: string }) | null> {
+): Promise<Copy | null> {
 	try {
 		const { response, body } = await download(SNAPSHOT_PATH, limit);
 		const snapshot: unknown = JSON.parse(body);
