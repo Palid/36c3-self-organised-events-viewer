@@ -1,3 +1,4 @@
+import { useRef } from "preact/hooks";
 import {
 	activeFields,
 	filters,
@@ -14,6 +15,7 @@ import { FilterType } from "../shared/filter-type";
 import { Logo } from "../shared/logo";
 
 export function Sidebar() {
+	const editButton = useRef<HTMLButtonElement>(null);
 	const filterKeys = activeFields.value.filter;
 	return (
 		<aside class="sidebar no-scrollbar" aria-label="Day and filters">
@@ -36,6 +38,7 @@ export function Sidebar() {
 				</label>
 				<div class="sidebar__actions">
 					<button
+						ref={editButton}
 						type="button"
 						class="hoverable sidebar__action"
 						onClick={toggleFieldsPanel}
@@ -46,7 +49,11 @@ export function Sidebar() {
 						<button
 							type="button"
 							class="hoverable sidebar__action"
-							onClick={resetFilters}
+							onClick={() => {
+								// The button disappears with the reset, which would drop keyboard focus to the page.
+								editButton.current?.focus();
+								resetFilters();
+							}}
 						>
 							Reset
 						</button>
