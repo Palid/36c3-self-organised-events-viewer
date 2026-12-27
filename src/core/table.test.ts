@@ -36,8 +36,8 @@ const down: Sort = { key: "room", direction: -1 };
 
 describe("tableColumns", () => {
 	const show = ["title", "date", "description", "room"];
-	const keys = (detailsOpen: boolean, width: number) =>
-		tableColumns(show, detailsOpen, width).map((f) => f.key);
+	const keys = (detailsOpen: boolean, width: number, chosen = show) =>
+		tableColumns(chosen, detailsOpen, width).map((f) => f.key);
 
 	it("keeps every chosen column while the details are closed", () => {
 		expect(keys(false, 0)).toEqual(["date", "title", "room", "description"]);
@@ -47,12 +47,32 @@ describe("tableColumns", () => {
 		expect(keys(true, TABLE_CHROME + 546)).toEqual(["date", "title", "room"]);
 		expect(keys(true, TABLE_CHROME + 545)).toEqual(["date", "title"]);
 	});
+
+	it("never drops the start or the title for lack of width", () => {
+		expect(keys(true, TABLE_CHROME + 395)).toEqual(["date", "title"]);
+		expect(keys(true, 0)).toEqual(["date", "title"]);
+	});
+
+	it("does not bring back a start or title that is switched off", () => {
+		expect(keys(true, 0, ["title", "language"])).toEqual(["title"]);
+		expect(keys(true, 0, ["date", "room"])).toEqual(["date"]);
+		expect(keys(true, 0, ["room", "type"])).toEqual(["room"]);
+	});
 });
 
 describe("tableMinWidth", () => {
+	const minWidth = (...keys: string[]) => tableMinWidth(keys.map(fieldByKey));
+
 	it("adds the columns to the margins", () => {
 		expect(tableMinWidth([])).toBe(104);
-		expect(tableMinWidth([fieldByKey("date"), fieldByKey("title")])).toBe(500);
+		expect(minWidth("date", "title", "room")).toBe(650);
+		expect(minWidth("title", "room")).toBe(554);
+		expect(minWidth("date", "room")).toBe(350);
+	});
+
+	it("lets the title give way when only the start is beside it", () => {
+		expect(minWidth("date", "title")).toBe(200);
+		expect(minWidth("title")).toBe(104);
 	});
 });
 

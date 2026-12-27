@@ -1,4 +1,4 @@
-import { fieldByKey, visibleColumns } from "./fields";
+import { fieldByKey, TABLE_ORDER, visibleColumns } from "./fields";
 import { BY_TIME, type Sort } from "./query";
 import { statusOf, whenLabel } from "./time";
 import type { FieldDef, Session } from "./types";
@@ -9,11 +9,24 @@ export const tableColumns = (
 	show: string[],
 	detailsOpen: boolean,
 	containerWidth: number,
-): FieldDef[] =>
-	visibleColumns(show, detailsOpen ? containerWidth - TABLE_CHROME : Infinity);
+): FieldDef[] => {
+	const fits = visibleColumns(
+		show,
+		detailsOpen ? containerWidth - TABLE_CHROME : Infinity,
+	);
+	return TABLE_ORDER.filter(
+		(f) => fits.includes(f) || (f.key === "date" && show.includes(f.key)),
+	);
+};
 
-export const tableMinWidth = (columns: FieldDef[]): number =>
-	columns.reduce((width, f) => width + f.minWidth, TABLE_CHROME);
+export const tableMinWidth = (columns: FieldDef[]): number => {
+	const others = columns.filter((f) => f.key !== "title");
+	const titleGivesWay = others.every((f) => f.key === "date");
+	return (titleGivesWay ? others : columns).reduce(
+		(width, f) => width + f.minWidth,
+		TABLE_CHROME,
+	);
+};
 
 export const ariaSort = (
 	sort: Sort,
