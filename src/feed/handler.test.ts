@@ -60,6 +60,7 @@ const expectBroken = async (reason: string) => {
 	expect(Object.fromEntries(response.headers)).toEqual({
 		"cache-control": "no-store",
 		"content-type": "application/json",
+		"retry-after": "60",
 	});
 	expect(await response.json()).toEqual({ error: reason });
 	expect(log.mock.calls).toEqual([
@@ -337,9 +338,13 @@ describe("requests that arrive while the feed is read", () => {
 		const feed = holdFeed();
 		const asked = askTen();
 		await Bun.sleep(0);
+		after(15);
 		feed.reject(new TypeError("secret detail"));
-		const statuses = (await asked).map(({ status }) => status);
-		expect(statuses).toEqual(Array.from({ length: 10 }, () => 502));
+		const answers = (await asked).map(({ status, headers }) => [
+			status,
+			headers.get("retry-after"),
+		]);
+		expect(answers).toEqual(Array.from({ length: 10 }, () => [502, "45"]));
 		expect(upstream).toHaveBeenCalledTimes(1);
 		expect(log).toHaveBeenCalledTimes(1);
 	});
@@ -510,7 +515,7 @@ describe("after a failure", () => {
 			after(100);
 			throw new DOMException("secret detail", "TimeoutError");
 		}) as never);
-		await ask();
+		expect((await ask()).headers.get("retry-after")).toBe("1");
 		upstream.mockResolvedValue(Response.json(goodFeed));
 		expect((await ask()).status).toBe(200);
 	});

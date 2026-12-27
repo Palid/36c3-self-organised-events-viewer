@@ -133,7 +133,7 @@ The browser does not read it directly. It asks `/api/sessions`, a function that 
 ### Caching
 
 - The function waits up to 100 seconds for the feed. Each running copy of the function asks the feed at most once in 60 seconds, counted from the start of the last attempt, even when that attempt failed. A good answer is reused for 60 seconds after it arrives.
-- Requests during an attempt wait for its answer. Between attempts the function repeats the result of the last one from memory. A repeated failure has a `Retry-After` header with the seconds until the next attempt may start.
+- Requests during an attempt wait for its answer. Between attempts the function repeats the result of the last one from memory. Every 502 has a `Retry-After` header with the seconds until the next attempt may start, at least 1.
 - Vercel can run several copies of the function at once. They do not share this limit.
 - Vercel's CDN keeps a good answer fresh for 5 minutes. For up to a day after that, it can serve the old answer while it fetches a new one, or when the function fails.
 - The browser checks with the server each time and stores the last schedule it got. It gives up when no data arrives for 55 seconds.

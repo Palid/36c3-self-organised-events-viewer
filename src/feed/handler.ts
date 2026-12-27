@@ -108,20 +108,30 @@ async function askFeed(): Promise<Answer> {
 	}
 }
 
+interface Attempt {
+	answer: Answer;
+	pauseUntil: number;
+}
+
 export function createSessionsHandler(): (
 	request: Request,
 ) => Promise<Response> {
-	let running: Promise<Answer> | undefined;
-	let last: { answer: Answer; pauseUntil: number } | undefined;
+	let running: Promise<Attempt> | undefined;
+	let last: Attempt | undefined;
 
-	const attempt = async (): Promise<Answer> => {
+	const attempt = async (): Promise<Attempt> => {
 		const startedAt = Date.now();
 		const answer = await askFeed();
 		// A good answer is reused for the whole pause, however long the feed took to give it.
 		const pauseFrom = answer.status === 200 ? Date.now() : startedAt;
 		last = { answer, pauseUntil: pauseFrom + PAUSE_MS };
 		running = undefined;
-		return answer;
+		return last;
+	};
+
+	const nextAttempt = (): Promise<Attempt> => {
+		running ??= attempt();
+		return running;
 	};
 
 	const answerTo = async (request: Request): Promise<Answer> => {
@@ -134,19 +144,19 @@ export function createSessionsHandler(): (
 		if (request.url.includes("?")) {
 			return refuse(400, "the address must not have a query");
 		}
-		if (running) return running;
-		const now = Date.now();
-		if (!last || now >= last.pauseUntil) {
-			running = attempt();
-			return running;
-		}
-		const { answer, pauseUntil } = last;
+		const { answer, pauseUntil } =
+			!running && last && last.pauseUntil > Date.now()
+				? last
+				: await nextAttempt();
 		if (answer.status === 200) return answer;
 		// An older good answer is not given instead: the CDN would count its age from now and hide how old it is.
-		const seconds = Math.ceil((pauseUntil - now) / 1000);
+		const seconds = Math.ceil((pauseUntil - Date.now()) / 1000);
 		return {
 			...answer,
-			headers: { ...answer.headers, "Retry-After": String(seconds) },
+			headers: {
+				...answer.headers,
+				"Retry-After": String(Math.max(seconds, 1)),
+			},
 		};
 	};
 
