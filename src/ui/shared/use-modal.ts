@@ -1,6 +1,21 @@
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
+let clicked: HTMLElement | null = null;
+
+// WebKit does not focus a button on a tap or a click, so the dialog cannot learn from the focus what opened it. A key press clicks too.
+document.addEventListener(
+	"click",
+	({ target }) => {
+		clicked = (target as Element).closest("button");
+		// The dialog opens before the next task. A later one, such as Forward, was not opened by this click.
+		setTimeout(() => {
+			clicked = null;
+		});
+	},
+	true,
+);
+
 export function useModal(
 	open: boolean,
 	onClose: () => void,
@@ -12,6 +27,7 @@ export function useModal(
 	useLayoutEffect(() => {
 		const dialog = ref.current;
 		if (!open || dialog === null) return;
+		const opener = clicked;
 		const onCancel = (event: Event) => {
 			event.preventDefault();
 			latestOnClose.current();
@@ -41,6 +57,7 @@ export function useModal(
 			dialog.removeEventListener("mouseup", onMouseUp);
 			dialog.removeEventListener("click", onClick);
 			dialog.close();
+			opener?.focus({ preventScroll: true });
 		};
 	}, [open]);
 
