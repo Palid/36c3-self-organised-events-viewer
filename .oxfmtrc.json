@@ -1,0 +1,10 @@
+{
+	"printWidth": 80,
+	"useTabs": true,
+	"singleQuote": false,
+	"sortPackageJson": false,
+	"sortImports": {
+		"newlinesBetween": false
+	},
+	"ignorePatterns": ["dist/", "dist-debug/", "bun.lock", "bunfig.toml", "*.md"]
+}

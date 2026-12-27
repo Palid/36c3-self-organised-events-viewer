@@ -1,0 +1,12 @@
+[install]
+
+exact = true
+saveTextLockfile = true
+linker = "isolated"
+globalStore = true
+minimumReleaseAge = 1209600
+minimumReleaseAgeExcludes = []
+
+
+[install.registry]
+url = "https://registry.npmjs.org"

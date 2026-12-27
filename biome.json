@@ -1,0 +1,32 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": true
+	},
+	"formatter": {
+		"enabled": false
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"a11y": {
+				"preset": "all"
+			},
+			"correctness": {
+				"useHookAtTopLevel": "error"
+			},
+			"performance": {
+				"noReExportAll": "error"
+			}
+		}
+	},
+	"assist": {
+		"enabled": false
+	}
+}
