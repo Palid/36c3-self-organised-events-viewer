@@ -42,6 +42,7 @@ button {
 @media (hover: none) {
 	.hoverable:where(:not(.plane, :has(.star-button:active))):active,
 	:where(
+		.jump-bar__button,
 		.phone-list__more,
 		.phone-view-bar__open,
 		.phone-view-bar__choice,

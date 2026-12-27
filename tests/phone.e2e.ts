@@ -812,6 +812,21 @@ test.describe("a tap", () => {
 				),
 			]);
 
+	// Long enough to look at the pressed control, and short of a long press.
+	const press = async (control: Locator) => {
+		await control.scrollIntoViewIfNeeded();
+		const box = await control.boundingBox();
+		if (box === null) throw new Error("The control has no box");
+		const page = control.page();
+		const session = await page.context().newCDPSession(page);
+		return session.send("Input.synthesizeTapGesture", {
+			x: box.x + box.width / 2,
+			y: box.y + box.height / 2,
+			duration: 400,
+			gestureSourceType: "touch",
+		});
+	};
+
 	test("leaves no highlight of the browser on the next screen", async ({
 		page,
 	}) => {
@@ -855,20 +870,6 @@ test.describe("a tap", () => {
 		const card = rows(page).filter({ has: anywhere(page, TALK) });
 		const fill = "rgb(235, 243, 227)";
 		const none = "rgba(0, 0, 0, 0)";
-		const session = await page.context().newCDPSession(page);
-		// Long enough to look at the pressed control, and short of a long press.
-		const press = async (control: Locator) => {
-			await control.scrollIntoViewIfNeeded();
-			const box = await control.boundingBox();
-			if (box === null) throw new Error("The control has no box");
-			return session.send("Input.synthesizeTapGesture", {
-				x: box.x + box.width / 2,
-				y: box.y + box.height / 2,
-				duration: 400,
-				gestureSourceType: "touch",
-			});
-		};
-
 		const whilePressed = async (control: string, colour: string) => {
 			await card.locator(`${control}:active`).waitFor();
 			await expect(card).toHaveCSS("background-color", colour);
@@ -883,5 +884,22 @@ test.describe("a tap", () => {
 		const star = card.getByRole("button", { name: `Save: ${TALK}` });
 		await Promise.all([press(star), whilePressed(".star-button", none)]);
 		await expect(star).toHaveAttribute("aria-pressed", "true");
+	});
+
+	test("fills a time of the jump bar while the finger is down", async ({
+		page,
+	}) => {
+		await start(page, "&theme=light");
+		const time = jumpBar(page).getByRole("button", { name: "13:00" });
+		await expect(time).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+		await Promise.all([
+			press(time),
+			expect(jumpBar(page).locator("button:active")).toHaveCSS(
+				"background-color",
+				"rgb(235, 243, 227)",
+			),
+		]);
+		await expect(time).toHaveAttribute("aria-pressed", "true");
+		await expect(time).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 	});
 });
