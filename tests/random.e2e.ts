@@ -25,6 +25,7 @@ import { parseUrl } from "../src/state/url";
 import {
 	test as base,
 	DEBUG_URL,
+	expect,
 	fixClock,
 	isDelayedResize,
 	mockSessions,
@@ -35,61 +36,13 @@ const STEPS = 150;
 const SETTLE_LIMIT = 10_000;
 const CLICK_LIMIT = 20_000;
 
-interface Walk {
-	scenario: string;
-	seed: number;
-	broken?: string;
-}
-
-const DESKTOP_WALKS: Walk[] = [
+const WALKS = [
 	{ scenario: "sample", seed: 1 },
 	{ scenario: "partial", seed: 2 },
 	{ scenario: "midnight", seed: 3 },
 	{ scenario: "parallel", seed: 4 },
 	{ scenario: "empty-day", seed: 5 },
-	{ scenario: "offline", seed: 34 },
-	{
-		scenario: "offline",
-		seed: 6,
-		broken:
-			"After leaving the page and coming back, the browser puts the text of a filter search box into the session search.",
-	},
-	{
-		scenario: "empty-day",
-		seed: 33,
-		broken:
-			"Closing the Fields panel after its opener went away with the phone filters leaves the focus on the page.",
-	},
-];
-
-const PHONE_WALKS: Walk[] = [
-	{ scenario: "sample", seed: 1 },
-	{ scenario: "partial", seed: 2 },
-	{ scenario: "midnight", seed: 3 },
-	{ scenario: "parallel", seed: 4 },
-	{ scenario: "empty-day", seed: 5 },
-	{ scenario: "offline", seed: 34 },
-	{
-		scenario: "offline",
-		seed: 6,
-		broken:
-			"After leaving the page and coming back, the browser puts the text of a filter search box into the session search.",
-	},
-];
-
-const WEBKIT_WALKS: Walk[] = [
-	{ scenario: "sample", seed: 1 },
-	{ scenario: "partial", seed: 33 },
-	{ scenario: "midnight", seed: 3 },
-	{ scenario: "parallel", seed: 33 },
-	{ scenario: "empty-day", seed: 5 },
-	{ scenario: "offline", seed: 33 },
-	{
-		scenario: "partial",
-		seed: 2,
-		broken:
-			"In Safari at desktop width, Escape in the Fields panel leaves the focus on the page.",
-	},
+	{ scenario: "offline", seed: 6 },
 ];
 
 const PHONE = { width: 390, height: 844 };
@@ -535,15 +488,14 @@ async function walk(page: Page, scenario: string, seed: number): Promise<void> {
 // RANDOM_SEED=6 bun run test:e2e -- tests/random.e2e.ts --project phone -g "phone walks extra seed 6 from offline"
 const extraSeed = process.env.RANDOM_SEED;
 
-function declareWalks(walks: Walk[]): void {
-	for (const { scenario, seed, broken } of walks) {
+function declareWalks(): void {
+	for (const { scenario, seed } of WALKS) {
 		test(`seed ${seed} from ${scenario}`, async ({ page }) => {
-			test.fixme(broken !== undefined, broken);
 			await walk(page, scenario, seed);
 		});
 	}
 	if (extraSeed === undefined) return;
-	for (const scenario of new Set(walks.map((one) => one.scenario))) {
+	for (const { scenario } of WALKS) {
 		test(`extra seed ${extraSeed} from ${scenario}`, async ({ page }) => {
 			await walk(page, scenario, Number(extraSeed));
 		});
@@ -557,7 +509,7 @@ test.describe("desktop walks", () => {
 		() => test.info().project.name !== "desktop",
 		"Runs in the desktop project; the walks also change to the laptop size.",
 	);
-	declareWalks(DESKTOP_WALKS);
+	declareWalks();
 });
 
 test.describe("phone walks", () => {
@@ -565,7 +517,7 @@ test.describe("phone walks", () => {
 		() => test.info().project.name !== "phone",
 		"Runs in the phone project.",
 	);
-	declareWalks(PHONE_WALKS);
+	declareWalks();
 });
 
 test.describe("WebKit walks", () => {
@@ -574,5 +526,100 @@ test.describe("WebKit walks", () => {
 		() => test.info().project.name !== "phone",
 		"Runs in the phone project, because phone-webkit does not list this suite.",
 	);
-	declareWalks(WEBKIT_WALKS);
+	declareWalks();
+});
+
+test.describe("fixed steps on the desktop", () => {
+	test.skip(
+		() => test.info().project.name !== "desktop",
+		"Runs in the desktop project.",
+	);
+
+	test("leaving and coming back keeps filter text out of the session search", async ({
+		page,
+	}) => {
+		await page.goto(`${DEBUG_URL}/?debug=sample&q=a`);
+		const search = page.getByRole("searchbox", { name: "Search sessions" });
+		await page.getByRole("button", { name: /^Room/ }).click();
+		await page.getByRole("searchbox", { name: "Find in room" }).click();
+		await page.keyboard.type("abc");
+		await expect(search).toHaveValue("a");
+
+		await page.goBack();
+		expect(page.url()).toBe("about:blank");
+		await page.goForward();
+		await expect(search).toHaveValue("a");
+		expect(parseUrl(new URL(page.url()).search).text).toBe("a");
+	});
+
+	test("Escape after widening the window with the Fields panel open keeps focus on a control", async ({
+		page,
+	}) => {
+		await page.setViewportSize(PHONE);
+		await page.goto(`${DEBUG_URL}/?debug=sample`);
+		await page.getByRole("button", { name: "Filters", exact: true }).click();
+		await page.getByRole("button", { name: "Edit filters" }).click();
+		const fields = page.getByRole("dialog", { name: "Fields" });
+		await expect(fields).toBeVisible();
+
+		await page.setViewportSize(DESKTOP);
+		await expect(page.getByRole("dialog", { name: "Filters" })).toBeHidden();
+		await expect(fields.locator(":focus")).toHaveCount(1);
+		await page.keyboard.press("Escape");
+		await expect(fields).toBeHidden();
+		await expect(
+			page.getByRole("button", { name: "Edit filters" }),
+		).toBeFocused();
+	});
+});
+
+test.describe("fixed steps in WebKit", () => {
+	test.use({ inWebKit: true });
+	test.skip(
+		() => test.info().project.name !== "phone",
+		"Runs in the phone project, because phone-webkit does not list this suite.",
+	);
+
+	test("Escape in the desktop Fields panel returns focus to the button that opened it", async ({
+		page,
+	}) => {
+		await page.setViewportSize(DESKTOP);
+		await page.goto(`${DEBUG_URL}/?debug=sample`);
+		const fields = page.getByRole("dialog", { name: "Fields" });
+		for (const name of ["Edit filters", /^In \d+ fields$/]) {
+			const opener = page.getByRole("button", { name });
+			await opener.tap();
+			await expect(fields).toBeVisible();
+			await page.keyboard.press("Escape");
+			await expect(fields).toBeHidden();
+			await expect(opener).toBeFocused();
+		}
+	});
+
+	test("Shift+Tab in the Fields dialog does not reach the filters below it", async ({
+		page,
+	}) => {
+		await page.goto(`${DEBUG_URL}/?debug=sample`);
+		await page.getByRole("button", { name: "Filters", exact: true }).tap();
+		const filters = page.getByRole("dialog", { name: "Filters" });
+		const edit = filters.getByRole("button", { name: "Edit filters" });
+		await edit.tap();
+		const fields = page.getByRole("dialog", { name: "Fields" });
+		const close = fields.getByRole("button", { name: "Close" });
+		await expect(close).toBeFocused();
+		await page.keyboard.press("Shift+Alt+Tab");
+		await expect(fields).toBeFocused();
+		// The second press leaves the page for the browser's own controls, and the third comes back.
+		await page.keyboard.press("Shift+Alt+Tab");
+		await expect(filters.locator(":focus")).toHaveCount(0);
+		await page.keyboard.press("Shift+Alt+Tab");
+		await expect(fields.locator(":focus")).toHaveCount(1);
+
+		await close.tap();
+		await expect(fields).toBeHidden();
+		await expect(edit).toBeFocused();
+		const finished = filters.getByRole("checkbox", { name: "Show finished" });
+		await finished.tap();
+		await expect(finished).toBeChecked();
+	});
 });
