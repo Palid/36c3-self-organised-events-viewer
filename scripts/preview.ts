@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { GET } from "../api/sessions";
+import api from "../api/sessions";
 import config from "../vercel.json" with { type: "json" };
 
 const SESSIONS_FRESH_MS = 5 * 60_000;
@@ -8,15 +8,21 @@ const SESSIONS_FRESH_MS = 5 * 60_000;
 const matches = (source: string, path: string): boolean =>
 	new RegExp(`^${source}$`).test(path);
 
-let lastGood: { response: Response; at: number } | undefined;
+let lastGood: { url: string; response: Response; at: number } | undefined;
 
 async function sessions(request: Request): Promise<Response> {
-	if (lastGood && Date.now() - lastGood.at < SESSIONS_FRESH_MS) {
+	const { method, url } = request;
+	if (
+		(method === "GET" || method === "HEAD") &&
+		lastGood?.url === url &&
+		Date.now() - lastGood.at < SESSIONS_FRESH_MS
+	) {
 		return lastGood.response.clone();
 	}
-	// Without the browser's If-None-Match, so that the answer has a body to keep.
-	const response = await GET(new Request(request.url));
-	if (response.ok) lastGood = { response: response.clone(), at: Date.now() };
+	const response = await api.fetch(request);
+	if (response.ok) {
+		lastGood = { url, response: response.clone(), at: Date.now() };
+	}
 	return response;
 }
 
@@ -46,7 +52,7 @@ export function serveLikeHost(options: {
 		hostname: "127.0.0.1",
 		port: options.port,
 		development: options.development,
-		idleTimeout: 30,
+		idleTimeout: config.functions["api/sessions.ts"].maxDuration,
 		async fetch(request) {
 			const path = new URL(request.url).pathname;
 			const response = await answer(request, path, options.dir, options.page);

@@ -7,7 +7,8 @@ import {
 	setSystemTime,
 	spyOn,
 } from "bun:test";
-import { GET } from "../../api/sessions";
+import api from "../../api/sessions";
+import config from "../../vercel.json" with { type: "json" };
 import { toPayload } from "./adapter";
 import saved from "./fixtures/schedule-v2.json";
 
@@ -29,18 +30,21 @@ const feedWith = (readable: number, unreadable: number) => ({
 		],
 	},
 });
-const ask = (headers: Record<string, string> = {}) =>
-	GET(new Request("https://sessions.example/api/sessions", { headers }));
+const ADDRESS = "https://sessions.example/api/sessions";
+const ask = (init?: RequestInit) => api.fetch(new Request(ADDRESS, init));
 
 const upstream = spyOn(globalThis, "fetch");
+const log = spyOn(console, "error");
 
 beforeEach(() => {
 	setSystemTime(new Date("2026-12-27T11:05:00Z"));
 	upstream.mockResolvedValue(Response.json(goodFeed));
+	log.mockReturnValue(undefined);
 });
 afterEach(() => {
 	setSystemTime();
 	upstream.mockReset();
+	log.mockReset();
 });
 
 const expectBroken = async (reason: string) => {
@@ -51,14 +55,17 @@ const expectBroken = async (reason: string) => {
 		"content-type": "application/json",
 	});
 	expect(await response.json()).toEqual({ error: reason });
+	expect(log.mock.calls).toEqual([
+		[`The sessions could not be loaded: ${reason}`],
+	]);
 };
 
 describe("the request to the feed", () => {
-	it("names nobody and gives up after 20 seconds", async () => {
+	it("names nobody and gives up after 45 seconds", async () => {
 		const { signal } = new AbortController();
 		const timeout = spyOn(AbortSignal, "timeout").mockReturnValue(signal);
-		await ask({ Cookie: "a=b", "User-Agent": "visitor" });
-		expect(timeout.mock.calls).toEqual([[20_000]]);
+		await ask({ headers: { Cookie: "a=b", "User-Agent": "visitor" } });
+		expect(timeout.mock.calls).toEqual([[45_000]]);
 		expect(upstream.mock.calls).toEqual([
 			[
 				"https://api.events.ccc.de/congress/2026/schedule.v2.json",
@@ -66,6 +73,56 @@ describe("the request to the feed", () => {
 			],
 		]);
 		timeout.mockRestore();
+	});
+});
+
+describe("a request the function does not answer", () => {
+	it.each(["?x=1", "?", "?x=1&y=2"])(
+		"is one with the query %p",
+		async (query) => {
+			const response = await api.fetch(new Request(ADDRESS + query));
+			expect(response.status).toBe(400);
+			expect(Object.fromEntries(response.headers)).toEqual({
+				"cache-control": "no-store",
+				"content-type": "application/json",
+			});
+			expect(await response.json()).toEqual({
+				error: "the address must not have a query",
+			});
+			expect(upstream).not.toHaveBeenCalled();
+			expect(log).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])(
+		"is one with the method %p",
+		async (method) => {
+			const response = await ask({ method });
+			expect(response.status).toBe(405);
+			expect(Object.fromEntries(response.headers)).toEqual({
+				allow: "GET, HEAD",
+				"cache-control": "no-store",
+				"content-type": "application/json",
+			});
+			expect(await response.json()).toEqual({
+				error: "only GET and HEAD requests are answered",
+			});
+			expect(upstream).not.toHaveBeenCalled();
+			expect(log).not.toHaveBeenCalled();
+		},
+	);
+});
+
+describe("the hosting configuration", () => {
+	it("lets the function outlast its wait for the feed", () => {
+		expect(config.functions["api/sessions.ts"].maxDuration).toBe(60);
+	});
+
+	it("lets browsers keep an asset, or its absence, for an hour", () => {
+		const rule = config.headers.find(({ source }) => source === "/assets/(.*)");
+		expect(rule?.headers).toEqual([
+			{ key: "Cache-Control", value: "public, max-age=3600" },
+		]);
 	});
 });
 
@@ -86,6 +143,24 @@ describe("a readable feed", () => {
 			"x-feed-version": schedule.version,
 			"x-generated-at": "2026-12-27T11:05:00.000Z",
 		});
+		expect(log).not.toHaveBeenCalled();
+	});
+
+	it("is served to a HEAD request", async () => {
+		const response = await ask({ method: "HEAD" });
+		expect(response.status).toBe(200);
+		expect(upstream).toHaveBeenCalledTimes(1);
+	});
+
+	it("is served in full to a visitor who has the same sessions", async () => {
+		const first = await ask();
+		upstream.mockResolvedValue(Response.json(goodFeed));
+		const second = await ask({
+			headers: { "If-None-Match": first.headers.get("etag") ?? "" },
+		});
+		expect(second.status).toBe(200);
+		expect(second.headers.get("etag")).toBe(first.headers.get("etag"));
+		expect(await second.json()).toEqual(payloadOf(goodFeed));
 	});
 
 	it("is served with the list of entries that could not be read", async () => {
@@ -122,27 +197,6 @@ describe("a readable feed", () => {
 			expect(headers.get("x-feed-version")).toBe(header);
 		},
 	);
-});
-
-describe("a repeated request", () => {
-	it("gets no body when the visitor has the same sessions", async () => {
-		const first = await ask();
-		upstream.mockResolvedValue(Response.json(goodFeed));
-		const second = await ask({
-			"If-None-Match": first.headers.get("etag") ?? "",
-		});
-		expect(second.status).toBe(304);
-		expect(await second.text()).toBe("");
-		expect(Object.fromEntries(second.headers)).toEqual(
-			Object.fromEntries(first.headers),
-		);
-	});
-
-	it("gets the sessions when the visitor has others", async () => {
-		const response = await ask({ "If-None-Match": '"other"' });
-		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual(payloadOf(goodFeed));
-	});
 });
 
 describe("a broken feed", () => {

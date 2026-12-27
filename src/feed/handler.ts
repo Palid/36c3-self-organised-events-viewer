@@ -4,14 +4,24 @@ const FEED_URL = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
 
 const TOO_FEW = "the feed has too few readable sessions";
 
-const broken = (reason: string): Response =>
+const refuse = (
+	status: number,
+	reason: string,
+	headers?: Record<string, string>,
+): Response =>
 	new Response(JSON.stringify({ error: reason }), {
-		status: 502,
+		status,
 		headers: {
 			"Content-Type": "application/json",
 			"Cache-Control": "no-store",
+			...headers,
 		},
 	});
+
+const broken = (reason: string): Response => {
+	console.error(`The sessions could not be loaded: ${reason}`);
+	return refuse(502, reason);
+};
 
 const reasonFor = (error: unknown): string => {
 	if (error instanceof SyntaxError) return "the feed is not valid JSON";
@@ -33,11 +43,21 @@ const etagOf = async (body: string): Promise<string> => {
 };
 
 export async function handleSessions(request: Request): Promise<Response> {
+	if (request.method !== "GET" && request.method !== "HEAD") {
+		return refuse(405, "only GET and HEAD requests are answered", {
+			Allow: "GET, HEAD",
+		});
+	}
+	// The CDN stores each address separately, so every new query would ask the feed again.
+	if (request.url.includes("?")) {
+		return refuse(400, "the address must not have a query");
+	}
+
 	let feed: unknown;
 	try {
 		const response = await fetch(FEED_URL, {
 			headers: { Accept: "application/json" },
-			signal: AbortSignal.timeout(20_000),
+			signal: AbortSignal.timeout(45_000),
 		});
 		if (!response.ok) {
 			return broken(`the feed answered with status ${response.status}`);
@@ -57,20 +77,16 @@ export async function handleSessions(request: Request): Promise<Response> {
 	if (sessions.length < skipped.length) return broken(TOO_FEW);
 
 	const body = JSON.stringify(result.payload);
-	const etag = await etagOf(body);
 	const headers = new Headers({
 		"Content-Type": "application/json; charset=utf-8",
 		"Cache-Control": "public, max-age=0, must-revalidate",
 		"Vercel-CDN-Cache-Control":
 			"max-age=300, stale-while-revalidate=86400, stale-if-error=86400",
-		ETag: etag,
+		ETag: await etagOf(body),
 		"X-Generated-At": new Date().toISOString(),
 	});
 	const feedVersion = result.feedVersion.replace(/[^\x20-\x7e]/g, "");
 	if (feedVersion) headers.set("X-Feed-Version", feedVersion);
 
-	if (request.headers.get("If-None-Match") === etag) {
-		return new Response(null, { status: 304, headers });
-	}
 	return new Response(body, { headers });
 }

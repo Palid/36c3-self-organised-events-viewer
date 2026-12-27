@@ -145,7 +145,7 @@ A push to `master` releases the app on Vercel. `vercel.json` sets:
 - a time limit of 60 seconds for `api/sessions.ts`;
 - a rewrite that serves the app for page addresses;
 - a Content Security Policy that allows only the app's own host (and `data:` images), `nosniff` and no referrer;
-- long caching for the hashed files in `/assets/`, and a check on every load for the page and the service worker.
+- a browser lifetime of one hour for the files in `/assets/`, and a check on every load for the page and the service worker.
 
 ## Privacy
 
