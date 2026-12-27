@@ -97,22 +97,64 @@ describe("falls back", () => {
 	])("when the value is %s", (_, value) => {
 		expect(parse(value)).toBe(fallback);
 	});
+});
 
+const replaced = (
+	source: object,
+	[key = "", ...rest]: string[],
+	value: unknown,
+): object => ({
+	...source,
+	[key]: rest.length
+		? replaced(Reflect.get(source, key) as object, rest, value)
+		: value,
+});
+
+const at = (source: object, path: string[]): unknown =>
+	path.reduce<unknown>((part, key) => Reflect.get(part as object, key), source);
+
+describe("a malformed part takes the fallback's part and keeps the rest", () => {
 	test.each([
 		["view", "grid"],
 		["theme", "blue"],
 		["fields", "title"],
-		["fields", { show: "title" }],
-		["fields", { show: [1] }],
+		["fields", null],
+		["fields.show", "title"],
+		["fields.search", [1]],
+		["fields.filter", null],
 		["filters", null],
-		["filters", { languages: { en: "yes" } }],
-		["filters", { types: { sos: 0 } }],
-		["filters", { facets: { room: "Saal 1" } }],
-		["filters", { showFinished: "no" }],
+		["filters", "none"],
+		["filters.languages", "en"],
+		["filters.languages.en", "yes"],
+		["filters.languages.de", 0],
+		["filters.languages.other", null],
+		["filters.types", 1],
+		["filters.types.official", "no"],
+		["filters.types.assembly", 1],
+		["filters.types.sos", 0],
+		["filters.types.other", null],
+		["filters.facets", "Saal 1"],
+		["filters.showFinished", "no"],
 		["saved", "a"],
-		["saved", [null]],
-	])("when %s is %p", (part, value) => {
-		expect(partial({ view: "table", [part]: value })).toBe(fallback);
+		["saved", null],
+	])("when %s is %p", (name, value) => {
+		const path = name.split(".");
+		expect(parse(replaced(changed, path, value))).toEqual(
+			replaced(changed, path, at(fallback, path)) as Settings,
+		);
+	});
+
+	test("when one facet is not a list of texts", () => {
+		const facets = { room: "Saal 1", track: ["Science"] };
+		expect(partial({ filters: { facets } }).filters.facets).toEqual({
+			room: [],
+			track: ["Science"],
+		});
+	});
+
+	test("when some saved entries are not texts", () => {
+		const saved = ["a", null, 1, {}, ["b"], "c"];
+		expect(partial({ saved }).saved).toEqual(["a", "c"]);
 	});
 });
 

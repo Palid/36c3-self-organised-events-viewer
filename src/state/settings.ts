@@ -20,7 +20,7 @@ const fieldKeys = v.pipe(
 	v.transform((keys) => onlyKnown(keys, FIELD_KEYS)),
 );
 const facets = v.pipe(
-	v.record(v.string(), strings),
+	v.record(v.string(), v.fallback(strings, [])),
 	v.transform((chosen) =>
 		Object.fromEntries(
 			Object.entries(chosen).filter(([key]) => FACET_KEYS.includes(key)),
@@ -28,45 +28,50 @@ const facets = v.pipe(
 	),
 );
 
-// Each default is what a part that is missing from the stored value becomes.
+const savedIds = v.pipe(
+	v.array(v.unknown()),
+	v.transform((ids) => ids.filter((id) => typeof id === "string")),
+);
+
+// A part that is missing or malformed takes its default and leaves the others alone.
 const stored = ({ view, theme, fields, filters, saved }: Settings) =>
 	v.object({
 		version: v.literal(1),
-		view: v.optional(v.picklist(["list", "table", "plan"]), view),
-		theme: v.optional(v.nullable(v.picklist(["light", "dark"])), theme),
-		fields: v.optional(
+		view: v.fallback(v.picklist(["list", "table", "plan"]), view),
+		theme: v.fallback(v.nullable(v.picklist(["light", "dark"])), theme),
+		fields: v.fallback(
 			v.object({
-				show: v.optional(fieldKeys, fields.show),
-				search: v.optional(fieldKeys, fields.search),
-				filter: v.optional(fieldKeys, fields.filter),
+				show: v.fallback(fieldKeys, fields.show),
+				search: v.fallback(fieldKeys, fields.search),
+				filter: v.fallback(fieldKeys, fields.filter),
 			}),
-			{},
+			fields,
 		),
-		filters: v.optional(
+		filters: v.fallback(
 			v.object({
-				languages: v.optional(
+				languages: v.fallback(
 					v.object({
-						en: v.optional(v.boolean(), filters.languages.en),
-						de: v.optional(v.boolean(), filters.languages.de),
-						other: v.optional(v.boolean(), filters.languages.other),
+						en: v.fallback(v.boolean(), filters.languages.en),
+						de: v.fallback(v.boolean(), filters.languages.de),
+						other: v.fallback(v.boolean(), filters.languages.other),
 					}),
-					{},
+					filters.languages,
 				),
-				types: v.optional(
+				types: v.fallback(
 					v.object({
-						official: v.optional(v.boolean(), filters.types.official),
-						assembly: v.optional(v.boolean(), filters.types.assembly),
-						sos: v.optional(v.boolean(), filters.types.sos),
-						other: v.optional(v.boolean(), filters.types.other),
+						official: v.fallback(v.boolean(), filters.types.official),
+						assembly: v.fallback(v.boolean(), filters.types.assembly),
+						sos: v.fallback(v.boolean(), filters.types.sos),
+						other: v.fallback(v.boolean(), filters.types.other),
 					}),
-					{},
+					filters.types,
 				),
-				facets: v.optional(facets, filters.facets),
-				showFinished: v.optional(v.boolean(), filters.showFinished),
+				facets: v.fallback(facets, filters.facets),
+				showFinished: v.fallback(v.boolean(), filters.showFinished),
 			}),
-			{},
+			filters,
 		),
-		saved: v.optional(strings, saved),
+		saved: v.fallback(savedIds, saved),
 	});
 
 export function parseSettings(
