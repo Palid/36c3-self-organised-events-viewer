@@ -11,10 +11,11 @@ import type { Payload } from "../core/types";
 import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
 import {
+	type Copy,
 	confirmLastGood,
 	readLastGood,
 	writeLastGood,
-	writeSnapshot,
+	writeSnapshot as writeSnapshotCopy,
 } from "./last-good";
 
 const body = JSON.stringify(sample);
@@ -22,6 +23,19 @@ const etag = '"abc"';
 const dataAt = new Date("2026-12-27T11:05:00Z");
 
 const schedule = wire.reviveSchedule(sample as Payload);
+
+const writeSnapshot = (
+	text: string,
+	tag: string,
+	time: Date,
+	isShown = () => true,
+	onLateAnswer = (_: Copy) => {},
+) =>
+	writeSnapshotCopy(
+		{ body: text, schedule, etag: tag, dataAt: time, fromSnapshot: true },
+		isShown,
+		onLateAnswer,
+	);
 
 let stores: Map<string, Map<string, Response>>;
 let deleted: string[];
@@ -225,6 +239,11 @@ describe("a stored snapshot", () => {
 		expect((await readLastGood())?.etag).toBe('"next"');
 	});
 
+	it("is not written when it is no longer shown", async () => {
+		await writeSnapshot(body, etag, dataAt, () => false);
+		expect(await readLastGood()).toBeNull();
+	});
+
 	it("keeps its mark when other data was confirmed", async () => {
 		await confirmLastGood('"next"', earlier);
 		await writeSnapshot(body, etag, dataAt);
@@ -358,27 +377,79 @@ describe("storage that hangs", () => {
 		expect(found).toHaveBeenCalledTimes(1);
 	});
 
-	it("keeps what is stored when the look before a snapshot takes too long", async () => {
+	it("keeps an answer that a slow look before a snapshot finds, and hands it over", async () => {
 		await writeLastGood(body, etag, dataAt);
 		const { open } = caches;
 		await slowReading();
-		const writing = writeSnapshot(body, '"snapshot"', dataAt);
+		const late = jest.fn();
+		writeSnapshot(body, '"snapshot"', dataAt, () => true, late);
 		await settle();
 		await pass(2_000);
-		await writing;
+		expect(late).not.toHaveBeenCalled();
 		await pass(1_000);
+		expect(late.mock.calls).toEqual([
+			[{ body, schedule, etag, dataAt, fromSnapshot: false }],
+		]);
 		useCaches({ open });
 		expect((await readLastGood())?.etag).toBe(etag);
 	});
 
-	it("hands over nothing late when there is no copy", async () => {
+	it.each([
+		["nothing", true, '"snapshot"', async () => {}],
+		[
+			"another snapshot",
+			true,
+			'"snapshot"',
+			() => writeSnapshot(body, etag, dataAt),
+		],
+		[
+			"another snapshot, but this one is no longer shown",
+			false,
+			etag,
+			() => writeSnapshot(body, etag, dataAt),
+		],
+	])(
+		"decides about a snapshot when a slow look ends: %s",
+		async (_, shown, kept, prepare) => {
+			await prepare();
+			const { open } = caches;
+			await slowReading();
+			const late = jest.fn();
+			writeSnapshot(body, '"snapshot"', dataAt, () => shown, late);
+			await settle();
+			await pass(2_000);
+			const entry = () => stores.get("sessions-data-v1")?.get("/api/sessions");
+			expect(entry()?.headers.get("etag")).not.toBe('"snapshot"');
+			await pass(1_000);
+			useCaches({ open });
+			expect(await readLastGood()).toMatchObject({
+				etag: kept,
+				fromSnapshot: true,
+			});
+			expect(late).not.toHaveBeenCalled();
+		},
+	);
+
+	it("writes an answer while the look before a snapshot is pending", async () => {
+		await slowReading();
+		writeSnapshot(body, '"snapshot"', dataAt);
+		await settle();
+		await writeLastGood(body, etag, dataAt);
+		expect(
+			stores.get("sessions-data-v1")?.get("/api/sessions")?.headers.get("etag"),
+		).toBe(etag);
+		await pass(3_000);
+	});
+
+	it("hands over late that there is no copy", async () => {
 		await slowReading();
 		const late = jest.fn();
 		readLastGood(late);
 		await settle();
 		await pass(2_000);
-		await pass(1_000);
 		expect(late).not.toHaveBeenCalled();
+		await pass(1_000);
+		expect(late.mock.calls).toEqual([[null]]);
 	});
 
 	it("deletes nothing when a damaged copy is read late", async () => {

@@ -165,7 +165,8 @@ function showCopy(copy: Copy, problem: DataProblem | null): void {
 	}
 }
 
-function showLate(copy: Copy): void {
+function showLate(copy: Copy | null): void {
+	if (copy === null) return;
 	const { dataAt, problem } = dataStatus.value;
 	const at = Date.now();
 	if (schedule.value !== null) {
@@ -189,7 +190,11 @@ async function showSnapshot(limit: AbortController): Promise<boolean> {
 		const copy = stored?.fromSnapshot === false ? stored : snapshot;
 		showCopy(copy, isOld(copy.dataAt, Date.now()) ? "failed" : null);
 		// Stored, so that the next visit shows it at once, also without a connection.
-		writeSnapshot(snapshot.body, snapshot.etag, snapshot.dataAt);
+		writeSnapshot(
+			snapshot,
+			() => schedule.value === snapshot.schedule,
+			showLate,
+		);
 	}
 	return true;
 }

@@ -38,18 +38,30 @@ export function writeLastGood(
 	return written;
 }
 
-export function writeSnapshot(
-	body: string,
-	etag: string,
-	dataAt: Date,
+function writeWhileShown(
+	{ body, etag, dataAt, fromSnapshot }: Copy,
+	isShown: () => boolean,
 ): Promise<void> {
-	written = written.then(async () => {
-		// Another tab can have stored an answer while this one drew the snapshot.
-		const stored = await readLastGood();
-		if (stored === undefined || stored?.fromSnapshot === false) return;
-		await putCopy(body, etag, dataAt, { [SNAPSHOT_MARK]: "1" });
-	});
+	const mark = fromSnapshot ? { [SNAPSHOT_MARK]: "1" } : undefined;
+	written = written.then(() =>
+		isShown() ? putCopy(body, etag, dataAt, mark) : undefined,
+	);
 	return written;
+}
+
+export async function writeSnapshot(
+	snapshot: Copy,
+	isShown: () => boolean,
+	onLateAnswer: (copy: Copy) => void,
+): Promise<void> {
+	await written;
+	// Another tab can have stored an answer while this one drew the snapshot.
+	const stored = await readLastGood((late) => {
+		if (late?.fromSnapshot === false) onLateAnswer(late);
+		else writeWhileShown(snapshot, isShown);
+	});
+	if (stored === undefined || stored?.fromSnapshot === false) return;
+	await writeWhileShown(snapshot, isShown);
 }
 
 // An entry of its own, so that unchanged data does not mean writing megabytes again.
@@ -124,9 +136,9 @@ async function findCopy(limit: AbortSignal): Promise<Copy | null> {
 	}
 }
 
-// Storage can hang without an error; the app then goes on without knowing what is stored, and gets the copy later if the reading still succeeds.
+// Storage can hang without an error; the app then goes on without knowing what is stored, and gets the result later if the reading still ends.
 export function readLastGood(
-	onLate?: (copy: Copy) => void,
+	onLate?: (copy: Copy | null) => void,
 ): Promise<Copy | null | undefined> {
 	return new Promise((resolve) => {
 		const limit = new AbortController();
@@ -136,7 +148,7 @@ export function readLastGood(
 		}, READ_WITHIN);
 		findCopy(limit.signal).then((copy) => {
 			clearTimeout(timer);
-			if (limit.signal.aborted && copy !== null) onLate?.(copy);
+			if (limit.signal.aborted) onLate?.(copy);
 			resolve(copy);
 		});
 	});

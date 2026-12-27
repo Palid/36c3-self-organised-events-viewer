@@ -12,7 +12,6 @@ import type { DataProblem, Payload, Snapshot } from "../core/types";
 import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
 import { dataStatus, schedule } from "../state/store";
-import { writeSnapshot } from "./last-good";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -246,6 +245,18 @@ const keptTime = () =>
 const confirmedTime = () =>
 	stored.get("/api/sessions/confirmed-at")?.headers.get("x-generated-at");
 const keptEtag = () => stored.get("/api/sessions")?.headers.get("etag");
+const keepSnapshot = (age: number) => {
+	stored.set(
+		"/api/sessions",
+		new Response(JSON.stringify(partial), {
+			headers: {
+				etag: '"t"',
+				"x-generated-at": ago(age).toISOString(),
+				"x-snapshot": "1",
+			},
+		}),
+	);
+};
 
 beforeEach(async () => {
 	restore = [];
@@ -1134,7 +1145,7 @@ describe("the snapshot", () => {
 		snapshotReply = snapshot.waiting;
 		await start(untilAborted);
 		await pass(5 * SECOND);
-		await writeSnapshot(JSON.stringify(partial), '"t"', ago(2 * HOUR));
+		keepSnapshot(2 * HOUR);
 		await snapshot.answer(taken(MINUTE));
 		expect(schedule.value?.skipped).toEqual([]);
 		expect(dataStatus.value).toEqual(shownAs("failed", MINUTE));
@@ -1410,6 +1421,75 @@ describe("the snapshot", () => {
 	});
 });
 
+describe("a look at storage that is slow when the snapshot arrives", () => {
+	// Two looks: one before the snapshot is shown (0 to 3 seconds) and one before it is written (2 to 5).
+	const showSlowly = async () => {
+		const snapshot = later();
+		snapshotReply = snapshot.waiting;
+		await start(broken);
+		const { caches: fast } = globalThis;
+		await slowReading(3);
+		await snapshot.answer(taken(HOUR));
+		await pass(2 * SECOND);
+		expect(dataStatus.value.phase).toBe("ready");
+		return () => replace("caches", fast);
+	};
+
+	it("stores the snapshot when it finds nothing", async () => {
+		const speedUp = await showSlowly();
+		await pass(3 * SECOND - 1);
+		expect(keptEtag()).toBeUndefined();
+		await pass(1);
+		expect(keptEtag()).toBe('"s"');
+		speedUp();
+		await reopen(offline);
+		expect(dataStatus.value).toEqual(shownAs("offline", HOUR + 5 * SECOND));
+	});
+
+	it("stores the snapshot that an answer has confirmed meanwhile", async () => {
+		const speedUp = await showSlowly();
+		await refresh(unchanged());
+		await pass(3 * SECOND);
+		speedUp();
+		await reopen(offline);
+		expect(schedule.value).not.toBeNull();
+		expect(dataStatus.value).toEqual(shownAs("offline", 3 * SECOND));
+	});
+
+	it("stores the snapshot over an earlier one", async () => {
+		await showSlowly();
+		keepSnapshot(2 * HOUR);
+		await pass(3 * SECOND);
+		expect(keptEtag()).toBe('"s"');
+	});
+
+	it("keeps the answer that has replaced the snapshot", async () => {
+		await showSlowly();
+		await refresh(good('"b"', { data: partial }));
+		expect(keptEtag()).toBe('"b"');
+		await pass(3 * SECOND);
+		expect(keptEtag()).toBe('"b"');
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+	});
+
+	it("shows an answer that another tab has stored", async () => {
+		const snapshot = later();
+		snapshotReply = snapshot.waiting;
+		await start(broken);
+		await slowReading(3);
+		const stop = schedule.subscribe((value) => {
+			if (value !== null) keepCopy('"a"', MINUTE);
+		});
+		await snapshot.answer(taken(HOUR));
+		await pass(2 * SECOND);
+		stop();
+		expect(dataStatus.value.dataAt).toEqual(ago(HOUR + 2 * SECOND));
+		await pass(3 * SECOND);
+		expect(dataStatus.value).toEqual(shownAs("failed", MINUTE + 3 * SECOND));
+		expect(keptEtag()).toBe('"a"');
+	});
+});
+
 describe("a stored copy that is read late", () => {
 	const keepPartial = (age: number) => {
 		stored.set("/api/sessions", answered(good('"a"', { data: partial, age })));
@@ -1548,7 +1628,7 @@ describe("a stored copy that is read late", () => {
 	});
 
 	it("is shown during loading when it is a snapshot too", async () => {
-		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
+		keepSnapshot(MINUTE);
 		await startSlowly(3, untilAborted);
 		await until(3);
 		expect(showsCopy()).toBe(true);
@@ -1584,7 +1664,7 @@ describe("a stored copy that is read late", () => {
 	});
 
 	it("does not replace a snapshot with an earlier one", async () => {
-		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
+		keepSnapshot(MINUTE);
 		snapshotReply = taken(HOUR);
 		await startSlowly(10, untilAborted);
 		await until(7);
@@ -1653,7 +1733,7 @@ describe("a stored copy that is read late", () => {
 	});
 
 	it("is dropped when it is a snapshot and an answer is shown", async () => {
-		await writeSnapshot(JSON.stringify(partial), '"t"', ago(MINUTE));
+		keepSnapshot(MINUTE);
 		await startSlowly(3, good('"b"', { age: 9 * MINUTE }));
 		await until(3);
 		expect(showsCopy()).toBe(false);
