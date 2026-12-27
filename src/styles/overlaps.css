@@ -39,6 +39,14 @@
 	container-type: inline-size;
 }
 
+/* For the same reason these lines would lie above the cover of their row. They hold only text and icons, so clicks go through to the cover. */
+.list-view__line,
+.phone-list__meta,
+.phone-condensed__meta,
+.phone-plan__meta {
+	pointer-events: none;
+}
+
 /* Where there is less room, the words are hidden from sight only. */
 .overlap-mark__words,
 .overlap-mark__rest {

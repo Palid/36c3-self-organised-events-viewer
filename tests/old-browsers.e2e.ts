@@ -178,43 +178,102 @@ test.describe("without the built-ins that the oldest supported browsers lack", (
 	});
 });
 
-test("with layout containment on every size container, the star and the block of the Fahrplan grid both take clicks", async ({
-	page,
-}) => {
-	test.skip(isPhone(page), "the phone has cards");
-	await fixClock(page, NOON);
-	await mockSessions(page, sample);
-	await openApp(page, "?view=plan");
-	await expect(opener(page, TALK)).toBeVisible();
-	const containers = await page.evaluate(() => {
-		let found = 0;
-		for (const sheet of document.styleSheets) {
-			for (const rule of [...sheet.cssRules]) {
-				if (!(rule instanceof CSSStyleRule)) continue;
-				if (!rule.style.containerType) continue;
-				sheet.insertRule(
-					`${rule.selectorText} { contain: layout; }`,
-					sheet.cssRules.length,
-				);
-				found++;
+test.describe("with layout containment on every size container", () => {
+	async function openContained(
+		page: Page,
+		search: string,
+		saved = sample.sessions,
+	): Promise<void> {
+		await page.addInitScript(
+			(value) => localStorage.setItem("sessions-settings", value),
+			JSON.stringify({
+				version: 1,
+				saved: saved.map(({ id }) => id),
+			}),
+		);
+		await fixClock(page, NOON);
+		await mockSessions(page, sample);
+		await openApp(page, search);
+		await expect(opener(page, TALK)).toBeVisible();
+		const containers = await page.evaluate(() => {
+			let found = 0;
+			for (const sheet of document.styleSheets) {
+				for (const rule of [...sheet.cssRules]) {
+					if (!(rule instanceof CSSStyleRule)) continue;
+					if (!rule.style.containerType) continue;
+					sheet.insertRule(
+						`${rule.selectorText} { contain: layout; }`,
+						sheet.cssRules.length,
+					);
+					found++;
+				}
 			}
-		}
-		return found;
-	});
-	expect(containers).toBeGreaterThan(0);
+			return found;
+		});
+		expect(containers).toBeGreaterThan(0);
+	}
 
-	const star = main(page).getByRole("button", {
-		name: `Save: ${TALK}`,
-		exact: true,
-	});
-	await star.click();
-	await expect(star).toHaveAttribute("aria-pressed", "true");
-	await expect(details(page)).toHaveCount(0);
+	const talkRow = (page: Page) =>
+		main(page).getByRole("article").filter({ hasText: TALK });
+	const openTalk = (page: Page) =>
+		details(page).getByRole("heading", { level: 2, name: TALK });
 
-	await main(page).getByRole("article").filter({ hasText: TALK }).click();
-	await expect(
-		details(page).getByRole("heading", { level: 2, name: TALK }),
-	).toBeVisible();
+	test("the star and the block of the Fahrplan grid both take clicks", async ({
+		page,
+	}) => {
+		test.skip(isPhone(page), "the phone has cards");
+		await openContained(page, "?view=plan", []);
+		const star = talkRow(page).getByRole("button", { name: `Save: ${TALK}` });
+		await star.click();
+		await expect(star).toHaveAttribute("aria-pressed", "true");
+		await expect(details(page)).toHaveCount(0);
+
+		await talkRow(page).click();
+		await expect(openTalk(page)).toBeVisible();
+	});
+
+	test("a click on the line under a title in the List opens the session", async ({
+		page,
+	}) => {
+		test.skip(isPhone(page), "the phone has its own rows");
+		await openContained(page, "");
+		await expect(openTalk(page)).toHaveCount(0);
+		const line = talkRow(page).locator(".list-view__line");
+		await expect(line.locator(".overlap-mark")).toBeVisible();
+		await line.click({ force: true });
+		await expect(openTalk(page)).toBeVisible();
+	});
+
+	test("the line under a title in the List has the tooltip of its row", async ({
+		page,
+	}) => {
+		test.skip(isPhone(page), "the phone has no tooltips");
+		await openContained(page, "");
+		await talkRow(page).locator(".list-view__line").hover({ force: true });
+		const tooltip = await page.evaluate(
+			() =>
+				[...document.querySelectorAll(":hover")]
+					.at(-1)
+					?.closest("[title]")
+					?.getAttribute("title") ?? "",
+		);
+		expect(tooltip).toMatch(/^Overlaps with \d+ saved sessions$/);
+	});
+
+	for (const [view, line] of [
+		["list", ".phone-list__meta"],
+		["table", ".phone-condensed__meta"],
+		["plan", ".phone-plan__meta"],
+	] as const) {
+		test(`a tap on ${line} opens the session`, async ({ page }) => {
+			test.skip(!isPhone(page), "the desktop has its own rows");
+			await openContained(page, `?view=${view}`);
+			const target = talkRow(page).locator(line);
+			await expect(target.locator(".overlap-mark")).toBeVisible();
+			await target.tap({ force: true });
+			await expect(openTalk(page)).toBeVisible();
+		});
+	}
 });
 
 test.describe("without JavaScript", () => {
