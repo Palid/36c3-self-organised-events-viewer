@@ -5,7 +5,13 @@ import {
 	jumpMode,
 	SPY_OFFSET,
 } from "../../core/jump";
-import { day, jumpSpy, layout, setJumpSpy, view } from "../../state/store";
+import {
+	jumpSpy,
+	layout,
+	listChoices,
+	setJumpSpy,
+	view,
+} from "../../state/store";
 
 interface Position {
 	top: number;
@@ -53,9 +59,9 @@ export function setListElement(element: HTMLElement | null): void {
 	let shown = "";
 	stopReset = effect(() => {
 		const label = jumpSpy.value;
-		const next = `${view.value} ${day.value}`;
-		if (label !== "" && next === shown) return;
-		shown = next;
+		const choices = listChoices.value;
+		if (label !== "" && choices === shown) return;
+		shown = choices;
 		jumpedTo = null;
 		element.scrollTop = 0;
 		setJumpSpy("");

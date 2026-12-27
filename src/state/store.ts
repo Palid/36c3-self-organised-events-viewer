@@ -158,6 +158,18 @@ export const shownCount: ReadonlySignal<number> = computed(() =>
 		? planCardGroups.value.flatMap((group) => group.sessions).length
 		: query.value.visible.length,
 );
+// What the visitor chose to see, without the clock, the data and the saved sessions, which change by themselves.
+export const listChoices: ReadonlySignal<string> = computed(() =>
+	JSON.stringify([
+		view.value,
+		day.value,
+		searchText.value.trim(),
+		savedOnly.value,
+		filters.value,
+		fields.value.search,
+		fields.value.filter,
+	]),
+);
 export const current: ReadonlySignal<Session | null> = computed(() => {
 	const selected = sessions.value.find((s) => s.id === selectedId.value);
 	if (selected) return selected;
