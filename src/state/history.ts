@@ -25,6 +25,7 @@ import {
 import {
 	dayToOpen,
 	dayToWrite,
+	differsOnlyInText,
 	formatUrl,
 	type Layer,
 	linkStep,
@@ -32,6 +33,8 @@ import {
 	overlayToClose,
 	parseUrl,
 } from "./url";
+
+const TYPING_PAUSE = 250;
 
 type Page = Pick<Window, "addEventListener" | "history" | "location">;
 
@@ -42,10 +45,23 @@ export function startHistory(page: Page = window): void {
 	let settled = false;
 	let travelling = false;
 	let lastLayer: Layer | null = null;
+	let typing: ReturnType<typeof setTimeout> | undefined;
 	let linkedId: string | null = null;
 	let leftOutDay: number | null = null;
 
 	const layer = (): Layer | null => history.state?.sessions ?? null;
+
+	const save = (
+		how: "pushState" | "replaceState",
+		state: unknown,
+		search: string,
+	) => {
+		try {
+			history[how](state, "", search);
+		} catch {
+			// Safari refuses more than 100 changes in 10 seconds. The next update writes the current state.
+		}
+	};
 
 	const exists = (id: string | null) =>
 		schedule.value?.sessions.some((s) => s.id === id) ?? false;
@@ -66,7 +82,7 @@ export function startHistory(page: Page = window): void {
 			// Without the old id in the address, the next session gets its own entry.
 			const rest = { ...parseUrl(location.search), session: null };
 			const search = formatUrl(rest, new URLSearchParams(location.search));
-			history.replaceState(history.state, "", search);
+			save("replaceState", history.state, search);
 		}
 	};
 
@@ -107,7 +123,9 @@ export function startHistory(page: Page = window): void {
 		return written;
 	};
 
-	const write = () => {
+	const write = (typingEnded = false) => {
+		clearTimeout(typing);
+		const address = parseUrl(location.search);
 		const id = selectedId.value;
 		const session = fresh.value && !exists(id) ? null : id;
 		const search = formatUrl(
@@ -120,7 +138,7 @@ export function startHistory(page: Page = window): void {
 			new URLSearchParams(location.search),
 		);
 		const step = nextStep(
-			{ layer: layer(), session: parseUrl(location.search).session },
+			{ layer: layer(), session: address.session },
 			{ filters: filtersOpen.value, session },
 		);
 		if (travelling) return;
@@ -129,9 +147,17 @@ export function startHistory(page: Page = window): void {
 			history.back();
 			return;
 		} else if (step !== "replace") {
-			history.pushState({ sessions: step }, "", search);
+			if (address.text !== searchText.value) {
+				// Text still waiting for a pause belongs to this entry too, so that Back does not undo it.
+				const typed = { ...address, text: searchText.value };
+				const own = formatUrl(typed, new URLSearchParams(location.search));
+				save("replaceState", history.state, own);
+			}
+			save("pushState", { sessions: step }, search);
+		} else if (!typingEnded && differsOnlyInText(location.search, search)) {
+			typing = setTimeout(() => write(true), TYPING_PAUSE);
 		} else if (search !== location.search) {
-			history.replaceState(history.state, "", search);
+			save("replaceState", history.state, search);
 		}
 		lastLayer = layer();
 	};
@@ -175,6 +201,6 @@ export function startHistory(page: Page = window): void {
 		} else {
 			batch(read);
 		}
-		write();
+		write(true);
 	});
 }

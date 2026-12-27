@@ -3,6 +3,7 @@ import type { Day, UrlState } from "../core/types";
 import {
 	dayToOpen,
 	dayToWrite,
+	differsOnlyInText,
 	formatUrl,
 	linkStep,
 	nextStep,
@@ -76,6 +77,22 @@ describe("formatUrl", () => {
 			session: "id=1&day=2",
 		};
 		expect(parseUrl(formatUrl(full, new URLSearchParams()))).toEqual(full);
+	});
+});
+
+describe("differsOnlyInText", () => {
+	it("is true when just the search text was added, changed or cleared", () => {
+		expect(differsOnlyInText("?view=list", "?view=list&q=a")).toBe(true);
+		expect(differsOnlyInText("?q=a&view=list", "?q=ab&view=list")).toBe(true);
+		expect(differsOnlyInText("?view=list&q=a", "?view=list")).toBe(true);
+	});
+
+	it("is false when anything else changed as well, or nothing did", () => {
+		expect(differsOnlyInText("?view=list", "?view=plan&q=a")).toBe(false);
+		expect(differsOnlyInText("?view=list&q=a", "?view=list&q=a&s=x")).toBe(
+			false,
+		);
+		expect(differsOnlyInText("?q=a", "?q=a")).toBe(false);
 	});
 });
 

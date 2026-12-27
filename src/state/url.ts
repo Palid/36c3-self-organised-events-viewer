@@ -32,6 +32,15 @@ export function formatUrl(state: UrlState, keep: URLSearchParams): string {
 	return `?${params}`;
 }
 
+const withoutText = (search: string): string => {
+	const params = new URLSearchParams(search);
+	params.delete("q");
+	return params.toString();
+};
+
+export const differsOnlyInText = (before: string, after: string): boolean =>
+	before !== after && withoutText(before) === withoutText(after);
+
 export const dayToOpen = (
 	wanted: number | null,
 	days: Day[],
