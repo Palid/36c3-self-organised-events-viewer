@@ -256,7 +256,12 @@ export function showEverything(): void {
 export function toggleFieldUse(use: keyof FieldState, key: string): void {
 	batch(() => {
 		const active = activeFields.value;
-		fields.value = toggleField(active, use, key);
+		// A field that is empty in the whole feed keeps its stored choice for when the feed fills it.
+		const inactive = fields.value[use].filter((k) => !active[use].includes(k));
+		fields.value = {
+			...fields.value,
+			[use]: [...toggleField(active, use, key)[use], ...inactive],
+		};
 		if (use !== "filter") return;
 		if (active.filter.includes(key)) {
 			filters.value = clearFilter(filters.value, key);
