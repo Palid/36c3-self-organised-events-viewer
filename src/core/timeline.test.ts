@@ -121,6 +121,36 @@ describe("layoutTimeline", () => {
 		]);
 	});
 
+	it.each([
+		["a day less a minute", 24 * 60 - 1],
+		["a day", 24 * 60],
+		["30 hours", 30 * 60],
+		["80 hours", 80 * 60],
+		["the whole congress", 96 * 60],
+	])("ends a session of %s with the grid", (_, minutes) => {
+		const grid = layoutTimeline(
+			[at("27T11:00", minutes), at("27T19:00", 50), at("27T12:00", 60, "y")],
+			["x", "y"],
+		);
+		expect(grid.height).toBe(9 * 240);
+		expect(grid.marks.at(-1)?.label).toBe("19:30");
+		expect(
+			grid.rooms[0]?.blocks.map((b) => [b.top, b.height, b.lane, b.lanes]),
+		).toEqual([
+			[0, 9 * 240 - 4, 0, 2],
+			[8 * 240, 196, 1, 2],
+		]);
+	});
+
+	it("keeps an hour for a long session that starts last", () => {
+		const grid = layoutTimeline(
+			[at("27T11:00", 60), at("27T12:15", 80 * 60)],
+			["x"],
+		);
+		expect(grid.height).toBe(3 * 240);
+		expect(grid.rooms[0]?.blocks[1]?.height).toBe(105 * 4 - 4);
+	});
+
 	it("is empty when no session is in the rooms", () => {
 		const grid = layoutTimeline(sessions, ["nowhere"]);
 		expect(grid).toEqual({

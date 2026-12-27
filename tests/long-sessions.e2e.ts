@@ -1,0 +1,236 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import type { Payload, WireSession } from "../src/core/types";
+import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
+import {
+	expect,
+	fixClock,
+	mockSessions,
+	NOON,
+	openApp,
+	test,
+} from "./support/app";
+
+const real = sample as Payload;
+
+const session = (
+	id: string,
+	title: string,
+	start: string,
+	minutes: number,
+	more: Partial<WireSession> = {},
+): WireSession => ({
+	id,
+	title,
+	start: `2026-12-${start}:00+01:00`,
+	minutes,
+	day: 1,
+	room: "fork",
+	type: "assembly",
+	languages: ["en"],
+	speakers: [],
+	recorded: null,
+	interpretations: [],
+	format: "Workshop",
+	url: `https://events.ccc.de/congress/2026/hub/en/event/${id}/`,
+	...more,
+});
+
+const night = session("night", "Workshop through the night", "27T11:00", 1800);
+const lounge = session("lounge", "Lounge open all days", "27T13:00", 4800, {
+	room: "modify",
+});
+const monday = session("monday", "Breakfast on Monday", "28T10:00", 60, {
+	day: 2,
+	room: "inspect",
+});
+const LONG = [night, lounge];
+const payload: Payload = {
+	...real,
+	sessions: [...real.sessions, ...LONG, monday],
+};
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 1080;
+
+async function open(
+	page: Page,
+	search = "",
+	{ time = NOON, saved = [] as string[] } = {},
+): Promise<void> {
+	await page.addInitScript(
+		(settings) => localStorage.setItem("sessions-settings", settings),
+		JSON.stringify({ version: 1, saved }),
+	);
+	await fixClock(page, time);
+	await mockSessions(page, payload);
+	await openApp(page, search);
+	await expect(main(page).locator(".cover").first()).toBeAttached();
+}
+
+const main = (page: Page) => page.locator("main");
+const opener = (page: Page, { id }: WireSession) =>
+	main(page).locator(`[data-session="${id}"]`);
+const entry = (page: Page, one: WireSession) =>
+	main(page)
+		.locator("article, tbody tr")
+		.filter({ has: page.locator(`[data-session="${one.id}"]`) });
+const details = (page: Page) =>
+	isPhone(page)
+		? page.getByRole("dialog")
+		: page.getByRole("complementary", { name: "Session details" });
+
+async function showAllOnNow(page: Page): Promise<void> {
+	await main(page)
+		.getByRole("button", { name: /more on now/ })
+		.click();
+}
+
+const pageExcess = (page: Page) =>
+	page.evaluate(
+		() =>
+			document.documentElement.scrollWidth -
+			document.documentElement.clientWidth,
+	);
+
+test("the list says when a long session ends or how long it lasts", async ({
+	page,
+}) => {
+	await open(page);
+	await showAllOnNow(page);
+	await expect(entry(page, night)).toContainText("until Mon 17:00");
+	await expect(entry(page, lounge)).toContainText("3 days 8 h");
+	expect(await pageExcess(page)).toBe(0);
+});
+
+test("a long session stays on the day it starts", async ({ page }) => {
+	await open(page, "?day=1", { time: "2026-12-28T16:35:00+01:00" });
+	await expect(entry(page, night)).toContainText("25 min left");
+	await expect(entry(page, lounge)).toContainText("until Wed 21:00");
+
+	await page.getByRole("button", { name: /^Day 2/ }).click();
+	await expect(main(page)).toContainText("Day 2 is over");
+	await expect(opener(page, lounge)).toHaveCount(0);
+});
+
+test("a finished long session names the day it ended", async ({ page }) => {
+	await open(page, `?day=1&q=${encodeURIComponent(night.title)}`, {
+		time: "2026-12-28T17:00:00+01:00",
+	});
+	await expect(entry(page, night)).toContainText("over since Mon 17:00");
+});
+
+test("the table and the condensed list show the length in days", async ({
+	page,
+}) => {
+	await open(page, "?view=table");
+	await expect(entry(page, lounge)).toContainText("3 days 8 h");
+	if (isPhone(page)) {
+		await expect(entry(page, night)).toContainText("until Mon 17:00");
+	} else {
+		await expect(
+			entry(page, night).getByRole("cell", { name: "1 day 6 h" }),
+		).toHaveAttribute("title", "1 day 6 h, until Mon 17:00");
+	}
+	expect(await pageExcess(page)).toBe(0);
+});
+
+test("the details give the day of the end and what overlaps", async ({
+	page,
+}) => {
+	await open(page, `?s=${night.id}`, { saved: [lounge.id, monday.id] });
+	const shown = details(page);
+	await expect(shown).toContainText("Assembly session, 1 day 6 h");
+	await expect(shown).toContainText("11:00 to Mon 17:00");
+	await expect(shown).toContainText("1 day 4 h 55 min left");
+	await expect(shown).toContainText("13:00 to Wed 21:00");
+	await expect(shown).toContainText("Mon 10:00 to 11:00");
+	await expect(shown).not.toContainText("Next in this room");
+	const cutOff = await shown
+		.locator("*")
+		.evaluateAll((all) =>
+			all
+				.filter(
+					(element) =>
+						element.clientWidth > 0 &&
+						element.scrollWidth > element.clientWidth,
+				)
+				.map((element) => element.outerHTML),
+		);
+	expect(cutOff).toEqual([]);
+	expect(await pageExcess(page)).toBe(0);
+
+	await shown.getByRole("button", { name: monday.title }).click();
+	await expect(shown).toContainText("Sun 13:00 to Wed 21:00");
+});
+
+test.describe("Fahrplan", () => {
+	test("ends a long block with the grid and gives its real end", async ({
+		page,
+	}) => {
+		test.skip(isPhone(page), "the phone shows cards");
+		await open(page, "?view=plan");
+		const hours = main(page).locator(".plan-grid__hours");
+		const grid = await hours.boundingBox();
+		if (!grid) throw new Error("not on screen");
+		await expect(hours.locator("[data-j]").last()).toHaveText("20:00");
+
+		for (const [one, end] of [
+			[night, "11:00 to Mon 17:00"],
+			[lounge, "13:00 to Wed 21:00"],
+		] as const) {
+			await expect(
+				main(page).getByRole("article", {
+					name: `${one.title} ${end} ${one.room}`,
+				}),
+			).toBeVisible();
+			const box = await entry(page, one).boundingBox();
+			if (!box) throw new Error("not on screen");
+			expect(box.y).toBeGreaterThanOrEqual(grid.y);
+			expect(box.y + box.height).toBeLessThanOrEqual(grid.y + grid.height);
+			expect(box.y + box.height).toBeGreaterThan(grid.y + grid.height - 8);
+
+			const when = entry(page, one).getByText(end);
+			const hidden = await when.evaluate((element) => [
+				element.scrollWidth - element.clientWidth,
+				element.scrollHeight - element.clientHeight,
+			]);
+			expect(hidden).toEqual([0, 0]);
+		}
+		expect(await pageExcess(page)).toBe(0);
+	});
+
+	test("shows a long session as one card on the phone", async ({ page }) => {
+		test.skip(!isPhone(page), "the desktop shows a grid");
+		await open(page, "?view=plan");
+		await expect(entry(page, night)).toContainText("until Mon 17:00");
+		await expect(entry(page, lounge)).toContainText("3 days 8 h");
+		for (const one of LONG) {
+			const box = await entry(page, one).boundingBox();
+			expect(box?.height).toBeLessThan(200);
+		}
+		expect(await pageExcess(page)).toBe(0);
+	});
+});
+
+for (const theme of ["light", "dark"] as const) {
+	for (const view of ["list", "table", "plan"] as const) {
+		test(`the ${view} view with long sessions is accessible in the ${theme} theme`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({ colorScheme: theme });
+			await open(page, `?view=${view}`);
+			await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+			const analyse = async () =>
+				(
+					await new AxeBuilder({ page })
+						.withTags(["wcag2a", "wcag2aa", "best-practice"])
+						.analyze()
+				).violations;
+			expect(await analyse()).toEqual([]);
+
+			await opener(page, lounge).click();
+			await expect(details(page)).toContainText("13:00 to Wed 21:00");
+			expect(await analyse()).toEqual([]);
+		});
+	}
+}

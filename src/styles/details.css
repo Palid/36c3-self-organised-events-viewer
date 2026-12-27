@@ -76,8 +76,13 @@
 	line-height: 1.25;
 }
 
-.details-body__time {
+.details-body__time,
+.details-body__time span {
 	white-space: nowrap;
+}
+
+.details-body__time.is-long {
+	white-space: normal;
 }
 
 .details-body__room {

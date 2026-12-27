@@ -11,7 +11,7 @@ import {
 	titleIsLong,
 	typeName,
 } from "../../core/details";
-import { formatSpan, statusOf } from "../../core/time";
+import { endsOnLaterDay, formatLength, statusOf } from "../../core/time";
 import type { Session } from "../../core/types";
 import {
 	available,
@@ -58,7 +58,7 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 					over={statusOf(session, now.value) === "over"}
 				/>
 				<div class="details-body__type">
-					{typeName(session)}, {formatSpan(session.minutes)}
+					{typeName(session)}, {formatLength(session.minutes)}
 				</div>
 			</div>
 			<h2
@@ -73,8 +73,10 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 			)}
 			<div class="details-body__when-where">
 				<div>
-					<div class="details-body__time">
-						{from} to {to}
+					<div
+						class={`details-body__time${endsOnLaterDay(session) ? " is-long" : ""}`}
+					>
+						{from} to <span>{to}</span>
 					</div>
 					<div class="details-body__note">{stateLabel(session, now.value)}</div>
 				</div>

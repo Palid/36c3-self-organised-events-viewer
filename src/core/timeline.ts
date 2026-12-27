@@ -1,5 +1,5 @@
 import { MAIN_HALLS } from "./fields";
-import { endOf, formatTime, minutesBetween } from "./time";
+import { endOf, endsOnLaterDay, formatTime, minutesBetween } from "./time";
 import type { Session } from "./types";
 
 export interface Block {
@@ -34,7 +34,7 @@ const layoutRoom = (
 	room: string,
 	sessions: Session[],
 	y: (date: Date) => number,
-	pxPerMinute: number,
+	height: number,
 ): TimelineRoom => {
 	const blocks: Block[] = [];
 	let cluster: Block[] = [];
@@ -55,7 +55,10 @@ const layoutRoom = (
 		const block = {
 			session: s,
 			top: y(s.start),
-			height: Math.max(s.minutes * pxPerMinute - BLOCK_GAP, 24),
+			height: Math.max(
+				Math.min(y(endOf(s)), height) - y(s.start) - BLOCK_GAP,
+				24,
+			),
 			lane,
 			lanes: 1,
 		};
@@ -65,6 +68,10 @@ const layoutRoom = (
 	close();
 	return { room, blocks };
 };
+
+// A session that ends on a later day is cut off at the end of the grid instead of making it longer.
+const lastHourOf = (s: Session): number =>
+	endsOnLaterDay(s) ? s.start.getTime() + HOUR : endOf(s).getTime();
 
 // Pass every session of the day: the ones the filters exclude are drawn as outlines, not removed.
 export const layoutTimeline = (
@@ -87,8 +94,7 @@ export const layoutTimeline = (
 			HOUR,
 	);
 	const to = new Date(
-		Math.ceil(Math.max(...inRooms.map((s) => endOf(s).getTime())) / HOUR) *
-			HOUR,
+		Math.ceil(Math.max(...inRooms.map(lastHourOf)) / HOUR) * HOUR,
 	);
 	const y = (date: Date) => minutesBetween(from, date) * pxPerMinute;
 	const marks: Timeline["marks"] = [];
@@ -102,7 +108,7 @@ export const layoutTimeline = (
 				room,
 				inRooms.filter((s) => s.room === room),
 				y,
-				pxPerMinute,
+				y(to),
 			),
 		),
 		marks,

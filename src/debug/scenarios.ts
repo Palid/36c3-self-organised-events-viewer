@@ -99,7 +99,10 @@ export const SCENARIOS: Scenario[] = [
 		skipped: [
 			{ label: "Entry 17", reason: "no title" },
 			{ label: "Made-up workshop", reason: "no start or end time" },
-			{ label: "Made-up lightning talks", reason: "ends before it starts" },
+			{
+				label: "Made-up lightning talks",
+				reason: "does not end after it starts",
+			},
 		],
 	},
 	{

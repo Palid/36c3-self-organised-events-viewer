@@ -2,9 +2,13 @@ import { describe, expect, it } from "bun:test";
 import sample from "../fixtures/sample-payload.json";
 import {
 	endOf,
+	endsOnLaterDay,
+	formatEnd,
 	formatIsoDate,
+	formatLength,
 	formatSpan,
 	formatTime,
+	formatWithDay,
 	jumpLabel,
 	minutesBetween,
 	minutesUntil,
@@ -39,6 +43,27 @@ describe("formatting", () => {
 			"1 h 25 min",
 			"6 h",
 		]);
+	});
+
+	it("counts the days in a length of 24 hours or more", () => {
+		expect(
+			[60, 1439, 1440, 1441, 1800, 2880, 4800, 5760, 5761].map(formatLength),
+		).toEqual([
+			"1 h",
+			"23 h 59 min",
+			"1 day",
+			"1 day 1 min",
+			"1 day 6 h",
+			"2 days",
+			"3 days 8 h",
+			"4 days",
+			"4 days 1 min",
+		]);
+	});
+
+	it("names the day in Hamburg", () => {
+		expect(formatWithDay(new Date("2026-12-27T22:59:00Z"))).toBe("Sun 23:59");
+		expect(formatWithDay(new Date("2026-12-27T23:00:00Z"))).toBe("Mon 00:00");
 	});
 
 	it("formats times in Hamburg, midnight as 00", () => {
@@ -115,6 +140,46 @@ describe("the state of a session", () => {
 	it("names the end only when more than an hour is left", () => {
 		expect(whenLabel(make(at("12:00"), 65), now)).toBe("1 h left");
 		expect(whenLabel(make(at("12:00"), 66), now)).toBe("until 13:06");
+	});
+
+	it.each([
+		["12:00", 24 * 60 - 1, "Mon 11:59"],
+		["12:00", 24 * 60, "Mon 12:00"],
+		["12:00", 30 * 60, "Mon 18:00"],
+		["12:00", 80 * 60, "Wed 20:00"],
+		["12:00", 96 * 60, "Thu 12:00"],
+		["06:00", 24 * 60, "Mon 06:00"],
+		["18:00", 12 * 60, "Mon 06:00"],
+		["00:00", 20 * 60, "Sun 20:00"],
+	])("names the day of the end: from %s, %i minutes", (start, minutes, end) => {
+		const long = make(at(start), minutes);
+		expect(endsOnLaterDay(long)).toBe(true);
+		expect(formatEnd(long)).toBe(end);
+	});
+
+	it.each([
+		["22:00", 150, "00:30"],
+		["18:01", 719, "06:00"],
+		["04:30", 150, "07:00"],
+		["06:00", 24 * 60 - 1, "05:59"],
+		["09:00", 13 * 60, "22:00"],
+	])(
+		"gives only the time of the end: from %s, %i minutes",
+		(start, minutes, end) => {
+			const short = make(at(start), minutes);
+			expect(endsOnLaterDay(short)).toBe(false);
+			expect(formatEnd(short)).toBe(end);
+		},
+	);
+
+	it("says when a session of more than a day ends", () => {
+		const long = make(at("11:00"), 30 * 60);
+		const label = (time: string) =>
+			whenLabel(long, new Date(`2026-12-${time}:00+01:00`));
+		expect(label("27T10:00")).toBe("1 day 6 h");
+		expect(label("27T12:05")).toBe("until Mon 17:00");
+		expect(label("28T16:35")).toBe("25 min left");
+		expect(label("28T17:00")).toBe("over since Mon 17:00");
 	});
 
 	it("gives the jump bar a label", () => {

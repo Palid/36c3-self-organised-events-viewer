@@ -1,5 +1,12 @@
 import { colourClass } from "./colours";
-import { formatSpan, formatTime, statusOf, whenLabel } from "./time";
+import {
+	endsOnLaterDay,
+	formatEnd,
+	formatSpan,
+	formatTime,
+	statusOf,
+	whenLabel,
+} from "./time";
 import type { Block } from "./timeline";
 
 export const ROOM_WIDTH = 137;
@@ -14,6 +21,9 @@ export interface BlockView {
 	head: string;
 }
 
+// The start and the end of a session cut off at the end of the grid take up to four lines in a narrow lane.
+const LONG_HEAD = 60;
+
 export const planWidth = (rooms: number): number => GUTTER + rooms * ROOM_WIDTH;
 
 export const blockView = (
@@ -25,11 +35,18 @@ export const blockView = (
 	const status = statusOf(s, now);
 	const showSpeakers = height >= 110;
 	const showTrack = height >= 140;
-	const room = height - 38 - (showSpeakers ? 20 : 0) - (showTrack ? 18 : 0);
+	const isCut = endsOnLaterDay(s);
+	const room =
+		height -
+		38 -
+		(showSpeakers ? 20 : 0) -
+		(showTrack ? 18 : 0) -
+		(isCut ? LONG_HEAD : 0);
 	const classes = ["plan-block", colourClass(s, true)];
 	if (state.dimmed) classes.push("is-dim");
 	else if (status === "over") classes.push("is-past");
 	if (state.selected) classes.push("is-selected");
+	if (isCut) classes.push("is-cut");
 	const length = status === "live" ? whenLabel(s, now) : formatSpan(s.minutes);
 
 	return {
@@ -43,6 +60,8 @@ export const blockView = (
 		lines: Math.max(1, Math.min(6, Math.floor(room / 19))),
 		showSpeakers,
 		showTrack,
-		head: `${formatTime(s.start)}, ${length}`,
+		head: isCut
+			? `${formatTime(s.start)} to ${formatEnd(s)}`
+			: `${formatTime(s.start)}, ${length}`,
 	};
 };

@@ -1,6 +1,6 @@
 import { trackClass } from "./colours";
 import { languageName } from "./languages";
-import { formatSpan, formatTime, TIME_ZONE } from "./time";
+import { formatLength, formatTime, TIME_ZONE } from "./time";
 import type { FieldDef, FieldState, Session, SessionType } from "./types";
 
 export const TYPE_LABEL: Record<SessionType, string> = {
@@ -88,7 +88,7 @@ export const FIELDS: FieldDef[] = [
 		width: 11,
 		minWidth: 128,
 		rank: 4,
-		cell: (s) => formatSpan(s.minutes),
+		cell: (s) => formatLength(s.minutes),
 		values: (s) => [lengthOf(s)],
 		options: [...LENGTHS],
 		sortValue: (s) => s.minutes,

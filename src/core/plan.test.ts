@@ -121,6 +121,25 @@ describe("blockView", () => {
 		expect(head("27T13:00")).toBe("12:10, 40 min");
 	});
 
+	it("gives the real end of a session cut off at the end of the grid", () => {
+		const long = make("27T12:10", 80 * 60);
+		for (const at of ["27T12:05", "27T12:25", "30T20:00", "31T12:00"]) {
+			const view = blockView(block({ session: long }), time(at), plain);
+			expect(view.head).toBe("12:10 to Wed 20:10");
+			expect(view.className).toContain(" is-cut");
+		}
+		expect(blockView(block(), now, plain).className).not.toContain("is-cut");
+	});
+
+	it("keeps room for the longer head of a session that is cut off", () => {
+		const session = make("27T12:10", 30 * 60);
+		expect(
+			[176, 193, 212, 230, 231, 500].map(
+				(height) => blockView(block({ session, height }), now, plain).lines,
+			),
+		).toEqual([2, 3, 4, 4, 5, 6]);
+	});
+
 	it("carries on past midnight", () => {
 		const [late, night] = layout(
 			make("27T23:30", 60),

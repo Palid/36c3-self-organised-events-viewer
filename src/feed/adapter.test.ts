@@ -17,6 +17,12 @@ const days = [
 		end: "2026-12-29T06:00:00+01:00",
 	},
 ];
+const fourDays = [27, 28, 29, 30].map((date, position) => ({
+	index: position + 1,
+	date: `2026-12-${date}`,
+	start: `2026-12-${date}T06:00:00+01:00`,
+	end: `2026-12-${date + 1}T06:00:00+01:00`,
+}));
 const conference = {
 	days,
 	tracks: [{ slug: "live", name: "live!", colors: { light: "#f147d5" } }],
@@ -79,12 +85,15 @@ describe("the saved feed", () => {
 			},
 			{ label: "Broken entry 2", reason: "no start or end time" },
 			{ label: "Broken entry 3", reason: "no link to the hub" },
-			{ label: "Broken entry 4", reason: "ends before it starts" },
+			{ label: "Broken entry 4", reason: "does not end after it starts" },
 			{ label: "Broken entry 5", reason: "outside the congress days" },
 			{ label: "40C3: Opening Ceremony", reason: "listed twice" },
 			{ label: "Broken entry 6", reason: "unreadable entry" },
 			{ label: "Entry 55", reason: "unreadable entry" },
-			{ label: "Broken entry 7", reason: "lasts longer than a day" },
+			{
+				label: "Broken entry 7",
+				reason: "lasts longer than the whole congress",
+			},
 		]);
 	});
 
@@ -228,12 +237,33 @@ describe("the mapping", () => {
 		["2026-12-28T04:59:00Z", 1],
 		["2026-12-28T06:00:00+01:00", 2],
 	])("puts a session at %s on day %i", (start, day) => {
-		expect(session({ start, end: start })?.day).toBe(day);
+		const end = "2026-12-28T07:00:00+01:00";
+		expect(session({ start, end })?.day).toBe(day);
 	});
 
-	it("keeps a session that ends when it starts or lasts a whole day", () => {
-		expect(session({ end: event.start })?.minutes).toBe(0);
-		expect(session({ end: "2026-12-28T12:00:00+01:00" })?.minutes).toBe(1440);
+	it.each([
+		["1 min", 1],
+		["23 h 59 min", 24 * 60 - 1],
+		["24 h", 24 * 60],
+		["30 h", 30 * 60],
+		["80 h", 80 * 60],
+		["the whole congress", 96 * 60],
+	])("keeps a session of %s on the day it starts", (_, minutes) => {
+		const start = "2026-12-27T06:00:00+01:00";
+		const end = new Date(Date.parse(start) + minutes * 60_000).toISOString();
+		const { sessions, skipped } = read([{ ...event, start, end }], {
+			days: fourDays,
+		});
+		expect(skipped).toEqual([]);
+		expect(sessions).toMatchObject([{ minutes, day: 1 }]);
+	});
+
+	it("measures the congress from its first day to its last, in any order", () => {
+		const end = new Date(
+			Date.parse(event.start) + 96 * 3_600_000,
+		).toISOString();
+		const changes = { days: fourDays.toReversed() };
+		expect(read([{ ...event, end }], changes).sessions).toHaveLength(1);
 	});
 
 	it.each([
@@ -259,8 +289,9 @@ describe("the mapping", () => {
 			end: `2026-07-${date + 1}T06:00:00+02:00`,
 		}));
 		const starts = ["2026-07-15T03:59:00Z", "2026-07-15T04:00:00Z"];
+		const end = "2026-07-15T05:00:00Z";
 		const { sessions } = read(
-			starts.map((start) => ({ ...event, guid: start, start, end: start })),
+			starts.map((start) => ({ ...event, guid: start, start, end })),
 			{ days: summer },
 		);
 		expect(sessions.map(({ day }) => day)).toEqual([1, 2]);
@@ -482,12 +513,16 @@ describe("skipped entries", () => {
 		["no link to the hub", { url: "https://" }],
 		["unreadable entry", { guid: " " }],
 		["unreadable entry", { guid: undefined }],
-		["ends before it starts", { end: "2026-12-20T12:00:00+01:00" }],
+		["does not end after it starts", { end: event.start }],
+		["does not end after it starts", { end: "2026-12-20T12:00:00+01:00" }],
 		[
-			"ends before it starts",
+			"does not end after it starts",
 			{ start: "2027-01-02T12:00:00Z", end: "2027-01-01T12:00:00Z" },
 		],
-		["lasts longer than a day", { end: "2026-12-28T12:00:01+01:00" }],
+		[
+			"lasts longer than the whole congress",
+			{ end: "2026-12-29T12:01:00+01:00" },
+		],
 		["outside the congress days", { start: "2026-12-27T05:59:00+01:00" }],
 		[
 			"outside the congress days",
@@ -495,6 +530,17 @@ describe("skipped entries", () => {
 		],
 	])("says %p for %p", (reason, changes) => {
 		expect(skippedWith({ ...event, ...changes })).toMatchObject([{ reason }]);
+	});
+
+	it("skips a session one minute longer than the congress", () => {
+		const { sessions, skipped } = read(
+			[event, { ...event, guid: "b", end: "2026-12-31T12:01:00+01:00" }],
+			{ days: fourDays },
+		);
+		expect(sessions).toHaveLength(1);
+		expect(skipped).toEqual([
+			{ label: "Lockpicking", reason: "lasts longer than the whole congress" },
+		]);
 	});
 
 	it.each([null, "text", 7])("cannot read %p", (entry) => {

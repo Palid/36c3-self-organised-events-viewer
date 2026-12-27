@@ -220,6 +220,25 @@
 	height: 19px;
 }
 
+/* The end on a later day must stay readable, so in a narrow lane the time wraps and the star moves below it. */
+.plan-block.is-cut .plan-block__head {
+	flex-wrap: wrap;
+	align-items: flex-start;
+	height: auto;
+	min-height: 1.625rem;
+}
+
+.plan-block.is-cut .plan-block__when {
+	flex: 1 1 4.5rem;
+	padding-top: 0.25rem;
+	line-height: 1.125rem;
+	white-space: normal;
+}
+
+.plan-block.is-cut .star-button {
+	margin-left: auto;
+}
+
 /* The block clips whatever leaves it, and the star sits at its edge. */
 .plan-block .star-button:focus-visible {
 	outline-offset: -3px;

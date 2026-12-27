@@ -215,6 +215,14 @@ describe("cells and values", () => {
 		]);
 	});
 
+	it("shows a length of more than a day in days", () => {
+		expect(
+			[1439, 1440, 1800, 4800].map((minutes) =>
+				fieldByKey("duration").cell(make({ minutes })),
+			),
+		).toEqual(["23 h 59 min", "1 day", "1 day 6 h", "3 days 8 h"]);
+	});
+
 	it("shows languages as codes and finds and labels them by name", () => {
 		const field = fieldByKey("language");
 		const s = make({ languages: ["en", "de"] });

@@ -224,6 +224,72 @@ for (const moment of MOMENTS) {
 	}
 }
 
+const [first] = sample.sessions;
+if (!first) throw new Error("The sample has no sessions");
+const long = {
+	...first,
+	id: "long",
+	title: "Workshop through the night",
+	start: "2026-12-27T17:30:00Z",
+	minutes: 30 * 60,
+	day: 1,
+	room: "fork",
+	languages: [],
+};
+// 23:00 on Monday in Hamburg is Tuesday in Tokyo, and the end of the long session is still Monday in Los Angeles.
+const late = {
+	...long,
+	id: "late",
+	title: "Late on Monday",
+	start: "2026-12-28T22:00:00Z",
+	minutes: 40,
+	day: 2,
+};
+
+for (const timezoneId of [
+	"America/Los_Angeles",
+	"Asia/Tokyo",
+	"Europe/Berlin",
+]) {
+	test.describe(() => {
+		test.use({ timezoneId });
+
+		test(`a session of 30 hours has Hamburg days and times in ${timezoneId}`, async ({
+			page,
+			hasTouch,
+		}) => {
+			await fixClock(page, "2026-12-27T19:05:00+01:00");
+			await page.route("**/api/sessions", (route) =>
+				route.fulfill({
+					json: { ...sample, sessions: [...sample.sessions, long, late] },
+				}),
+			);
+			await page.addInitScript(() =>
+				localStorage.setItem(
+					"sessions-settings",
+					JSON.stringify({ version: 1, saved: ["late"] }),
+				),
+			);
+			const row = page
+				.locator("main article")
+				.filter({ has: page.locator('[data-session="long"]') });
+
+			await openApp(page, "?q=through+the+night&s=long");
+			const details = page.locator(".details-body");
+			await expect(details).toContainText("Official talk, 1 day 6 h");
+			await expect(details).toContainText("18:30 to Tue 00:30");
+			await expect(details).toContainText("1 day 5 h 25 min left");
+			await expect(details).toContainText("Mon 23:00 to 23:40");
+			await expect(row).toContainText("until Tue 00:30");
+
+			await openApp(page, "?view=plan");
+			await expect(row).toContainText(
+				hasTouch ? "until Tue 00:30" : "18:30 to Tue 00:30",
+			);
+		});
+	});
+}
+
 for (const device of DEVICES) {
 	test.describe(() => {
 		test.use(device);

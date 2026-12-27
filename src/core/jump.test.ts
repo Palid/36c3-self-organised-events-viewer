@@ -124,12 +124,12 @@ describe("gridJumps", () => {
 
 	it("offers an hour once when the grid spans a whole day or more", () => {
 		const labels = gridJumps(
-			layoutTimeline([at("06:00", 25 * 60 + 30)], ["x"]),
-			time("05:00"),
+			layoutTimeline([at("05:30", 60), at("06:00", 23 * 60 + 59)], ["x"]),
+			time("04:00"),
 		);
 		expect(labels).toHaveLength(24);
-		expect(labels.slice(0, 2)).toEqual(["06:00", "07:00"]);
-		expect(labels.at(-1)).toBe("05:00");
+		expect(labels.slice(0, 2)).toEqual(["05:00", "06:00"]);
+		expect(labels.at(-1)).toBe("04:00");
 	});
 
 	it("offers nothing for an empty grid", () => {

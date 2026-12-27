@@ -18,13 +18,12 @@ import {
 const NO_TITLE = "no title";
 const NO_TIME = "no start or end time";
 const NO_LINK = "no link to the hub";
-const ENDS_EARLY = "ends before it starts";
-const TOO_LONG = "lasts longer than a day";
+const NO_LENGTH = "does not end after it starts";
+const TOO_LONG = "lasts longer than the whole congress";
 const OUTSIDE = "outside the congress days";
 const LISTED_TWICE = "listed twice";
 const UNREADABLE = "unreadable entry";
 
-const DAY_MS = 24 * 60 * 60_000;
 const SHORTEST_DESCRIPTION = 15;
 
 const TYPES = new Map<string, SessionType>([
@@ -56,6 +55,10 @@ const reasonFor = (issues: v.BaseIssue<unknown>[]): string => {
 	if (broken.has("url")) return NO_LINK;
 	return UNREADABLE;
 };
+
+const lengthOfEvent = ({ days }: FeedConference): number =>
+	Math.max(...days.map(({ end }) => Date.parse(end))) -
+	Math.min(...days.map(({ start }) => Date.parse(start)));
 
 const dayOf = (
 	{ days }: FeedConference,
@@ -142,6 +145,7 @@ export function toPayload(feed: unknown): AdapterResult {
 		};
 	}
 	const { conference, events, version } = envelope.output.schedule;
+	const longest = lengthOfEvent(conference);
 
 	const sessions = new Map<string, WireSession>();
 	const skipped: SkippedEntry[] = [];
@@ -157,8 +161,8 @@ export function toPayload(feed: unknown): AdapterResult {
 		const event = parsed.output;
 		const day = dayOf(conference, event);
 		const length = Date.parse(event.end) - Date.parse(event.start);
-		if (length < 0) skip(ENDS_EARLY);
-		else if (length > DAY_MS) skip(TOO_LONG);
+		if (length <= 0) skip(NO_LENGTH);
+		else if (length > longest) skip(TOO_LONG);
 		else if (day === undefined) skip(OUTSIDE);
 		else if (sessions.has(event.guid)) skip(LISTED_TWICE);
 		else sessions.set(event.guid, toSession(conference, event, day));

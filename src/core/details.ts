@@ -1,7 +1,17 @@
 import { detailOf, TYPE_LABEL } from "./fields";
 import { languageName } from "./languages";
 import { nextInRoom, overlapsWith } from "./query";
-import { endOf, formatSpan, formatTime, minutesUntil, statusOf } from "./time";
+import {
+	endOf,
+	endsOnLaterDay,
+	formatEnd,
+	formatLength,
+	formatSpan,
+	formatTime,
+	formatWithDay,
+	minutesUntil,
+	statusOf,
+} from "./time";
 import type { FieldDef, Session } from "./types";
 
 export const typeName = (s: Session): string =>
@@ -11,14 +21,14 @@ export const titleIsLong = (title: string): boolean => title.length > 60;
 
 export const timeRange = (s: Session): { from: string; to: string } => ({
 	from: formatTime(s.start),
-	to: formatTime(endOf(s)),
+	to: formatEnd(s),
 });
 
 export const stateLabel = (s: Session, now: Date): string => {
 	const status = statusOf(s, now);
 	if (status === "over") return "Finished";
 	return status === "live"
-		? `${formatSpan(minutesUntil(endOf(s), now))} left`
+		? `${formatLength(minutesUntil(endOf(s), now))} left`
 		: `Starts in ${formatSpan(minutesUntil(s.start, now))}`;
 };
 
@@ -49,7 +59,10 @@ export const overlapRows = (
 ): { id: string; time: string; title: string }[] =>
 	overlapsWith(s, saved).map((other) => {
 		const { from, to } = timeRange(other);
-		return { id: other.id, time: `${from} to ${to}`, title: other.title };
+		const spansDays = endsOnLaterDay(s) || endsOnLaterDay(other);
+		const start =
+			spansDays && other.day !== s.day ? formatWithDay(other.start) : from;
+		return { id: other.id, time: `${start} to ${to}`, title: other.title };
 	});
 
 export const nextRows = (
