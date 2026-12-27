@@ -27,10 +27,18 @@ function DesktopPanel() {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") closeFieldsPanel();
 		};
+		const opener = document.activeElement;
+		const onFocusIn = ({ target }: FocusEvent) => {
+			if (!(target instanceof Element) || target === opener) return;
+			if (target.closest(".fields-panel, [data-opens-fields]")) return;
+			closeFieldsPanel();
+		};
 		document.addEventListener("keydown", onKeyDown);
+		document.addEventListener("focusin", onFocusIn);
 		dialog?.show();
 		return () => {
 			document.removeEventListener("keydown", onKeyDown);
+			document.removeEventListener("focusin", onFocusIn);
 			dialog?.close();
 		};
 	}, []);

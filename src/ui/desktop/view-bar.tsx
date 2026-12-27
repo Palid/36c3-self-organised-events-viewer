@@ -50,6 +50,7 @@ export function ViewBar() {
 						class="view-bar__fields button toggle hoverable"
 						aria-pressed={fieldsPanelOpen.value}
 						aria-expanded={fieldsPanelOpen.value}
+						data-opens-fields
 						onClick={toggleFieldsPanel}
 					>
 						Fields

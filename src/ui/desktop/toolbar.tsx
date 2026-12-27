@@ -32,6 +32,7 @@ export function Toolbar() {
 					aria-pressed={fieldsPanelOpen.value}
 					aria-expanded={fieldsPanelOpen.value}
 					title="Choose which fields search looks in"
+					data-opens-fields
 					onClick={toggleFieldsPanel}
 				>
 					{scopeLabel(activeFields.value.search, available.value)}
