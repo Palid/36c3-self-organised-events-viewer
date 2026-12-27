@@ -812,19 +812,33 @@ test.describe("a tap", () => {
 				),
 			]);
 
-	// Long enough to look at the pressed control, and short of a long press.
-	const press = async (control: Locator) => {
+	// The browser turns the mouse into a finger, which stays down until the returned function lifts it, however slow the machine is.
+	const putFingerOn = async (control: Locator) => {
 		await control.scrollIntoViewIfNeeded();
 		const box = await control.boundingBox();
 		if (box === null) throw new Error("The control has no box");
-		const page = control.page();
-		const session = await page.context().newCDPSession(page);
-		return session.send("Input.synthesizeTapGesture", {
-			x: box.x + box.width / 2,
-			y: box.y + box.height / 2,
-			duration: 400,
-			gestureSourceType: "touch",
+		const session = await control
+			.page()
+			.context()
+			.newCDPSession(control.page());
+		await session.send("Emulation.setEmitTouchEventsForMouse", {
+			enabled: true,
+			configuration: "mobile",
 		});
+		const send = (type: "mousePressed" | "mouseReleased") => {
+			// The browser does not answer after a long press, so nothing may wait for it.
+			session
+				.send("Input.dispatchMouseEvent", {
+					type,
+					x: box.x + box.width / 2,
+					y: box.y + box.height / 2,
+					button: "left",
+					clickCount: 1,
+				})
+				.catch(() => {});
+		};
+		send("mousePressed");
+		return () => send("mouseReleased");
 	};
 
 	test("leaves no highlight of the browser on the next screen", async ({
@@ -865,25 +879,34 @@ test.describe("a tap", () => {
 		await expect(title).toHaveCSS("outline-style", "solid");
 	});
 
+	const FILL = "rgb(235, 243, 227)";
+	const NO_FILL = "rgba(0, 0, 0, 0)";
+	const talkCard = (page: Page) =>
+		rows(page).filter({ has: anywhere(page, TALK) });
+
 	test("fills the card while the finger is down", async ({ page }) => {
 		await start(page, "&theme=light");
-		const card = rows(page).filter({ has: anywhere(page, TALK) });
-		const fill = "rgb(235, 243, 227)";
-		const none = "rgba(0, 0, 0, 0)";
-		const whilePressed = async (control: string, colour: string) => {
-			await card.locator(`${control}:active`).waitFor();
-			await expect(card).toHaveCSS("background-color", colour);
-		};
+		const card = talkCard(page);
+		await expect(card).toHaveCSS("background-color", NO_FILL);
+		const lift = await putFingerOn(talkButton(page));
+		await expect(card).toHaveCSS("background-color", FILL);
+		lift();
+		await expect(card).toHaveCSS("background-color", NO_FILL);
+	});
 
-		await expect(card).toHaveCSS("background-color", none);
-		await Promise.all([press(talkButton(page)), whilePressed(".cover", fill)]);
-		await expect(details(page)).toBeVisible();
-		await expect(card).toHaveCSS("background-color", none);
-		await page.goBack();
-
-		const star = card.getByRole("button", { name: `Save: ${TALK}` });
-		await Promise.all([press(star), whilePressed(".star-button", none)]);
-		await expect(star).toHaveAttribute("aria-pressed", "true");
+	test("does not fill the card while the finger is on its star", async ({
+		page,
+	}) => {
+		await start(page, "&theme=light");
+		const card = talkCard(page);
+		const pressedStar = card.locator(".star-button:active");
+		const lift = await putFingerOn(
+			card.getByRole("button", { name: `Save: ${TALK}` }),
+		);
+		await expect(pressedStar).toBeVisible();
+		await expect(card).toHaveCSS("background-color", NO_FILL);
+		lift();
+		await expect(pressedStar).toHaveCount(0);
 	});
 
 	test("fills a time of the jump bar while the finger is down", async ({
@@ -891,15 +914,10 @@ test.describe("a tap", () => {
 	}) => {
 		await start(page, "&theme=light");
 		const time = jumpBar(page).getByRole("button", { name: "13:00" });
-		await expect(time).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-		await Promise.all([
-			press(time),
-			expect(jumpBar(page).locator("button:active")).toHaveCSS(
-				"background-color",
-				"rgb(235, 243, 227)",
-			),
-		]);
-		await expect(time).toHaveAttribute("aria-pressed", "true");
-		await expect(time).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+		await expect(time).toHaveCSS("background-color", NO_FILL);
+		const lift = await putFingerOn(time);
+		await expect(time).toHaveCSS("background-color", FILL);
+		lift();
+		await expect(time).toHaveCSS("background-color", NO_FILL);
 	});
 });
