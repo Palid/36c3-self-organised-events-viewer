@@ -162,6 +162,23 @@ describe("a readable feed", () => {
 		expect(log).not.toHaveBeenCalled();
 	});
 
+	it("has an ETag with two digits for every byte of its hash", async () => {
+		const hashes: Buffer[] = [];
+		for (const readable of [1, 2, 3, 4, 5, 6]) {
+			upstream.mockResolvedValue(Response.json(feedWith(readable, 0)));
+			handle = createSessionsHandler();
+			const response = await ask();
+			const hash = new Bun.CryptoHasher("sha256")
+				.update(await response.text())
+				.digest()
+				.subarray(0, 16);
+			expect(response.headers.get("etag")).toBe(`"${hash.toString("hex")}"`);
+			hashes.push(hash);
+		}
+		expect(new Set(hashes.map((hash) => hash.toString("hex"))).size).toBe(6);
+		expect(hashes.some((hash) => hash.some((byte) => byte < 0x10))).toBe(true);
+	});
+
 	it("is served to a HEAD request", async () => {
 		const response = await ask({ method: "HEAD" });
 		expect(response.status).toBe(200);
