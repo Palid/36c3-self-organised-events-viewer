@@ -27,8 +27,10 @@ button {
 }
 
 /* :where keeps this no stronger than .toggle, so a pressed toggle stays green under the pointer. */
-.hoverable:where(:not(.plane)):hover {
-	background: var(--hover);
+@media (hover: hover) {
+	.hoverable:where(:not(.plane)):hover {
+		background: var(--hover);
+	}
 }
 
 .toggle[aria-pressed="true"] {
