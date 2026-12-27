@@ -23,6 +23,9 @@ describe("colourClass", () => {
 		expect(
 			colourClass(make({ type: "assembly", trackSlug: "dj-set" }), true),
 		).toBe("type-assembly");
+		expect(
+			colourClass(make({ type: "sos", trackSlug: "constructor" }), true),
+		).toBe("type-sos");
 	});
 
 	it("gives each designed track its own colour", () => {

@@ -286,6 +286,11 @@ describe("option order and swatches", () => {
 		expect(
 			swatch?.("DJ Set", { tracks: [{ slug: "dj-set", name: "DJ Set" }] }),
 		).toBe("");
+		expect(
+			swatch?.("Building", {
+				tracks: [{ slug: "constructor", name: "Building" }],
+			}),
+		).toBe("");
 	});
 });
 

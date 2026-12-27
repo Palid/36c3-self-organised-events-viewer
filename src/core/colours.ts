@@ -17,5 +17,8 @@ export const TRACK_CLASS: Record<string, string> = {
 	entertainment: "track-entertainment",
 };
 
+export const trackClass = (slug: string): string =>
+	(Object.hasOwn(TRACK_CLASS, slug) && TRACK_CLASS[slug]) || "";
+
 export const colourClass = (s: Session, byTrack: boolean): string =>
-	(byTrack && s.trackSlug && TRACK_CLASS[s.trackSlug]) || TYPE_CLASS[s.type];
+	(byTrack && s.trackSlug && trackClass(s.trackSlug)) || TYPE_CLASS[s.type];

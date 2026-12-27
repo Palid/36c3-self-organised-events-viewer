@@ -1,4 +1,4 @@
-import { TRACK_CLASS } from "./colours";
+import { trackClass } from "./colours";
 import { languageName } from "./languages";
 import { formatSpan, formatTime, TIME_ZONE } from "./time";
 import type { FieldDef, FieldState, Session, SessionType } from "./types";
@@ -159,7 +159,7 @@ export const FIELDS: FieldDef[] = [
 			),
 		swatch: (value, { tracks }) => {
 			const track = tracks.find(({ name }) => name === value);
-			return (track && TRACK_CLASS[track.slug]) ?? "";
+			return track ? trackClass(track.slug) : "";
 		},
 	},
 	{
