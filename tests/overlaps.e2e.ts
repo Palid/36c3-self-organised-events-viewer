@@ -538,6 +538,31 @@ test("the List writes the whole sentence only on saved sessions, and has it in t
 	);
 });
 
+test("the Table has the whole sentence in the row's tooltip, and says it once", async ({
+	page,
+	viewport,
+}) => {
+	test.skip(isPhone({ viewport }), "the phone has no table");
+	await start(page, {
+		search: "?view=table",
+		settings: { saved: ids(radios, locks) },
+	});
+	for (const [one, words] of [
+		[radios, ONE],
+		[maps, TWO],
+	] as const) {
+		const button = row(page, one).locator("[data-session]");
+		await expect(button).toHaveAttribute("title", words);
+		await expect(button).toHaveAccessibleName(`Details: ${one.title}`);
+		await expect(row(page, one)).toHaveAccessibleName(
+			new RegExp(`^(?!.*${words}.*${words}).*${words}`),
+		);
+	}
+	await expect(row(page, after).locator("[data-session]")).not.toHaveAttribute(
+		"title",
+	);
+});
+
 test("the Fahrplan grid counts only its own blocks, also when they overlap a session in another room", async ({
 	page,
 	viewport,

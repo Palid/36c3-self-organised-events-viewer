@@ -5,6 +5,7 @@ import { dayLabels } from "../../core/days";
 import { detailsLabel, hubLabel } from "../../core/details";
 import { TYPE_LABEL } from "../../core/fields";
 import { rowJumps } from "../../core/jump";
+import { overlapSentence } from "../../core/overlaps";
 import {
 	ariaSort,
 	cellTitle,
@@ -22,6 +23,7 @@ import {
 	detailsOpen,
 	now,
 	openSession,
+	savedOverlaps,
 	schedule,
 	sortBy,
 	tableGroups,
@@ -46,6 +48,7 @@ interface RowProps {
 function Row({ session, columns, selected, repeat, jump }: RowProps) {
 	const time = now.value;
 	const status = statusOf(session, time);
+	const overlaps = savedOverlaps.value.get(session.id);
 	const showsTitle = columns.some(({ key }) => key === "title");
 	return (
 		<tr
@@ -100,6 +103,7 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 						type="button"
 						class="table-view__open cover"
 						data-session={session.id}
+						title={overlaps ? overlapSentence(overlaps) : undefined}
 						aria-label={detailsLabel(session.title)}
 						aria-current={selected ? "true" : undefined}
 						onClick={() => openSession(session.id)}
