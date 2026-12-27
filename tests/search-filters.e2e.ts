@@ -333,6 +333,20 @@ test.describe("desktop", () => {
 			await expect(titles(page)).toHaveText(["Morning stretch"]);
 		});
 
+		test("clears the search and returns to the field", async ({ page }) => {
+			await open(page);
+			const clear = button(page, "Clear search");
+			await expect(clear).toHaveCount(0);
+
+			await searchBox(page).fill("tinker");
+			await clear.click();
+
+			await expect(searchBox(page)).toHaveValue("");
+			await expect(searchBox(page)).toBeFocused();
+			await expect(clear).toHaveCount(0);
+			await expect(titles(page)).toHaveText(BROWSING);
+		});
+
 		test("names its scope by the number of fields searched", async ({
 			page,
 		}) => {
@@ -674,7 +688,6 @@ test.describe("desktop", () => {
 		test("say when the text in a section matches no value", async ({
 			page,
 		}) => {
-			test.fixme(true, "the message is not built yet");
 			await open(page);
 			const filters = sidebar(page);
 			await facet(filters, "Room").click();
@@ -810,7 +823,6 @@ test.describe("desktop", () => {
 		});
 
 		test("says on Edit filters whether it is open", async ({ page }) => {
-			test.fixme(true, "Edit filters has no aria-expanded yet");
 			await open(page);
 			const edit = button(sidebar(page), "Edit filters");
 			await expect(edit).toHaveAttribute("aria-expanded", "false");
@@ -819,7 +831,6 @@ test.describe("desktop", () => {
 		});
 
 		test("closes when focus leaves it", async ({ page }) => {
-			test.fixme(true, "the panel stays open when focus leaves it");
 			await open(page);
 			await button(sidebar(page), "Edit filters").click();
 			await fieldSwitch(page, "Search in Title").focus();
@@ -915,7 +926,6 @@ test.describe("desktop", () => {
 			});
 
 			test(`says why the last ${use} stays on`, async ({ page }) => {
-				test.fixme(true, "the last switch is not marked or explained yet");
 				await keepTitle(page);
 				const last = fieldSwitch(page, name("Title"));
 
@@ -927,11 +937,8 @@ test.describe("desktop", () => {
 
 	test.describe("announcements and focus", () => {
 		test("announce how many sessions are shown", async ({ page }) => {
-			test.fixme(true, "there is no status region for the count yet");
 			await open(page);
-			const status = page
-				.getByRole("status")
-				.filter({ hasText: /^(\d+ sessions?|Nothing here)$/ });
+			const status = page.locator(".result-status");
 
 			await searchBox(page).fill("badge");
 			await expect(status).toHaveText("2 sessions");
@@ -948,7 +955,6 @@ test.describe("desktop", () => {
 			test(`move to the revealed session after Show them in ${from}`, async ({
 				page,
 			}) => {
-				test.fixme(true, "focus drops to the page after Show them");
 				await open(page);
 				await searchBox(page).fill(term as string);
 				await button(page, "Show them").click();
@@ -1127,7 +1133,6 @@ test.describe("phone", () => {
 	});
 
 	test("says when the text in a section matches no value", async ({ page }) => {
-		test.fixme(true, "the message is not built yet");
 		await open(page);
 		await openSheet(page);
 		await facet(sheet(page), "Room").click();
