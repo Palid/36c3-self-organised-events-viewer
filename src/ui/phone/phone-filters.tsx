@@ -1,6 +1,7 @@
 import { useRef } from "preact/hooks";
 import {
 	closeFilters,
+	fieldsPanelOpen,
 	filters,
 	filtersMoved,
 	filtersOpen,
@@ -65,6 +66,7 @@ function Sheet() {
 					<button
 						type="button"
 						class="phone-filters__link hoverable"
+						aria-expanded={fieldsPanelOpen.value}
 						onClick={toggleFieldsPanel}
 					>
 						Edit filters
