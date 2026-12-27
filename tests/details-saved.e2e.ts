@@ -179,7 +179,12 @@ async function expectInOrder(scope: Locator, parts: string[]): Promise<void> {
 
 async function open(page: Page, one: WireSession): Promise<void> {
 	await opener(page, one.title).click();
-	await expect(detailsTitle(page, one.title)).toBeVisible();
+	const title = detailsTitle(page, one.title);
+	await expect(title).toBeVisible();
+	// On desktop the title takes the focus one frame after the click, so an earlier key press can miss its control.
+	if (!isPhone({ viewport: page.viewportSize() })) {
+		await expect(title).toBeFocused();
+	}
 }
 
 async function closeOnPhone(page: Page): Promise<void> {
@@ -668,6 +673,7 @@ test.describe("details beside the sessions", () => {
 			await start(page, { search: `?view=${view}` });
 			const row = button(page, talk.title);
 			await row.click();
+			await expect(detailsTitle(page, talk.title)).toBeFocused();
 
 			await details(page)
 				.getByRole("button", { name: "Close details" })
