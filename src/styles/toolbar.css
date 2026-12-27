@@ -12,7 +12,6 @@
 }
 
 .toolbar__search {
-	position: relative;
 	display: flex;
 	flex: 1 1 auto;
 	flex-wrap: wrap;
@@ -28,7 +27,13 @@
 	outline-offset: 2px;
 }
 
-.toolbar__search > svg {
+.toolbar__field {
+	position: relative;
+	flex: 1 0 auto;
+	width: 272px;
+}
+
+.toolbar__field > svg {
 	position: absolute;
 	top: 12px;
 	left: 12px;
@@ -38,11 +43,10 @@
 }
 
 .toolbar__input {
-	flex: 1;
-	width: 248px;
-	min-width: 248px;
+	display: block;
+	width: 100%;
 	height: 46px;
-	padding: 0 0 0 48px;
+	padding: 0 24px 0 48px;
 	border: 0;
 	background: transparent;
 	font-size: 1.0625rem;
@@ -50,6 +54,16 @@
 
 .toolbar__input:focus-visible {
 	outline: 0;
+}
+
+.toolbar__clear {
+	position: absolute;
+	top: 5px;
+	right: 0;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 36px;
 }
 
 .toolbar__scope {
@@ -66,6 +80,7 @@
 	white-space: nowrap;
 }
 
+.toolbar__clear svg,
 .toolbar__scope svg,
 .view-bar__fields svg {
 	width: 18px;
@@ -108,7 +123,7 @@
 	.is-details-open .toolbar__saved {
 		position: relative;
 		gap: 6px;
-		padding: 0 12px;
+		padding: 0 8px;
 	}
 
 	.is-details-open .toolbar__saved-word {

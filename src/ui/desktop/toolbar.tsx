@@ -1,3 +1,4 @@
+import { useRef } from "preact/hooks";
 import { scopeLabel } from "../../core/summaries";
 import {
 	activeFields,
@@ -11,21 +12,45 @@ import {
 	toggleSavedOnly,
 	toggleTheme,
 } from "../../state/store";
-import { ChevronIcon, SearchIcon, StarIcon, ThemeIcon } from "../shared/icons";
+import {
+	ChevronIcon,
+	CloseIcon,
+	SearchIcon,
+	StarIcon,
+	ThemeIcon,
+} from "../shared/icons";
 
 export function Toolbar() {
+	const input = useRef<HTMLInputElement>(null);
 	return (
 		<div class="toolbar">
 			<div class="toolbar__search">
-				<SearchIcon />
-				<input
-					type="search"
-					class="toolbar__input"
-					aria-label="Search sessions"
-					placeholder="Search sessions"
-					value={searchText.value}
-					onInput={(event) => setSearch(event.currentTarget.value)}
-				/>
+				<div class="toolbar__field">
+					<SearchIcon />
+					<input
+						ref={input}
+						type="search"
+						class="toolbar__input"
+						aria-label="Search sessions"
+						placeholder="Search sessions"
+						value={searchText.value}
+						onInput={(event) => setSearch(event.currentTarget.value)}
+					/>
+					{searchText.value !== "" && (
+						<button
+							type="button"
+							class="toolbar__clear hoverable"
+							aria-label="Clear search"
+							onClick={() => {
+								// The button disappears with the text, which would drop keyboard focus to the page.
+								input.current?.focus();
+								setSearch("");
+							}}
+						>
+							<CloseIcon />
+						</button>
+					)}
+				</div>
 				<button
 					type="button"
 					class="toolbar__scope toggle hoverable"
