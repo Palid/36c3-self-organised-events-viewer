@@ -70,7 +70,7 @@ export const passesFilters = (s: Session, filters: Filters): boolean =>
 		return values?.some((value) => chosen.includes(value)) ?? false;
 	});
 
-// Switching a filter off also clears it, so nothing stays hidden without a visible reason.
+// The store clears the filters not in use before each query, so nothing stays hidden without a visible reason.
 export const clearFilter = (filters: Filters, key: string): Filters => {
 	const own = fieldByKey(key).ownSection;
 	if (own === "types") return { ...filters, types: ALL_TYPES };

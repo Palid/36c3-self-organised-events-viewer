@@ -1,0 +1,864 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import { effect, type Signal } from "@preact/signals";
+import { DEFAULT_FIELDS, FIELDS, MAIN_HALLS } from "../core/fields";
+import { ALL_LANGUAGES, ALL_TYPES, DEFAULT_FILTERS } from "../core/query";
+import type { FieldState, Payload, Session, Settings } from "../core/types";
+import { reviveSchedule } from "../core/wire";
+import sample from "../fixtures/sample-payload.json" with { type: "json" };
+import * as store from "./store";
+
+const feed = reviveSchedule(sample as Payload);
+const at = (time: string, date = "2026-12-27") =>
+	new Date(`${date}T${time}:00+01:00`);
+
+const writable = {
+	schedule: store.schedule,
+	dataStatus: store.dataStatus,
+	now: store.now,
+	layout: store.layout,
+	systemTheme: store.systemTheme,
+	view: store.view,
+	theme: store.theme,
+	fields: store.fields,
+	filters: store.filters,
+	saved: store.saved,
+	day: store.day,
+	searchText: store.searchText,
+	selectedId: store.selectedId,
+	savedOnly: store.savedOnly,
+	sort: store.sort,
+	nowExpanded: store.nowExpanded,
+	fieldsPanelOpen: store.fieldsPanelOpen,
+	viewMenuOpen: store.viewMenuOpen,
+	filtersOpen: store.filtersOpen,
+	skippedOpen: store.skippedOpen,
+	openFacet: store.openFacet,
+	facetSearch: store.facetSearch,
+	jumpSpy: store.jumpSpy,
+};
+const startValues = Object.entries(writable).map(
+	([name, state]) => [name, state.value] as const,
+);
+
+const get = (title: string): Session => {
+	const found = feed.sessions.find((s) => s.title.startsWith(title));
+	if (!found) throw new Error(`No sample session starts with ${title}`);
+	return found;
+};
+const make = (id: string, over: Partial<Session> = {}): Session => ({
+	id,
+	title: id,
+	start: at("12:00"),
+	minutes: 30,
+	day: 1,
+	room: "fork",
+	type: "official",
+	languages: ["en"],
+	speakers: [],
+	recorded: null,
+	interpretations: [],
+	format: "Talk",
+	url: `https://example.org/${id}`,
+	...over,
+});
+const load = (sessions: Session[]) => {
+	store.schedule.value = { ...feed, sessions };
+};
+const ids = (sessions: Session[]) => sessions.map((s) => s.id);
+const visible = () => store.query.value.visible;
+const setFields = (over: Partial<FieldState>) => {
+	store.fields.value = { ...DEFAULT_FIELDS, ...over };
+};
+const sorted = (keys: string[]) => keys.toSorted();
+const updates = (read: () => unknown, action: () => void): number => {
+	let runs = 0;
+	const stop = effect(() => {
+		read();
+		runs++;
+	});
+	action();
+	stop();
+	return runs - 1;
+};
+
+const talk = get("Notes from");
+const german = get("Bikesharing");
+const finished = get("Science fiction brunch");
+const tomorrow = make("tomorrow", { day: 2, start: at("12:00", "2026-12-28") });
+
+beforeEach(() => {
+	for (const [name, value] of startValues) {
+		(writable[name as keyof typeof writable] as Signal<unknown>).value = value;
+	}
+	store.schedule.value = feed;
+	store.now.value = at("12:05");
+});
+
+test("starts in the List view of Day 1 without data", () => {
+	const { now, ...values } = Object.fromEntries(startValues);
+	expect(now).toBeInstanceOf(Date);
+	expect(values).toEqual({
+		schedule: null,
+		dataStatus: { phase: "loading", dataAt: null, problem: null },
+		layout: "desktop",
+		systemTheme: "light",
+		view: "list",
+		theme: null,
+		fields: DEFAULT_FIELDS,
+		filters: DEFAULT_FILTERS,
+		saved: new Set(),
+		day: 1,
+		searchText: "",
+		selectedId: null,
+		savedOnly: false,
+		sort: { key: "date", direction: 1 },
+		nowExpanded: false,
+		fieldsPanelOpen: false,
+		viewMenuOpen: false,
+		filtersOpen: false,
+		skippedOpen: false,
+		openFacet: "",
+		facetSearch: {},
+		jumpSpy: "",
+	});
+});
+
+describe("schedule", () => {
+	test("has no sessions and tracks, but every field, before the data is there", () => {
+		store.schedule.value = null;
+		expect(store.sessions.value).toEqual([]);
+		expect(store.fieldContext.value).toEqual({ tracks: [] });
+		expect(store.available.value).toEqual(FIELDS);
+		expect(store.current.value).toBeNull();
+	});
+
+	test("gives its sessions and tracks", () => {
+		expect(store.sessions.value).toBe(feed.sessions);
+		expect(store.fieldContext.value).toEqual({ tracks: feed.tracks });
+	});
+
+	test("offers a field once a session has a value for it", () => {
+		const keys = () => store.available.value.map((f) => f.key);
+		expect(keys()).not.toContain("host");
+		expect(store.activeFields.value.search).not.toContain("host");
+		load([make("hosted", { host: "komona" })]);
+		expect(keys()).toContain("host");
+		expect(store.activeFields.value.search).toContain("host");
+	});
+
+	test("narrows to the sessions of the chosen day", () => {
+		load([talk, tomorrow]);
+		expect(store.daySessions.value).toEqual([talk]);
+		store.selectDay(2);
+		expect(store.daySessions.value).toEqual([tomorrow]);
+	});
+});
+
+describe("query", () => {
+	test("shows what is still to come with the default filters", () => {
+		expect(visible()).toHaveLength(45);
+		expect(visible()).not.toContain(german);
+		expect(visible()).not.toContain(finished);
+	});
+
+	test("follows the clock", () => {
+		store.now.value = at("23:00");
+		expect(visible()).toEqual([]);
+	});
+
+	test("searches the active fields and counts matches in the other ones", () => {
+		store.setSearch("schrems");
+		expect(visible()).toEqual([get("The big lobby")]);
+		setFields({ search: ["title"] });
+		expect(store.query.value).toEqual({
+			visible: [],
+			hiddenByFilters: 0,
+			foundElsewhere: 1,
+		});
+	});
+
+	test("shows only the saved sessions while Saved is on", () => {
+		store.toggleSaved(finished.id);
+		store.toggleSaved(german.id);
+		expect(visible()).toHaveLength(45);
+		store.toggleSavedOnly();
+		expect(visible()).toEqual([finished]);
+		expect(store.query.value.hiddenByFilters).toBe(1);
+	});
+
+	test("is looking for something while there is a search text or Saved is on", () => {
+		expect(store.looking.value).toBe(false);
+		store.setSearch("  ");
+		expect(store.looking.value).toBe(false);
+		store.setSearch(" a ");
+		expect(store.looking.value).toBe(true);
+		store.setSearch("");
+		store.toggleSavedOnly();
+		expect(store.looking.value).toBe(true);
+	});
+
+	test("counts the sessions of the day that are not over, or all of them", () => {
+		load([finished, talk, german, tomorrow]);
+		expect(store.countPool.value).toEqual([talk, german]);
+		store.setShowFinished(true);
+		expect(store.countPool.value).toEqual([finished, talk, german]);
+	});
+});
+
+describe("filters in use", () => {
+	const inAccess = () => visible().every((s) => s.room === "access");
+
+	test("a chosen value hides sessions only while its filter is in use", () => {
+		store.toggleFacetValue("room", "access");
+		expect(inAccess()).toBe(true);
+		expect(store.planRooms.value).toEqual(["access"]);
+		expect(store.filtersMoved.value).toBe(true);
+
+		store.toggleFieldUse("filter", "room");
+		expect(visible()).toHaveLength(45);
+		expect(store.planRooms.value).toEqual(MAIN_HALLS);
+		expect(store.filtersMoved.value).toBe(false);
+		expect(store.filters.value.facets.room).toEqual(["access"]);
+
+		store.toggleFieldUse("filter", "room");
+		expect(inAccess()).toBe(true);
+		expect(store.planRooms.value).toEqual(["access"]);
+		expect(store.filtersMoved.value).toBe(true);
+	});
+
+	test("the other filters keep working when one is switched off", () => {
+		store.toggleFacetValue("room", "access");
+		store.toggleFacetValue("track", "Hardware");
+		store.toggleFieldUse("filter", "room");
+		expect(visible().length).toBeGreaterThan(0);
+		expect(visible().every((s) => s.track === "Hardware")).toBe(true);
+	});
+
+	test("switched-off types show again until the Type filter comes back", () => {
+		store.toggleType("official");
+		expect(visible()).not.toContain(talk);
+		expect(store.filtersMoved.value).toBe(true);
+
+		store.toggleFieldUse("filter", "type");
+		expect(visible()).toContain(talk);
+		expect(store.filtersMoved.value).toBe(false);
+		expect(store.filters.value.types.official).toBe(false);
+
+		store.toggleFieldUse("filter", "type");
+		expect(visible()).not.toContain(talk);
+	});
+
+	test("every language shows without the Language filter, with nothing to reset", () => {
+		store.toggleFieldUse("filter", "language");
+		expect(visible()).toContain(german);
+		expect(store.filtersMoved.value).toBe(false);
+		store.toggleLanguage("en");
+		expect(visible()).toContain(talk);
+		expect(store.filtersMoved.value).toBe(false);
+
+		store.toggleFieldUse("filter", "language");
+		expect(visible()).not.toContain(german);
+		expect(visible()).not.toContain(talk);
+		expect(store.filtersMoved.value).toBe(true);
+	});
+
+	test("a filter on a field without data waits for the data", () => {
+		setFields({ filter: ["host"] });
+		store.toggleFacetValue("host", "komona");
+		store.toggleFieldUse("filter", "room");
+		store.toggleFieldUse("filter", "room");
+		expect(visible()).toContain(talk);
+		expect(store.filtersMoved.value).toBe(false);
+
+		const hosted = make("hosted", { host: "komona" });
+		load([talk, hosted]);
+		expect(visible()).toEqual([hosted]);
+		expect(store.filtersMoved.value).toBe(true);
+	});
+
+	test("there is something to reset once a filter differs from its start", () => {
+		expect(store.filtersMoved.value).toBe(false);
+		store.toggleLanguage("de");
+		expect(store.filtersMoved.value).toBe(true);
+		store.toggleLanguage("de");
+		expect(store.filtersMoved.value).toBe(false);
+		store.setShowFinished(true);
+		expect(store.filtersMoved.value).toBe(true);
+	});
+
+	test("finished sessions stay shown without any filter field", () => {
+		setFields({ filter: [] });
+		store.setShowFinished(true);
+		expect(visible()).toEqual(feed.sessions);
+		expect(store.filtersMoved.value).toBe(true);
+	});
+});
+
+describe("filter actions", () => {
+	test("toggleLanguage flips one language", () => {
+		store.toggleLanguage("de");
+		expect(store.filters.value).toEqual({
+			...DEFAULT_FILTERS,
+			languages: ALL_LANGUAGES,
+		});
+		store.toggleLanguage("en");
+		expect(store.filters.value.languages).toEqual({
+			en: false,
+			de: true,
+			other: true,
+		});
+	});
+
+	test("toggleType flips one type", () => {
+		store.toggleType("sos");
+		expect(store.filters.value).toEqual({
+			...DEFAULT_FILTERS,
+			types: { ...ALL_TYPES, sos: false },
+		});
+		store.toggleType("sos");
+		expect(store.filters.value).toEqual(DEFAULT_FILTERS);
+	});
+
+	test("toggleFacetValue adds and removes one value", () => {
+		store.toggleFacetValue("room", "access");
+		store.toggleFacetValue("room", "fork");
+		store.toggleFacetValue("track", "Science");
+		expect(store.filters.value).toEqual({
+			...DEFAULT_FILTERS,
+			facets: { room: ["access", "fork"], track: ["Science"] },
+		});
+		store.toggleFacetValue("room", "access");
+		expect(store.filters.value.facets).toEqual({
+			room: ["fork"],
+			track: ["Science"],
+		});
+	});
+
+	test("clearFacet clears one filter", () => {
+		store.toggleFacetValue("room", "access");
+		store.toggleFacetValue("track", "Science");
+		store.clearFacet("room");
+		expect(store.filters.value.facets).toEqual({
+			room: [],
+			track: ["Science"],
+		});
+	});
+
+	test("setShowFinished changes nothing else", () => {
+		store.toggleType("sos");
+		const before = store.filters.value;
+		store.setShowFinished(true);
+		expect(store.filters.value).toEqual({ ...before, showFinished: true });
+		store.setShowFinished(false);
+		expect(store.filters.value).toEqual(before);
+	});
+
+	describe("clear the values of switched-off filters too", () => {
+		beforeEach(() => {
+			store.toggleFacetValue("room", "access");
+			store.toggleType("official");
+			store.toggleLanguage("en");
+			store.setShowFinished(true);
+			setFields({ filter: [] });
+		});
+
+		test("resetFilters", () => {
+			store.resetFilters();
+			expect(store.filters.value).toEqual(DEFAULT_FILTERS);
+		});
+
+		const widened = {
+			languages: ALL_LANGUAGES,
+			types: ALL_TYPES,
+			facets: {},
+			showFinished: true,
+		};
+
+		test("showAllFilters, which leaves the search alone", () => {
+			store.setSearch("signal");
+			store.toggleSavedOnly();
+			store.showAllFilters();
+			expect(store.filters.value).toEqual(widened);
+			expect(store.searchText.value).toBe("signal");
+			expect(store.savedOnly.value).toBe(true);
+		});
+
+		test("showEverything, which also ends the search and Saved", () => {
+			store.setSearch("signal");
+			store.toggleSavedOnly();
+			store.showEverything();
+			expect(store.filters.value).toEqual(widened);
+			expect(store.searchText.value).toBe("");
+			expect(store.savedOnly.value).toBe(false);
+		});
+	});
+});
+
+describe("fields", () => {
+	const filled = () =>
+		load([make("filled", { subtitle: "Second line", host: "komona" })]);
+
+	test("toggleFieldUse switches one use of a field", () => {
+		store.toggleFieldUse("show", "speakers");
+		expect(store.fields.value).toEqual({
+			...DEFAULT_FIELDS,
+			show: [...DEFAULT_FIELDS.show, "speakers"],
+		});
+		store.toggleFieldUse("show", "speakers");
+		expect(store.fields.value).toEqual(DEFAULT_FIELDS);
+	});
+
+	test("toggleFieldUse keeps the choices for fields without data", () => {
+		store.toggleFieldUse("search", "room");
+		expect(sorted(store.fields.value.search)).toEqual(
+			sorted(DEFAULT_FIELDS.search.filter((key) => key !== "room")),
+		);
+		store.toggleFieldUse("search", "room");
+		expect(sorted(store.fields.value.search)).toEqual(
+			sorted(DEFAULT_FIELDS.search),
+		);
+		expect(store.activeFields.value.search).not.toContain("subtitle");
+		filled();
+		expect(store.activeFields.value.search).toContain("subtitle");
+		expect(store.activeFields.value.search).toContain("host");
+	});
+
+	test("toggleFieldUse keeps the last column with data", () => {
+		setFields({ show: ["title", "subtitle"] });
+		store.toggleFieldUse("show", "title");
+		expect(sorted(store.fields.value.show)).toEqual(["subtitle", "title"]);
+		expect(store.activeFields.value.show).toEqual(["title"]);
+	});
+
+	test("toggleFieldUse adds to the title when no chosen field has data", () => {
+		setFields({ search: ["subtitle"] });
+		expect(store.activeFields.value.search).toEqual(["title"]);
+		store.toggleFieldUse("search", "room");
+		expect(sorted(store.activeFields.value.search)).toEqual(["room", "title"]);
+		expect(sorted(store.fields.value.search)).toEqual([
+			"room",
+			"subtitle",
+			"title",
+		]);
+	});
+
+	test("switching a filter on opens its section, and nothing else does", () => {
+		store.toggleFieldUse("filter", "speakers");
+		expect(store.openFacet.value).toBe("speakers");
+		store.toggleFieldUse("filter", "room");
+		expect(store.fields.value.filter).not.toContain("room");
+		expect(store.openFacet.value).toBe("speakers");
+		store.toggleFieldUse("show", "track");
+		store.toggleFieldUse("search", "format");
+		expect(store.openFacet.value).toBe("speakers");
+	});
+
+	test.each(["type", "language"])(
+		"the %s filter has no folding section to open",
+		(key) => {
+			store.toggleFacet("room");
+			store.toggleFieldUse("filter", key);
+			store.toggleFieldUse("filter", key);
+			expect(store.activeFields.value.filter).toContain(key);
+			expect(store.openFacet.value).toBe("room");
+		},
+	);
+
+	test("searchOnlyTableFields searches the columns and keeps the choices without data", () => {
+		setFields({ show: ["title", "room", "host"] });
+		store.searchOnlyTableFields();
+		expect(store.activeFields.value.search).toEqual(["title", "room"]);
+		expect(store.fields.value).toEqual({
+			...DEFAULT_FIELDS,
+			show: ["title", "room", "host"],
+			search: ["title", "room", "subtitle", "host"],
+		});
+		filled();
+		expect(sorted(store.activeFields.value.search)).toEqual([
+			"host",
+			"room",
+			"subtitle",
+			"title",
+		]);
+	});
+
+	test("searchEveryField searches all fields with data and keeps the choices without", () => {
+		setFields({ search: ["title", "subtitle"] });
+		store.searchEveryField();
+		const withData = store.available.value.map((f) => f.key);
+		expect(store.activeFields.value.search).toEqual(withData);
+		expect(store.fields.value).toEqual({
+			...DEFAULT_FIELDS,
+			search: [...withData, "subtitle"],
+		});
+	});
+
+	test("resetFields brings the first choices back", () => {
+		setFields({ show: ["title"], search: ["title"], filter: [] });
+		store.resetFields();
+		expect(store.fields.value).toEqual(DEFAULT_FIELDS);
+	});
+});
+
+describe("list groups", () => {
+	const onNow = () => {
+		const [group] = store.listGroups.value;
+		return [group?.id, group?.sessions.length, group?.more];
+	};
+
+	test("folds what is on now after four, on the phone after three", () => {
+		expect(onNow()).toEqual(["now", 4, 8]);
+		store.layout.value = "phone";
+		expect(onNow()).toEqual(["now", 3, 9]);
+	});
+
+	test("unfolds on request", () => {
+		store.expandNow();
+		expect(onNow()).toEqual(["now", 12, 0]);
+	});
+
+	test("unfolds while looking for something", () => {
+		for (const { id } of visible()) store.toggleSaved(id);
+		store.toggleSavedOnly();
+		expect(onNow()).toEqual(["now", 12, 0]);
+	});
+
+	test("tells the time to the next start", () => {
+		expect(store.listGroups.value[1]).toMatchObject({
+			heading: "12:10",
+			note: "in 5 min",
+		});
+	});
+});
+
+describe("table groups", () => {
+	const groups = () => store.tableGroups.value.map((group) => group.id);
+
+	test("stand in time order until a column is sorted", () => {
+		expect(groups()).toEqual(["now", "next"]);
+		store.sortBy("title");
+		expect(groups()).toEqual(["all"]);
+		const titles = store.tableGroups.value.flatMap((group) =>
+			group.sessions.map((s) => s.title.toLowerCase()),
+		);
+		expect(titles).toHaveLength(45);
+		expect(titles).toEqual(titles.toSorted((a, b) => a.localeCompare(b)));
+	});
+
+	test("ignore the sorting on the phone", () => {
+		store.sortBy("title");
+		store.layout.value = "phone";
+		expect(store.activeSort.value).toEqual({ key: "date", direction: 1 });
+		expect(groups()).toEqual(["now", "next"]);
+		store.layout.value = "desktop";
+		expect(store.activeSort.value).toEqual({ key: "title", direction: 1 });
+	});
+
+	test("sortBy flips the direction the second time, sortByTime goes back", () => {
+		store.sortBy("room");
+		store.sortBy("room");
+		expect(store.sort.value).toEqual({ key: "room", direction: -1 });
+		store.sortByTime();
+		expect(store.sort.value).toEqual({ key: "date", direction: 1 });
+	});
+});
+
+describe("Fahrplan", () => {
+	const blocks = (room: string) =>
+		store.timeline.value.rooms.find((r) => r.room === room)?.blocks ?? [];
+
+	test("shows the main halls with the sessions the filters hide", () => {
+		expect(store.timeline.value.rooms.map((r) => r.room)).toEqual(MAIN_HALLS);
+		expect(blocks("access").map((block) => block.session)).toContain(german);
+	});
+
+	test("shows the chosen rooms instead", () => {
+		store.toggleFacetValue("room", "komonin");
+		expect(store.timeline.value.rooms.map((r) => r.room)).toEqual(["komonin"]);
+		expect(blocks("komonin").length).toBeGreaterThan(0);
+	});
+
+	describe("of an evening that runs past midnight", () => {
+		const nextDate = "2026-12-28";
+		const late = make("late", { start: at("23:30"), minutes: 60 });
+		const parallel = make("parallel", { start: at("23:40"), minutes: 60 });
+		const night = make("night", { start: at("00:15", nextDate) });
+		const last = make("last", { start: at("05:30", nextDate), room: "access" });
+		const over = make("over", { start: at("22:00") });
+		const elsewhere = make("elsewhere", { start: at("23:30"), room: "Bar" });
+		const morning = make("morning", { start: at("06:00", nextDate), day: 2 });
+		const cards = () =>
+			store.planCardGroups.value.map((group) => [
+				group.id,
+				ids(group.sessions),
+			]);
+
+		beforeEach(() => {
+			load([last, morning, night, parallel, elsewhere, over, late]);
+			store.now.value = at("23:45");
+		});
+
+		test("the cards run on to 06:00, with every parallel session of a room", () => {
+			expect(cards()).toEqual([
+				["now", ["late", "parallel"]],
+				["next", ["night", "last"]],
+			]);
+			store.selectDay(2);
+			expect(cards()).toEqual([["next", ["morning"]]]);
+		});
+
+		test("the cards move on after midnight", () => {
+			store.now.value = at("00:35", nextDate);
+			store.setShowFinished(true);
+			expect(cards()).toEqual([
+				["now", ["parallel", "night"]],
+				["next", ["last"]],
+				["over", ["over", "late"]],
+			]);
+		});
+
+		test("the cards stay in time order when the table is sorted", () => {
+			store.sortBy("title");
+			expect(cards().map(([id]) => id)).toEqual(["now", "next"]);
+		});
+
+		test("the cards follow the search and the chosen rooms", () => {
+			store.toggleFacetValue("room", "Bar");
+			expect(cards()).toEqual([["now", ["elsewhere"]]]);
+			store.clearFacet("room");
+			store.setSearch("parallel");
+			expect(cards()).toEqual([["now", ["parallel"]]]);
+		});
+
+		test("the grid gives parallel sessions their own lanes", () => {
+			const lanes = blocks("fork").map((b) => [b.session.id, b.lane, b.lanes]);
+			expect(lanes).toEqual([
+				["over", 0, 1],
+				["late", 0, 3],
+				["parallel", 1, 3],
+				["night", 2, 3],
+			]);
+			expect(blocks("access").map((b) => b.session.id)).toEqual(["last"]);
+		});
+	});
+});
+
+describe("details", () => {
+	const shown = () => [store.current.value, store.detailsOpen.value];
+
+	test("show the first session next to the desktop list", () => {
+		expect(shown()).toEqual([get("Frikadellendiplom"), true]);
+	});
+
+	test("stay closed next to an empty list", () => {
+		load([]);
+		expect(shown()).toEqual([null, false]);
+	});
+
+	test.each(["table", "plan"] as const)(
+		"wait for a choice in the desktop %s view",
+		(view) => {
+			store.setView(view);
+			expect(shown()).toEqual([null, false]);
+			store.openSession(talk.id);
+			expect(shown()).toEqual([talk, true]);
+			store.closeSession();
+			expect(shown()).toEqual([null, false]);
+		},
+	);
+
+	test("wait for a choice on the phone", () => {
+		store.layout.value = "phone";
+		expect(shown()).toEqual([null, false]);
+		store.openSession(talk.id);
+		expect(shown()).toEqual([talk, true]);
+	});
+
+	test("show the chosen session even when the filters hide it", () => {
+		store.openSession(german.id);
+		expect(shown()).toEqual([german, true]);
+	});
+
+	test("ignore an id that names no session", () => {
+		store.setView("table");
+		store.openSession("gone");
+		expect(store.selectedId.value).toBe("gone");
+		expect(store.day.value).toBe(1);
+		expect(shown()).toEqual([null, false]);
+	});
+
+	test("opening a session of another day goes to that day in one step", () => {
+		load([talk, tomorrow]);
+		const count = updates(
+			() => [store.selectedId.value, store.day.value],
+			() => store.openSession("tomorrow"),
+		);
+		expect(store.day.value).toBe(2);
+		expect(shown()).toEqual([tomorrow, true]);
+		expect(count).toBe(1);
+	});
+});
+
+describe("saved sessions", () => {
+	test("toggleSaved adds and removes one session", () => {
+		load([talk, german, tomorrow]);
+		store.toggleSaved("tomorrow");
+		store.toggleSaved(talk.id);
+		expect(store.savedSessions.value).toEqual([talk, tomorrow]);
+		store.toggleSaved(talk.id);
+		expect(store.savedSessions.value).toEqual([tomorrow]);
+	});
+
+	test("toggleSavedOnly flips Saved and forgets the jump position", () => {
+		store.setJumpSpy("12:00");
+		expect(store.jumpSpy.value).toBe("12:00");
+		store.toggleSavedOnly();
+		expect(store.savedOnly.value).toBe(true);
+		expect(store.jumpSpy.value).toBe("");
+		store.toggleSavedOnly();
+		expect(store.savedOnly.value).toBe(false);
+	});
+});
+
+describe("moving around", () => {
+	beforeEach(() => {
+		store.openSession(talk.id);
+		store.setJumpSpy("12:00");
+		store.expandNow();
+		store.sortBy("room");
+		store.toggleFieldsPanel();
+		store.toggleViewMenu();
+	});
+
+	test("selectDay starts the day afresh, in one step", () => {
+		const count = updates(
+			() => [store.day.value, store.selectedId.value],
+			() => store.selectDay(2),
+		);
+		expect(store.day.value).toBe(2);
+		expect(store.selectedId.value).toBeNull();
+		expect(store.jumpSpy.value).toBe("");
+		expect(store.nowExpanded.value).toBe(false);
+		expect(count).toBe(1);
+	});
+
+	test.each([
+		["list", talk.id, "room"],
+		["table", null, "room"],
+		["plan", null, "date"],
+	] as const)(
+		"setView to %s leaves %p open and the sorting by %s",
+		(view, open, key) => {
+			store.setView(view);
+			expect(store.view.value).toBe(view);
+			expect(store.selectedId.value).toBe(open);
+			expect(store.sort.value).toEqual({ key, direction: 1 });
+			expect(store.jumpSpy.value).toBe("");
+			expect(store.fieldsPanelOpen.value).toBe(false);
+			expect(store.viewMenuOpen.value).toBe(false);
+		},
+	);
+});
+
+describe("panels", () => {
+	test.each([
+		[
+			"Fields panel",
+			store.fieldsPanelOpen,
+			store.toggleFieldsPanel,
+			store.closeFieldsPanel,
+		],
+		[
+			"view menu",
+			store.viewMenuOpen,
+			store.toggleViewMenu,
+			store.closeViewMenu,
+		],
+	] as const)("the %s toggles and closes", (_, open, toggle, close) => {
+		toggle();
+		expect(open.value).toBe(true);
+		toggle();
+		expect(open.value).toBe(false);
+		toggle();
+		close();
+		expect(open.value).toBe(false);
+	});
+
+	test.each([
+		["filters", store.filtersOpen, store.openFilters, store.closeFilters],
+		[
+			"skipped sessions",
+			store.skippedOpen,
+			store.openSkipped,
+			store.closeSkipped,
+		],
+	] as const)("the %s open and close", (_, open, show, close) => {
+		show();
+		expect(open.value).toBe(true);
+		close();
+		expect(open.value).toBe(false);
+	});
+
+	test("one filter section is open at a time", () => {
+		store.toggleFacet("room");
+		expect(store.openFacet.value).toBe("room");
+		store.toggleFacet("track");
+		expect(store.openFacet.value).toBe("track");
+		store.toggleFacet("track");
+		expect(store.openFacet.value).toBe("");
+	});
+
+	test("each filter section keeps its own search text", () => {
+		store.setFacetSearch("room", "sos");
+		store.setFacetSearch("track", "art");
+		store.setFacetSearch("room", "bar");
+		expect(store.facetSearch.value).toEqual({ room: "bar", track: "art" });
+	});
+});
+
+describe("theme", () => {
+	test("follows the system until it is chosen", () => {
+		expect(store.resolvedTheme.value).toBe("light");
+		store.systemTheme.value = "dark";
+		expect(store.resolvedTheme.value).toBe("dark");
+		store.toggleTheme();
+		expect(store.theme.value).toBe("light");
+		expect(store.resolvedTheme.value).toBe("light");
+		store.toggleTheme();
+		expect(store.theme.value).toBe("dark");
+	});
+});
+
+describe("settings", () => {
+	const settings: Settings = {
+		version: 1,
+		view: "table",
+		theme: "dark",
+		fields: { show: ["title"], search: ["host"], filter: ["room"] },
+		filters: {
+			languages: { en: false, de: true, other: false },
+			types: { ...ALL_TYPES, other: false },
+			facets: { room: ["access"], track: ["Science"] },
+			showFinished: true,
+		},
+		saved: [german.id, talk.id],
+	};
+
+	test("come back as they were applied, in one step", () => {
+		const count = updates(store.currentSettings, () =>
+			store.applySettings(settings),
+		);
+		expect(store.currentSettings()).toEqual(settings);
+		expect(store.savedSessions.value).toEqual([talk, german]);
+		expect(count).toBe(1);
+	});
+
+	test("hold the stored choices, not only the active ones", () => {
+		store.applySettings(settings);
+		store.toggleFieldUse("filter", "room");
+		expect(store.currentSettings()).toEqual({
+			...settings,
+			fields: { ...settings.fields, filter: [] },
+		});
+	});
+});

@@ -273,15 +273,17 @@ export function showEverything(): void {
 	});
 }
 
+function setFieldUse(use: keyof FieldState, keys: string[]): void {
+	const active = activeFields.value[use];
+	// A field that is empty in the whole feed keeps its stored choice for when the feed fills it.
+	const inactive = fields.value[use].filter((key) => !active.includes(key));
+	fields.value = { ...fields.value, [use]: [...keys, ...inactive] };
+}
+
 export function toggleFieldUse(use: keyof FieldState, key: string): void {
 	batch(() => {
 		const active = activeFields.value;
-		// A field that is empty in the whole feed keeps its stored choice for when the feed fills it.
-		const inactive = fields.value[use].filter((k) => !active[use].includes(k));
-		fields.value = {
-			...fields.value,
-			[use]: [...toggleField(active, use, key)[use], ...inactive],
-		};
+		setFieldUse(use, toggleField(active, use, key)[use]);
 		const switchedOn = use === "filter" && !active.filter.includes(key);
 		if (switchedOn && !fieldByKey(key).ownSection) openFacet.value = key;
 	});
@@ -292,14 +294,14 @@ export function resetFields(): void {
 }
 
 export function searchOnlyTableFields(): void {
-	fields.value = { ...fields.value, search: activeFields.value.show };
+	setFieldUse("search", activeFields.value.show);
 }
 
 export function searchEveryField(): void {
-	fields.value = {
-		...fields.value,
-		search: available.value.map((f) => f.key),
-	};
+	setFieldUse(
+		"search",
+		available.value.map((f) => f.key),
+	);
 }
 
 export function sortBy(key: string): void {
