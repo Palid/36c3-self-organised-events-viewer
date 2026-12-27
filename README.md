@@ -1,6 +1,6 @@
 # 40C3 session browser
 
-A web app to search, filter and save the sessions of the 40th Chaos Communication Congress (40C3), on desktop and phone. It is a Preact single-page app, built with Bun and hosted on Vercel. The earlier Next.js version is under the git tag `2026-old`.
+A web app to search, filter and save the sessions of the 40th Chaos Communication Congress (40C3), on desktop and phone. It is a Preact single-page app, built with Bun and hosted on Vercel at <https://ccc.papie.sh/>. The earlier Next.js version is under the git tag `2026-old`.
 
 ## Run it
 
