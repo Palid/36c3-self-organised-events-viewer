@@ -22,9 +22,9 @@ import {
 	selectDay,
 	sessions,
 	setShowFinished,
-	setView,
 	showAllFilters,
 	showEverything,
+	showList,
 	timeline,
 	view,
 } from "../../state/store";
@@ -118,7 +118,7 @@ function FixButton({ state, look }: { state: Message; look: string }) {
 			if (otherDay !== null) selectDay(otherDay);
 		},
 		"main-halls": () => clearFacet("room"),
-		"show-list": () => setView("list"),
+		"show-list": showList,
 	};
 
 	return (

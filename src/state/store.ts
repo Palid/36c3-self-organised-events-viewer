@@ -272,6 +272,16 @@ export function setView(next: View): void {
 	});
 }
 
+export function showList(): void {
+	batch(() => {
+		// The grid counts finished sessions as matches, and the List would hide them.
+		if (gridMatches.value.length > 0 && query.value.visible.length === 0) {
+			setShowFinished(true);
+		}
+		setView("list");
+	});
+}
+
 export function setSearch(text: string): void {
 	searchText.value = text;
 }

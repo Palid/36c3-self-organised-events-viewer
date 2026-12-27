@@ -636,6 +636,20 @@ test.describe("fahrplan", () => {
 			await expect(titles(page)).toBeFocused();
 		});
 
+		test("when the matches in other rooms are over", async ({ page }) => {
+			await open(page, "?view=plan&day=1", {
+				time: "2026-12-28T10:00:00+01:00",
+			});
+			await page.getByRole("checkbox", { name: /^Official/ }).uncheck();
+			await expectReason(
+				page,
+				"None of the sessions that match is in the main halls.",
+			);
+			await main(page).getByRole("button", { name: "Show the list" }).click();
+			await expect(groupHeadings(page)).toHaveText(["Finished"]);
+			await expect(titles(page).first()).toBeFocused();
+		});
+
 		test("when nothing saved is in the grid", async ({ page }) => {
 			await open(page);
 			await page

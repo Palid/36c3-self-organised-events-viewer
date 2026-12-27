@@ -968,6 +968,35 @@ describe("details", () => {
 	});
 });
 
+describe("showing the list instead of the Fahrplan", () => {
+	const lounge = make("lounge", { room: "lounge", minutes: 5 });
+	const shown = () => [
+		store.view.value,
+		store.filters.value.showFinished,
+		ids(visible()),
+	];
+
+	beforeEach(() => store.setView("plan"));
+
+	test("includes finished sessions when every match is finished", () => {
+		load([lounge]);
+		store.showList();
+		expect(shown()).toEqual(["list", true, ["lounge"]]);
+	});
+
+	test("keeps finished sessions hidden while another one matches", () => {
+		load([lounge, make("next", { room: "lounge", start: at("13:00") })]);
+		store.showList();
+		expect(shown()).toEqual(["list", false, ["next"]]);
+	});
+
+	test("changes no filter when nothing matches", () => {
+		load([{ ...lounge, languages: ["de"] }]);
+		store.showList();
+		expect(shown()).toEqual(["list", false, []]);
+	});
+});
+
 describe("overlaps with saved sessions", () => {
 	const first = make("first", { start: at("13:00"), minutes: 60 });
 	const second = make("second", { start: at("13:30"), minutes: 60 });
