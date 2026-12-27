@@ -12,6 +12,7 @@ import {
 	setJumpSpy,
 	view,
 } from "../../state/store";
+import { keepFocus } from "./list-focus";
 
 interface Position {
 	top: number;
@@ -19,7 +20,7 @@ interface Position {
 }
 
 let list: HTMLElement | null = null;
-let stopReset: (() => void) | null = null;
+let stopFollowing: (() => void) | null = null;
 let jumpedTo: Position | null = null;
 
 const positionOf = (list: HTMLElement): Position => ({
@@ -51,13 +52,13 @@ function followScroll(): void {
 }
 
 export function setListElement(element: HTMLElement | null): void {
-	stopReset?.();
+	stopFollowing?.();
 	list?.removeEventListener("scroll", followScroll);
 	list = element;
 	if (!element) return;
 	element.addEventListener("scroll", followScroll, { passive: true });
 	let shown = "";
-	stopReset = effect(() => {
+	const stopReset = effect(() => {
 		const label = jumpSpy.value;
 		const choices = listChoices.value;
 		if (label !== "" && choices === shown) return;
@@ -66,6 +67,11 @@ export function setListElement(element: HTMLElement | null): void {
 		element.scrollTop = 0;
 		setJumpSpy("");
 	});
+	const stopKeeping = keepFocus(element);
+	stopFollowing = () => {
+		stopReset();
+		stopKeeping();
+	};
 }
 
 const firstBlockAt = (
