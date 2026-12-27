@@ -10,7 +10,12 @@ import {
 import type { Payload } from "../core/types";
 import * as wire from "../core/wire";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
-import { confirmLastGood, readLastGood, writeLastGood } from "./last-good";
+import {
+	confirmLastGood,
+	readLastGood,
+	writeLastGood,
+	writeSnapshot,
+} from "./last-good";
 
 const body = JSON.stringify(sample);
 const etag = '"abc"';
@@ -61,6 +66,7 @@ describe("the last good copy", () => {
 			schedule,
 			etag,
 			dataAt,
+			fromSnapshot: false,
 		});
 	});
 
@@ -110,6 +116,7 @@ describe("the confirmed time", () => {
 			schedule,
 			etag,
 			dataAt: later,
+			fromSnapshot: false,
 		});
 		expect(stores.get("sessions-data-v1")?.get("/api/sessions")).toBe(
 			copy as Response,
@@ -166,6 +173,41 @@ describe("the confirmed time", () => {
 			}),
 		});
 		expect(await written()).toEqual(dataAt);
+	});
+});
+
+describe("a stored snapshot", () => {
+	const earlier = new Date("2026-12-27T10:50:00Z");
+
+	it("comes back with its mark", async () => {
+		await writeSnapshot(body, etag, dataAt);
+		expect(await readLastGood()).toEqual({
+			schedule,
+			etag,
+			dataAt,
+			fromSnapshot: true,
+		});
+	});
+
+	it("loses its mark when an answer takes its place", async () => {
+		await writeSnapshot(body, etag, dataAt);
+		await writeLastGood(body, '"next"', dataAt);
+		expect((await readLastGood())?.fromSnapshot).toBe(false);
+	});
+
+	it("counts as an answer, with the answer's time, once it is confirmed", async () => {
+		await writeSnapshot(body, etag, dataAt);
+		await confirmLastGood(etag, earlier);
+		expect(await readLastGood()).toMatchObject({
+			dataAt: earlier,
+			fromSnapshot: false,
+		});
+	});
+
+	it("keeps its mark when other data was confirmed", async () => {
+		await confirmLastGood('"next"', earlier);
+		await writeSnapshot(body, etag, dataAt);
+		expect(await readLastGood()).toMatchObject({ dataAt, fromSnapshot: true });
 	});
 });
 

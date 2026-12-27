@@ -28,6 +28,7 @@ it("holds what the function would have answered", async () => {
 		schedule: reviveSchedule(sample as Payload),
 		etag: '"abc"',
 		dataAt: new Date("2026-12-27T10:40:00Z"),
+		fromSnapshot: true,
 	});
 	expect(network.mock.calls.map(([path]) => path)).toEqual([
 		"/sessions-snapshot.json",

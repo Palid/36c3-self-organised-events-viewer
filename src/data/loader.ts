@@ -8,6 +8,7 @@ import {
 	confirmLastGood,
 	readLastGood,
 	writeLastGood,
+	writeSnapshot,
 } from "./last-good";
 import { readSnapshot } from "./snapshot";
 
@@ -133,6 +134,7 @@ function report(problem: DataProblem | null): void {
 function showCopy(copy: Copy, problem: DataProblem | null): void {
 	// First, because showing the copy can already start the refresh.
 	appliedEtag = copy.etag;
+	snapshotShown = copy.fromSnapshot;
 	try {
 		batch(() => {
 			schedule.value = copy.schedule;
@@ -151,11 +153,10 @@ async function showSnapshot(limit: AbortController): Promise<boolean> {
 	const stored = await readLastGood();
 	if (!limit.signal.aborted) {
 		const copy = stored ?? snapshot;
-		snapshotShown = stored === null;
 		showCopy(copy, isOld(copy.dataAt, Date.now()) ? "failed" : null);
-		if (snapshotShown) {
+		if (stored === null) {
 			// Stored, so that the next visit shows it at once, also without a connection.
-			writeLastGood(snapshot.body, snapshot.etag, snapshot.dataAt);
+			writeSnapshot(snapshot.body, snapshot.etag, snapshot.dataAt);
 		}
 	}
 	return true;

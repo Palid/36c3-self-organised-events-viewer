@@ -4,6 +4,7 @@ import { isPayload, reviveSchedule } from "../core/wire";
 const CACHE = "sessions-data-v1";
 const KEY = "/api/sessions";
 const CONFIRMED_KEY = "/api/sessions/confirmed-at";
+const SNAPSHOT_MARK = "x-snapshot";
 const READ_WITHIN = 2_000;
 
 let written = Promise.resolve();
@@ -12,13 +13,14 @@ async function putCopy(
 	body: string,
 	etag: string,
 	dataAt: Date,
+	mark: Record<string, string> = {},
 ): Promise<void> {
 	try {
 		const cache = await caches.open(CACHE);
 		await cache.put(
 			KEY,
 			new Response(body, {
-				headers: { etag, "x-generated-at": dataAt.toISOString() },
+				headers: { etag, "x-generated-at": dataAt.toISOString(), ...mark },
 			}),
 		);
 	} catch {
@@ -33,6 +35,17 @@ export function writeLastGood(
 	dataAt: Date,
 ): Promise<void> {
 	written = written.then(() => putCopy(body, etag, dataAt));
+	return written;
+}
+
+export function writeSnapshot(
+	body: string,
+	etag: string,
+	dataAt: Date,
+): Promise<void> {
+	written = written.then(() =>
+		putCopy(body, etag, dataAt, { [SNAPSHOT_MARK]: "1" }),
+	);
 	return written;
 }
 
@@ -58,6 +71,7 @@ export interface Copy {
 	schedule: Schedule;
 	etag: string;
 	dataAt: Date;
+	fromSnapshot: boolean;
 }
 
 const timeOf = ({ headers }: Response): number =>
@@ -68,7 +82,12 @@ async function readCopy(response: Response): Promise<Copy | null> {
 	const time = timeOf(response);
 	const payload: unknown = await response.json();
 	if (etag === null || Number.isNaN(time) || !isPayload(payload)) return null;
-	return { schedule: reviveSchedule(payload), etag, dataAt: new Date(time) };
+	return {
+		schedule: reviveSchedule(payload),
+		etag,
+		dataAt: new Date(time),
+		fromSnapshot: response.headers.has(SNAPSHOT_MARK),
+	};
 }
 
 async function findCopy(): Promise<Copy | null> {
@@ -84,10 +103,14 @@ async function findCopy(): Promise<Copy | null> {
 		const confirmed = await cache.match(CONFIRMED_KEY).catch(() => undefined);
 		// Another etag means that newer data was confirmed but could not be stored.
 		const confirmedAt =
-			confirmed?.headers.get("etag") === copy.etag ? timeOf(confirmed) : 0;
+			(confirmed?.headers.get("etag") === copy.etag && timeOf(confirmed)) || 0;
+		if (copy.fromSnapshot && confirmedAt > 0) {
+			// The function has sent the same sessions, and only its time fits the device's clock.
+			return { ...copy, dataAt: new Date(confirmedAt), fromSnapshot: false };
+		}
 		return {
 			...copy,
-			dataAt: new Date(Math.max(copy.dataAt.getTime(), confirmedAt || 0)),
+			dataAt: new Date(Math.max(copy.dataAt.getTime(), confirmedAt)),
 		};
 	} catch {
 		return null;

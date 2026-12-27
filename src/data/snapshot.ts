@@ -15,6 +15,7 @@ export async function readSnapshot(
 			schedule: reviveSchedule(payload),
 			etag,
 			dataAt: new Date(generatedAt),
+			fromSnapshot: true,
 		};
 	} catch {
 		// Not every release has a snapshot; the app then says that there are no sessions.

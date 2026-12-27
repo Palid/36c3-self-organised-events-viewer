@@ -167,6 +167,12 @@ const start = async (first: Reply) => {
 	loader.startData();
 	await settle();
 };
+const reopen = async (first: Reply) => {
+	loader = await import(`./loader?copy=${copies++}`);
+	schedule.value = null;
+	dataStatus.value = { phase: "loading", dataAt: null, problem: null };
+	await start(first);
+};
 const refresh = async (next: Reply) => {
 	reply = next;
 	const done = loader.refreshData();
@@ -1270,6 +1276,23 @@ describe("the snapshot", () => {
 		expect(options.headers).toEqual({ "If-None-Match": '"s"' });
 		expect(dataStatus.value).toEqual(shownAs(null, 0));
 		expect(confirmedTime()).toBe(START.toISOString());
+	});
+
+	it("is replaced after a reload by an answer that seems older", async () => {
+		snapshotReply = taken(2 * MINUTE);
+		await start(broken);
+		await reopen(good('"b"', { data: partial, age: 4 * MINUTE }));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value).toEqual(shownAs(null, 4 * MINUTE));
+		expect(keptEtag()).toBe('"b"');
+	});
+
+	it("counts as an answer after a reload once it has been confirmed", async () => {
+		snapshotReply = taken(2 * MINUTE);
+		await start(broken);
+		await refresh(() => new Response(null, { status: 304 }));
+		await reopen(good('"b"', { data: partial, age: 4 * MINUTE }));
+		expect(schedule.value?.skipped).toEqual([]);
 	});
 
 	it("gives way to sessions that another tab has stored since", async () => {
