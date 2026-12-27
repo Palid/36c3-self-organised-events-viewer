@@ -64,7 +64,7 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 							<NoRecordingIcon />
 						</span>
 					)}
-					<StarButton session={session} />
+					<StarButton session={session} hoverable={false} />
 				</div>
 				<h3 class="plan-block__title">
 					<button
