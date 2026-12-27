@@ -398,6 +398,22 @@ describe("hostile texts", () => {
 		expect(depthOf(readMarkdown(text).slice(0, 100))).toBeLessThan(60);
 	});
 
+	test.each([
+		["tildes", `${"~".repeat(LENGTH)}\``],
+		["backticks", `${"`".repeat(LENGTH)}a\``],
+		["rule marks", `${"- ".repeat(LENGTH / 2)}a`],
+		["quote marks", `${"> ".repeat(LENGTH / 2)}a`],
+		["spaces after a rule mark", `-${" ".repeat(LENGTH)}a-`],
+		["brackets in an address", `[a](${C3}${"(a)".repeat(LENGTH / 3)}`],
+		["spaces after an address", `[a](${C3}${" ".repeat(LENGTH)}a`],
+	])("reads a line of %s in good time", (_, text) => {
+		for (const read of [readMarkdown, plainText]) {
+			const start = performance.now();
+			read(text);
+			expect(performance.now() - start).toBeLessThan(1000);
+		}
+	});
+
 	test("keeps the eight innermost open marks", () => {
 		const text = `${"*a ".repeat(10)}${"b* ".repeat(10)}`.trim();
 		expect(read(text)[0]).toStartWith("*a *a {italic a {italic a");

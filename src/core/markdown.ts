@@ -169,7 +169,8 @@ const readInline = (text: string): Inline[] => {
 	return emphasise(parts);
 };
 
-const FENCE = /^(`{3,}|~{3,})[^`]*$/;
+// Without the lookahead, a long line of tildes takes time in proportion to the square of its length.
+const FENCE = /^(`{3,}|~{3,}(?!~))[^`]*$/;
 const HEADING = /^(#{1,6})\s+/;
 const RULE = /^([-*_])(?:\s*\1){2,}$/;
 const QUOTE = /^(?:>\s*)+/;
