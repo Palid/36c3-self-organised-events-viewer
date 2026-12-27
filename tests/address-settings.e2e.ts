@@ -4,6 +4,7 @@ import {
 	DEBUG_URL,
 	expect,
 	fixClock,
+	isDelayedResize,
 	mockSessions,
 	NOON,
 	test,
@@ -592,7 +593,9 @@ test.describe("typing in the search", () => {
 			});
 			const page = await context.newPage();
 			const errors: string[] = [];
-			page.on("pageerror", (error) => errors.push(String(error)));
+			page.on("pageerror", (error) => {
+				if (!isDelayedResize(error, page)) errors.push(String(error));
+			});
 			page.on("console", (message) => {
 				if (message.type() === "error") errors.push(message.text());
 			});

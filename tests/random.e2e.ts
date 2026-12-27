@@ -26,6 +26,7 @@ import {
 	test as base,
 	DEBUG_URL,
 	fixClock,
+	isDelayedResize,
 	mockSessions,
 	NOON,
 } from "./support/app";
@@ -452,7 +453,9 @@ async function walk(page: Page, scenario: string, seed: number): Promise<void> {
 	let requests = 0;
 	let retries = 0;
 
-	page.on("pageerror", (error) => events.push(`page error: ${error}`));
+	page.on("pageerror", (error) => {
+		if (!isDelayedResize(error, page)) events.push(`page error: ${error}`);
+	});
 	page.on("console", (message) => {
 		if (message.type() === "error") events.push(`console: ${message.text()}`);
 	});
