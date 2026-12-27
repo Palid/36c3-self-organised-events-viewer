@@ -149,7 +149,7 @@
 	min-width: 0;
 }
 
-.phone-bottom-bar__search svg {
+.phone-bottom-bar__search > svg {
 	position: absolute;
 	left: 14px;
 	pointer-events: none;
@@ -161,6 +161,28 @@
 	padding: 0 8px 0 46px;
 	font-size: 1.0625rem;
 	text-overflow: ellipsis;
+}
+
+.phone-bottom-bar__input:not(:placeholder-shown) {
+	padding-right: 48px;
+}
+
+.phone-bottom-bar__clear {
+	position: absolute;
+	right: 3px;
+	display: grid;
+	place-items: center;
+	width: var(--control);
+	height: var(--control);
+}
+
+.phone-bottom-bar__clear:focus-visible {
+	outline-offset: -3px;
+}
+
+.phone-bottom-bar__clear svg {
+	width: 22px;
+	height: 22px;
 }
 
 .phone-bottom-bar__filters {

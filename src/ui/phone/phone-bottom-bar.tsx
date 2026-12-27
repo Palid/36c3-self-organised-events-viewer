@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { openFilters, searchText, setSearch } from "../../state/store";
-import { SearchIcon } from "../shared/icons";
+import { CloseIcon, SearchIcon } from "../shared/icons";
 
 export function PhoneBottomBar() {
 	const bar = useRef<HTMLElement>(null);
+	const input = useRef<HTMLInputElement>(null);
 	const [covered, setCovered] = useState(0);
 
 	// The on-screen keyboard shrinks only the visual viewport, so the bar would stay behind it.
@@ -39,6 +40,7 @@ export function PhoneBottomBar() {
 			<div class="phone-bottom-bar__search">
 				<SearchIcon />
 				<input
+					ref={input}
 					type="search"
 					class="phone-bottom-bar__input"
 					aria-label="Search sessions by title, speaker, room or topic"
@@ -46,6 +48,20 @@ export function PhoneBottomBar() {
 					value={searchText.value}
 					onInput={(event) => setSearch(event.currentTarget.value)}
 				/>
+				{searchText.value !== "" && (
+					<button
+						type="button"
+						class="phone-bottom-bar__clear hoverable"
+						aria-label="Clear search"
+						onClick={() => {
+							// The button disappears with the text, which would drop focus to the page and close the on-screen keyboard.
+							input.current?.focus();
+							setSearch("");
+						}}
+					>
+						<CloseIcon />
+					</button>
+				)}
 			</div>
 			<button
 				type="button"
