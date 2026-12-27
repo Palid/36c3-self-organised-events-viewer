@@ -94,6 +94,7 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 						type="button"
 						class="table-view__open cover"
 						aria-label={detailsLabel(session.title)}
+						aria-current={selected ? "true" : undefined}
 						onClick={() => openSession(session.id)}
 					/>
 					<StarButton session={session} />
