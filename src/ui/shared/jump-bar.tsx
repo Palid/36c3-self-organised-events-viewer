@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { activeJump, jumpLabels, jumpMode } from "../../core/jump";
 import {
 	activeSort,
+	detailsOpen,
 	jumpSpy,
 	layout,
 	listGroups,
@@ -12,7 +13,6 @@ import {
 	view,
 } from "../../state/store";
 import { jumpTo } from "./list-scroll";
-import { observeSize } from "./observe-size";
 
 function reveal(bar: HTMLElement, button: Element | null): void {
 	if (!button) return;
@@ -59,10 +59,17 @@ export function JumpBar() {
 	useLayoutEffect(() => {
 		const element = bar.current;
 		if (!element) return;
-		return observeSize(element, () =>
-			reveal(element, element.querySelector('[aria-pressed="true"]')),
-		);
-	}, [shown]);
+		const keepInSight = () =>
+			reveal(element, element.querySelector('[aria-pressed="true"]'));
+		keepInSight();
+		// Browsers report an error when the sessions arrive during a ResizeObserver callback, so this follows what changes the width.
+		window.addEventListener("resize", keepInSight, { passive: true });
+		document.fonts.addEventListener("loadingdone", keepInSight);
+		return () => {
+			window.removeEventListener("resize", keepInSight);
+			document.fonts.removeEventListener("loadingdone", keepInSight);
+		};
+	}, [shown, view.value, detailsOpen.value]);
 
 	return (
 		<nav

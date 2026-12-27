@@ -29,7 +29,6 @@ import {
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon } from "../shared/icons";
-import { observeSize } from "../shared/observe-size";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -123,17 +122,21 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 export function TableView() {
 	const container = useRef<HTMLDivElement>(null);
 	const width = useSignal(0);
+	// Browsers report an error when the sessions arrive during a ResizeObserver callback, so every render measures instead.
 	useLayoutEffect(() => {
 		const element = container.current;
 		if (!element) return;
-		return observeSize(element, () => {
+		const measure = () => {
 			const textSize = Number.parseFloat(
 				getComputedStyle(document.documentElement).fontSize,
 			);
 			width.value =
 				(element.getBoundingClientRect().width * DEFAULT_TEXT_SIZE) / textSize;
-		});
-	}, [width]);
+		};
+		measure();
+		window.addEventListener("resize", measure, { passive: true });
+		return () => window.removeEventListener("resize", measure);
+	});
 
 	// Kept while the columns stay the same, so that opening another session redraws two rows and not the whole day.
 	const columns = useComputed(() =>
