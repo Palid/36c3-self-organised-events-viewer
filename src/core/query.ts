@@ -153,7 +153,6 @@ export const sortSessions = (
 	return sessions.toSorted((a, b) => {
 		const x = sortValueOf(field, a);
 		const y = sortValueOf(field, b);
-		// Empty values go last in both directions.
 		if ((x === "") !== (y === "")) return x === "" ? 1 : -1;
 		const order =
 			typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y);

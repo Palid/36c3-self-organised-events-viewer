@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs the pre-push gates in order and keeps their combined output in node_modules/.cache/pre-push.log.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
