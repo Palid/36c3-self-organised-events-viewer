@@ -1,0 +1,63 @@
+/* Only the desktop column: the phone header uses the class for its colours. */
+aside.sidebar {
+	display: flex;
+	flex-direction: column;
+	padding: 28px 12px 0;
+	overflow: hidden auto;
+}
+
+aside.sidebar > * {
+	flex: none;
+}
+
+.sidebar__brand {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 0 12px;
+}
+
+.sidebar__title {
+	margin: 0;
+	font-size: 46px;
+}
+
+.sidebar__more {
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--line);
+}
+
+.sidebar__finished {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	height: 38px;
+	padding: 0 12px;
+	cursor: pointer;
+}
+
+.sidebar__actions {
+	display: flex;
+	justify-content: space-between;
+}
+
+.sidebar__action {
+	height: 40px;
+	padding: 0 12px;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+aside.sidebar > .data-footer {
+	padding: 0 12px;
+}
+
+aside.sidebar > .sidebar__art {
+	flex: 1;
+	min-height: 40px;
+	margin: 28px -12px 0;
+	background: url("./assets/pattern.svg") no-repeat left 14px bottom 26px /
+		430px auto;
+}
