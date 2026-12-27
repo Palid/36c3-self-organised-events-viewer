@@ -660,6 +660,21 @@ describe("Fahrplan", () => {
 		expect(blocks("komonin").length).toBeGreaterThan(0);
 	});
 
+	test("counts finished sessions as matches while browsing, and all results while looking", () => {
+		const over = make("over", { start: at("11:00") });
+		const german = make("german", { languages: ["de"] });
+		load([over, german, make("next"), tomorrow]);
+		const matches = () => ids(store.gridMatches.value);
+		expect(matches()).toEqual(["over", "next"]);
+		store.setSearch("over");
+		expect(matches()).toEqual(["over"]);
+		store.setSearch("german");
+		expect(matches()).toEqual([]);
+		store.setSearch("");
+		store.toggleSavedOnly();
+		expect(matches()).toEqual([]);
+	});
+
 	describe("of an evening that runs past midnight", () => {
 		const nextDate = "2026-12-28";
 		const late = make("late", { start: at("23:30"), minutes: 60 });

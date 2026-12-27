@@ -28,6 +28,7 @@ export interface EmptyInput {
 	hiddenByFilters: number;
 	foundElsewhere: number;
 	gridHeight: number;
+	gridMatches: number;
 	cardGroups: number | null;
 	roomsChosen: boolean;
 	otherDay: number | null;
@@ -56,16 +57,16 @@ const nothing = (text: string, action: string, fix: EmptyFix): EmptyState => ({
 });
 
 export const emptyState = (input: EmptyInput): EmptyState | null => {
-	const { grid, day, visible, gridHeight, cardGroups } = input;
+	const { grid, day, visible, gridHeight, gridMatches, cardGroups } = input;
 	const { hiddenByFilters, foundElsewhere, otherDay } = input;
-	if ((cardGroups ?? (grid ? gridHeight : visible)) > 0) return null;
+	if ((cardGroups ?? (grid ? gridMatches : visible)) > 0) return null;
 	if (input.phase === "empty" && otherDay !== null)
 		return nothing(
 			`The schedule has no sessions on Day ${day}.`,
 			`Go to Day ${otherDay}`,
 			"go-to-day",
 		);
-	if (grid || (cardGroups !== null && gridHeight === 0))
+	if ((grid || cardGroups !== null) && gridHeight === 0)
 		return input.roomsChosen
 			? nothing(
 					`None of the rooms you chose has a session on Day ${day}.`,
@@ -108,7 +109,8 @@ export const emptyState = (input: EmptyInput): EmptyState | null => {
 			"Show all sessions",
 			"show-all",
 		);
-	if (input.phase === "over" && !input.showFinished)
+	// The grid shows finished sessions without being asked.
+	if (!grid && input.phase === "over" && !input.showFinished)
 		return {
 			head: `Day ${day} is over`,
 			text: "All of its sessions have finished.",

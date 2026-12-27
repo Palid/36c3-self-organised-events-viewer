@@ -1,16 +1,12 @@
 import { useId } from "preact/hooks";
 import { blockView, planWidth } from "../../core/plan";
-import { passesFilters } from "../../core/query";
 import { formatTime, statusOf } from "../../core/time";
 import { type Block, nowOffset } from "../../core/timeline";
-import type { Session } from "../../core/types";
 import {
-	activeFilters,
 	current,
-	looking,
+	gridMatches,
 	now,
 	openSession,
-	query,
 	timeline,
 } from "../../state/store";
 import { NoRecordingIcon } from "../shared/icons";
@@ -106,10 +102,7 @@ export function PlanGrid() {
 	const id = useId();
 	const { rooms, marks, height } = timeline.value;
 	if (!height) return null;
-	const visible = new Set(query.value.visible);
-	// While browsing, the query also leaves out finished sessions. No filter excludes those, so they are pale, not outlines.
-	const isDimmed = (s: Session) =>
-		looking.value ? !visible.has(s) : !passesFilters(s, activeFilters.value);
+	const matches = new Set(gridMatches.value);
 	const selectedId = current.value?.id;
 	const nowTop = nowOffset(timeline.value, now.value);
 	const showsNow = nowTop >= 0 && nowTop <= height;
@@ -167,7 +160,7 @@ export function PlanGrid() {
 								key={block.session.id}
 								block={block}
 								roomId={`${id}-${index}`}
-								dimmed={isDimmed(block.session)}
+								dimmed={!matches.has(block.session)}
 								selected={block.session.id === selectedId}
 							/>
 						))}

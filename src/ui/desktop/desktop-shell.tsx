@@ -2,7 +2,7 @@ import type { ComponentType } from "preact";
 import type { View } from "../../core/types";
 import { dataStatus, detailsOpen, view } from "../../state/store";
 import { DataNotice } from "../shared/data-notice";
-import { EmptyState } from "../shared/empty-state";
+import { EmptyState, GridNotice } from "../shared/empty-state";
 import { FieldsPanel } from "../shared/fields-panel";
 import { HiddenBanner } from "../shared/hidden-banner";
 import { setListElement } from "../shared/list-scroll";
@@ -35,6 +35,7 @@ export function DesktopShell() {
 				<FieldsPanel />
 				<DataNotice />
 				<ResultStatus />
+				{dataStatus.value.phase === "ready" && <GridNotice />}
 				<div class={`desktop-shell__list ${scrollbar}`} ref={setListElement}>
 					{dataStatus.value.phase === "ready" ? (
 						<>

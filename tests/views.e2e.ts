@@ -559,6 +559,98 @@ test.describe("fahrplan", () => {
 		await expect(block(page, "40C3: Opening Ceremony")).toBeVisible();
 	});
 
+	test.describe("says why no block matches", () => {
+		const search = (page: Page) =>
+			page.getByRole("searchbox", { name: "Search sessions" });
+		const lit = (page: Page) => page.locator(".plan-block:not(.is-dim)");
+
+		async function expectReason(page: Page, text: string): Promise<void> {
+			const reason = main(page).locator("span", { hasText: text });
+			await expect(reason).toBeInViewport();
+			await expect(page.locator(".result-status")).toHaveText(text);
+			await expect(lit(page)).toHaveCount(0);
+			await expect(groupHeadings(page)).toHaveText(HALLS);
+		}
+
+		test("when nothing on the day matches", async ({ page }) => {
+			await open(page, "?view=plan");
+			await jumpButton(page, "16:00").click();
+			await search(page).fill("zeppelin");
+			await expectReason(page, "No session on Day 1 matches “zeppelin”.");
+
+			await main(page)
+				.getByRole("button", { name: "Show all sessions" })
+				.click();
+			await expect(search(page)).toHaveValue("");
+			await expect(lit(page).locator(".cover:focus")).toHaveCount(1);
+			await expect(main(page).getByText(/^No session on Day/)).toHaveCount(0);
+		});
+
+		test("when the filters hide the matches", async ({ page }) => {
+			await open(page, "?view=plan");
+			await search(page).fill("opening ceremony");
+			await expectReason(page, "1 match is hidden by your filters.");
+
+			await main(page).getByRole("button", { name: "Show them" }).click();
+			await expect(lit(page)).toHaveCount(1);
+			await expect(lit(page).locator(".cover")).toBeFocused();
+			await expect(lit(page)).toContainText("40C3: Opening Ceremony");
+		});
+
+		test("when only a field that is not searched matches", async ({ page }) => {
+			await open(page, "?view=plan");
+			await search(page).fill("not recorded");
+			await expectReason(
+				page,
+				"Nothing in the fields you search, but 24 sessions match in another field.",
+			);
+
+			await main(page)
+				.getByRole("button", { name: "Search every field" })
+				.click();
+			await expect(lit(page).first()).toBeVisible();
+		});
+
+		test("when the matches are in other rooms", async ({ page }) => {
+			const reason = "None of the sessions that match is in the main halls.";
+			await open(page, "?view=plan");
+			await page.getByRole("checkbox", { name: /^Official/ }).uncheck();
+			await expectReason(page, reason);
+			await page.getByRole("checkbox", { name: /^Official/ }).check();
+			await expect(main(page).getByText(reason)).toHaveCount(0);
+
+			await search(page).fill("Hacking LLMs for Feminism");
+			await expectReason(page, reason);
+			await main(page).getByRole("button", { name: "Show the list" }).click();
+			await expect(viewButton(page, "List")).toHaveAttribute(
+				"aria-pressed",
+				"true",
+			);
+			await expect(titles(page)).toHaveText(["Hacking LLMs for Feminism"]);
+			await expect(titles(page)).toBeFocused();
+		});
+
+		test("when nothing saved is in the grid", async ({ page }) => {
+			await open(page);
+			await page
+				.getByRole("button", { name: /^Save: Frikadellendiplom/ })
+				.click();
+			await viewButton(page, "Fahrplan").click();
+			await page.getByRole("button", { name: "Saved 1" }).click();
+			await expectReason(
+				page,
+				"None of the sessions that match is in the main halls.",
+			);
+
+			await main(page).getByRole("button", { name: "Show the list" }).click();
+			await page
+				.getByRole("button", { name: /^Save: Frikadellendiplom/ })
+				.click();
+			await viewButton(page, "Fahrplan").click();
+			await expectReason(page, "You have not saved any sessions on Day 1 yet.");
+		});
+	});
+
 	test("in Saved outlines every session that is not saved", async ({
 		page,
 	}) => {

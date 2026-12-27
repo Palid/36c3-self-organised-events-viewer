@@ -23,6 +23,7 @@ import {
 	groupForList,
 	groupForTable,
 	nextSort,
+	passesFilters,
 	type QueryResult,
 	runQuery,
 	type Sort,
@@ -156,6 +157,12 @@ export const planRooms: ReadonlySignal<string[]> = computed(() =>
 );
 export const timeline: ReadonlySignal<Timeline> = computed(() =>
 	layoutTimeline(daySessions.value, planRooms.value),
+);
+// While browsing, the query also leaves out finished sessions. No filter excludes those, so the grid counts them as matches.
+export const gridMatches: ReadonlySignal<Session[]> = computed(() =>
+	looking.value
+		? query.value.visible
+		: daySessions.value.filter((s) => passesFilters(s, activeFilters.value)),
 );
 export const planCardGroups: ReadonlySignal<Group[]> = computed(() =>
 	groupForTable(

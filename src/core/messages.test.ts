@@ -30,6 +30,7 @@ const nothingVisible: EmptyInput = {
 	hiddenByFilters: 0,
 	foundElsewhere: 0,
 	gridHeight: 0,
+	gridMatches: 0,
 	cardGroups: null,
 	roomsChosen: false,
 	otherDay: 3,
@@ -70,9 +71,35 @@ describe("emptyState", () => {
 		expect(empty({ gridHeight: 100 })).not.toBeNull();
 	});
 
-	it("says nothing while the grid has a height", () => {
-		expect(empty({ grid: true, gridHeight: 1 })).toBeNull();
-		expect(empty({ grid: true, visible: 5 })).not.toBeNull();
+	it("says nothing while a block in the grid matches", () => {
+		const grid = { grid: true, gridHeight: 100 };
+		expect(empty({ ...grid, gridMatches: 1 })).toBeNull();
+		expect(empty({ ...grid, gridMatches: 1, visible: 5 })).toBeNull();
+		expect(empty({ ...grid, visible: 5 })).not.toBeNull();
+	});
+
+	it("explains a grid without any match like the list", () => {
+		const grid = { grid: true, gridHeight: 100 };
+		expect(empty({ ...grid, visible: 1, savedOnly: true })).toEqual(
+			noMatchInMainHalls,
+		);
+		expect(empty({ ...grid, hiddenByFilters: 1 })?.fix).toBe("widen-filters");
+		expect(empty({ ...grid, foundElsewhere: 1 })?.fix).toBe(
+			"search-every-field",
+		);
+		expect(empty({ ...grid, text: "owl" })?.text).toBe(
+			"No session on Day 2 matches “owl”.",
+		);
+		expect(empty({ ...grid, savedOnly: true })?.text).toBe(
+			"You have not saved any sessions on Day 2 yet.",
+		);
+		expect(empty(grid)).toEqual(hidesEverything);
+	});
+
+	it("does not offer finished sessions above a grid that shows them", () => {
+		expect(empty({ grid: true, gridHeight: 100, phase: "over" })).toEqual(
+			hidesEverything,
+		);
 	});
 
 	it("offers another day first when the day has no sessions", () => {

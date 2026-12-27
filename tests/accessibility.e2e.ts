@@ -486,6 +486,14 @@ for (const theme of THEMES) {
 			await expectAccessible(page, { notModal: ["Fields"] });
 		});
 
+		test("Fahrplan without a match in the main halls", async ({ page }) => {
+			await openSample(page, { theme, view: "plan", q: "Vegan Chaos" });
+			await expect(
+				page.getByText("None of the sessions that match is in the main halls."),
+			).toBeVisible();
+			await expectAccessible(page);
+		});
+
 		test("saved sessions while none is saved", async ({ page }) => {
 			await openSample(page, { theme });
 			await page.getByRole("button", { name: "Saved 0" }).click();
@@ -755,6 +763,20 @@ test.describe("wide screen", () => {
 			await expect(current).toHaveCount(1);
 		});
 	}
+
+	test("a status tells why no block in the Fahrplan matches", async ({
+		page,
+	}) => {
+		await openSample(page, { view: "plan" });
+		await page
+			.getByRole("searchbox", { name: "Search sessions" })
+			.fill("no such session");
+		await expect(
+			page
+				.getByRole("status")
+				.filter({ hasText: "No session on Day 1 matches “no such session”." }),
+		).toHaveCount(1);
+	});
 
 	test("Fahrplan says which sessions are finished or do not match", async ({
 		page,
