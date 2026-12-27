@@ -129,6 +129,11 @@
 	margin-top: -8px;
 }
 
+.phone-list__star .star-button:hover,
+.phone-plan__star .star-button:hover {
+	background: transparent;
+}
+
 .phone-list__more {
 	display: flex;
 	align-items: center;
@@ -253,6 +258,11 @@
 
 .phone-plan__star {
 	margin: -8px 0 -14px;
+}
+
+.phone-plan__star svg {
+	width: 22px;
+	height: 22px;
 }
 
 .phone-plan__people,
