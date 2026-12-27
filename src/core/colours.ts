@@ -15,6 +15,8 @@ export const TRACK_CLASS: Record<string, string> = {
 	hardware: "track-hardware",
 	science: "track-science",
 	entertainment: "track-entertainment",
+	"dj-set": "track-dj",
+	live: "track-live",
 };
 
 export const trackClass = (slug: string): string =>

@@ -652,6 +652,35 @@ for (const theme of THEMES) {
 		});
 	});
 
+	test.describe(`${theme} theme, music`, () => {
+		for (const [slug, name] of [
+			["dj-set", "DJ-Set"],
+			["live", "live!"],
+		] as const) {
+			test(`in the colour of the track ${name}`, async ({ page }) => {
+				const music = sample.sessions.map((s) =>
+					s.title.startsWith(TALK) ? { ...s, track: name, trackSlug: slug } : s,
+				);
+				await page.emulateMedia({ colorScheme: theme });
+				await fixClock(page, NOON);
+				await mockSessions(page, {
+					...sample,
+					tracks: [...sample.tracks, { slug, name }],
+					sessions: music,
+				});
+				await openApp(page, `?view=plan&s=${idOf(TALK)}`);
+				await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+				await expect(
+					page.getByRole("link", { name: /^Open on the hub/ }).last(),
+				).toBeVisible();
+				await expect(page.locator(".plane").last()).toHaveClass(
+					slug === "live" ? /\btrack-live\b/ : /\btrack-dj\b/,
+				);
+				await expectAccessible(page);
+			});
+		}
+	});
+
 	test.describe(`${theme} theme, open session`, () => {
 		for (const type of TYPES) {
 			test(`in the colour of the type ${type}`, async ({ page }) => {

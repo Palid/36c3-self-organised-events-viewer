@@ -799,6 +799,8 @@ test.describe("tokens", () => {
 		"--track-hardware": "#f28931",
 		"--track-science": "#13aea3",
 		"--track-entertainment": "#b78fbf",
+		"--track-dj": "#cfe04f",
+		"--track-live": "#5cc8e8",
 	};
 	const SIDEBAR = {
 		"--ink": DARK.ink,

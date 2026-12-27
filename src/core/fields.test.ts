@@ -329,7 +329,7 @@ describe("option order and swatches", () => {
 		expect(swatch?.("Art, Culture and Beauty", context)).toBe("track-art");
 		expect(swatch?.("Unknown", context)).toBe("");
 		expect(
-			swatch?.("DJ Set", { tracks: [{ slug: "dj-set", name: "DJ Set" }] }),
+			swatch?.("Poetry", { tracks: [{ slug: "poetry", name: "Poetry" }] }),
 		).toBe("");
 		expect(
 			swatch?.("Building", {

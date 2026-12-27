@@ -41,3 +41,11 @@
 .track-entertainment {
 	--c: var(--track-entertainment);
 }
+
+.track-dj {
+	--c: var(--track-dj);
+}
+
+.track-live {
+	--c: var(--track-live);
+}

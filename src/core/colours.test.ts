@@ -21,11 +21,20 @@ describe("colourClass", () => {
 		expect(colourClass(make({ type: "sos" }), true)).toBe("type-sos");
 		expect(colourClass(make({ type: "other" }), true)).toBe("type-other");
 		expect(
-			colourClass(make({ type: "assembly", trackSlug: "dj-set" }), true),
+			colourClass(make({ type: "assembly", trackSlug: "poetry" }), true),
 		).toBe("type-assembly");
 		expect(
 			colourClass(make({ type: "sos", trackSlug: "constructor" }), true),
 		).toBe("type-sos");
+	});
+
+	it("gives DJ sets and live music colours of their own", () => {
+		const music = (trackSlug: string) =>
+			colourClass(make({ type: "official", trackSlug }), true);
+		expect(music("dj-set")).toBe("track-dj");
+		expect(music("live")).toBe("track-live");
+		const classes = Object.values(TRACK_CLASS);
+		expect(new Set(classes).size).toBe(classes.length);
 	});
 
 	it("gives each designed track its own colour", () => {

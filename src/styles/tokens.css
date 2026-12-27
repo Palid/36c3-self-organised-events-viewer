@@ -51,6 +51,8 @@
 	--track-hardware: #f28931; /* chosen for this design, not checked against the official Fahrplan */
 	--track-science: #13aea3; /* same */
 	--track-entertainment: #b78fbf; /* same */
+	--track-dj: #cfe04f; /* DJ sets */
+	--track-live: #5cc8e8; /* live music */
 
 	/* type sizes */
 	--size-view-heading: 3rem; /* "On now", "12:30" on desktop; 2.625rem on the phone */
