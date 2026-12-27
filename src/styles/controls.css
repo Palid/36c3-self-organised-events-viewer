@@ -21,7 +21,7 @@ button {
 	height: 56px;
 	background: var(--button);
 	color: var(--button-ink);
-	font-size: 18px;
+	font-size: 1.125rem;
 	font-weight: 700;
 	text-decoration: none;
 }

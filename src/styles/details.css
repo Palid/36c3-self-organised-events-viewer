@@ -48,30 +48,30 @@
 	overflow-wrap: anywhere;
 	text-wrap: balance;
 	/* Keeps the character in view when the title takes the focus. */
-	scroll-margin-top: 162px;
+	scroll-margin-top: calc(140px + 1.4rem);
 }
 
 .details-body__title.is-long {
-	font-size: 36px;
+	font-size: 2.25rem;
 }
 
 .details-body__subtitle {
 	margin: 10px 0 0;
-	font-size: 19px;
+	font-size: 1.1875rem;
 	line-height: 1.35;
 	overflow-wrap: anywhere;
 }
 
 .details-body__when-where {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
 	gap: 16px;
 	margin-top: 22px;
 }
 
 .details-body__time,
 .details-body__room {
-	font-size: 21px;
+	font-size: 1.3125rem;
 	font-weight: 700;
 	line-height: 1.25;
 }
@@ -95,7 +95,7 @@
 
 .details-body__description {
 	margin: 22px 0 0;
-	font-size: 18px;
+	font-size: 1.125rem;
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 	text-wrap: pretty;
@@ -104,7 +104,7 @@
 
 .details-body__facts {
 	display: grid;
-	grid-template-columns: 92px minmax(0, 1fr);
+	grid-template-columns: 5.75rem minmax(0, 1fr);
 	gap: 6px 10px;
 	margin: 20px 0 0;
 	line-height: 1.35;
@@ -128,7 +128,7 @@
 	margin: 26px 0 0;
 	padding-bottom: 6px;
 	border-bottom: 2px solid currentColor;
-	font-size: 16px;
+	font-size: 1rem;
 	font-weight: 700;
 }
 
@@ -143,7 +143,7 @@
 }
 
 .details-body__next {
-	grid-template-columns: 58px minmax(0, 1fr);
+	grid-template-columns: 3.625rem minmax(0, 1fr);
 }
 
 .details-body__row-time {

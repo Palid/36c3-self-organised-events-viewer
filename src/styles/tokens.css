@@ -53,11 +53,11 @@
 	--track-entertainment: #b78fbf; /* same */
 
 	/* type sizes */
-	--size-view-heading: 48px; /* "On now", "12:30" on desktop; 42px on the phone */
-	--size-session-title-large: 46px; /* details panel; 36px when the title is longer than 60 characters */
-	--size-card-title: 18px;
-	--size-text: 16px;
-	--size-table: 15px; /* the smallest text in the design is 14px */
+	--size-view-heading: 3rem; /* "On now", "12:30" on desktop; 2.625rem on the phone */
+	--size-session-title-large: 2.875rem; /* details panel; 2.25rem when the title is longer than 60 characters */
+	--size-card-title: 1.125rem;
+	--size-text: 100%; /* the visitor's own text size, 16px unless they changed it */
+	--size-table: 0.9375rem; /* the smallest text in the design is 0.875rem */
 
 	--control: 44px; /* least touch target on the phone */
 }

@@ -20,13 +20,13 @@
 
 .list-view__note {
 	color: var(--muted);
-	font-size: 17px;
+	font-size: 1.0625rem;
 }
 
 .list-view__row {
 	position: relative;
 	display: grid;
-	grid-template-columns: 36px minmax(0, 1fr) 184px 44px 40px;
+	grid-template-columns: 36px minmax(0, 1fr) 11.5rem 44px 40px;
 	column-gap: 14px;
 	align-items: center;
 	padding: 13px 10px 13px 28px;
@@ -36,7 +36,7 @@
 /* Keeps a focused control clear of the sticky heading. */
 .list-view__row :where(button, a),
 .list-view__more {
-	scroll-margin-top: 84px;
+	scroll-margin-top: calc(36px + var(--size-view-heading));
 }
 
 .list-view__main,
@@ -133,13 +133,16 @@
 		display: flex;
 		grid-row: 2;
 		grid-column: 2;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 16px;
+		gap: 3px 16px;
 		margin-top: 3px;
 	}
 
+	/* With large text the time moves to its own line before the room shrinks to a few letters. */
 	.list-view__room {
-		flex: 0 1 auto;
+		flex: 9999 1 4rem;
+		max-width: max-content;
 	}
 
 	.list-view__when {
