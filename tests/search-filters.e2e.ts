@@ -174,6 +174,11 @@ const BROWSING = [
 	"Radio night",
 	"Night puzzle",
 ];
+const FINISHED_OFFICIAL = [
+	"Opening Ceremony",
+	"Firmware archaeology",
+	"Mesh networks",
+];
 const GERMAN_ONLY = "Löten für Anfänger";
 
 const SEARCH_FIELDS = [
@@ -516,6 +521,33 @@ test.describe("desktop", () => {
 
 			await expect(titles(page)).toHaveCount(11);
 		});
+
+		for (const view of ["List", "Table"]) {
+			test(`offers the finished sessions when only they match in the ${view}`, async ({
+				page,
+			}) => {
+				await fixClock(page, "2026-12-27T17:00:00+01:00");
+				await open(page);
+				await button(page, view).click();
+				const type = sidebar(page).getByRole("group", { name: "Type" });
+				for (const name of ["Assembly", "Self-organized", "Other"]) {
+					await option(type, name).uncheck();
+				}
+
+				await message(page, "Every session that matches has finished.");
+				await button(page, "Show finished sessions").click();
+
+				for (const title of FINISHED_OFFICIAL) {
+					await expect(
+						page.getByRole("main").getByText(title, { exact: true }).first(),
+					).toBeVisible();
+				}
+				for (const name of ["Assembly", "Self-organized", "Other"]) {
+					await expect(option(type, name)).not.toBeChecked();
+				}
+				await expect(option(type, "Official")).toBeChecked();
+			});
+		}
 
 		test("offers the main halls when the chosen rooms are empty", async ({
 			page,
@@ -1016,6 +1048,29 @@ test.describe("phone", () => {
 		await button(page, "Show all sessions").click();
 		await expect(searchBox(page)).toHaveValue("");
 		await expect(titles(page)).toHaveCount(BROWSING.length + 1);
+	});
+
+	test("offers the finished sessions when only they match", async ({
+		page,
+	}) => {
+		await fixClock(page, "2026-12-27T17:00:00+01:00");
+		await open(page);
+		const others = ["Assembly", "Self-organized", "Other"];
+		const type = sheet(page).getByRole("group", { name: "Type" });
+		await openSheet(page);
+		for (const name of others) await option(type, name).uncheck();
+		await page.keyboard.press("Escape");
+		await expect(sheet(page)).toBeHidden();
+
+		await message(page, "Every session that matches has finished.");
+		await button(page, "Show finished sessions").click();
+
+		await expect(titles(page)).toHaveText(FINISHED_OFFICIAL);
+		await openSheet(page);
+		for (const name of others) {
+			await expect(option(type, name)).not.toBeChecked();
+		}
+		await expect(option(type, "Official")).toBeChecked();
 	});
 
 	test("counts the sessions on the button that closes the filters", async ({

@@ -121,6 +121,12 @@ export const emptyState = (input: EmptyInput): EmptyState | null => {
 			action: "Show finished sessions",
 			fix: "show-finished",
 		};
+	if (input.listAddsFinished)
+		return nothing(
+			"Every session that matches has finished.",
+			"Show finished sessions",
+			"show-finished",
+		);
 	return nothing(
 		"Your filters hide every session.",
 		"Show all sessions",

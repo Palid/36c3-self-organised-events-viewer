@@ -993,6 +993,15 @@ describe("showing the list instead of the Fahrplan", () => {
 		expect(shown()).toEqual(["list", false, ["next"]]);
 	});
 
+	test("adds them when the filters hide the rest, but not for a search, which shows them anyway", () => {
+		load([lounge, make("next", { type: "sos", start: at("13:00") })]);
+		store.toggleType("sos");
+		expect(store.listAddsFinished.value).toBe(true);
+		store.setSearch("lounge");
+		expect(store.listAddsFinished.value).toBe(false);
+		expect(ids(visible())).toEqual(["lounge"]);
+	});
+
 	test("changes no filter when nothing matches", () => {
 		load([{ ...lounge, languages: ["de"] }]);
 		expect(store.listAddsFinished.value).toBe(false);

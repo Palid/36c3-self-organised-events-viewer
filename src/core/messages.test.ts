@@ -226,6 +226,29 @@ describe("emptyState", () => {
 		);
 		expect(empty({ phase: "ahead" })).toEqual(hidesEverything);
 	});
+
+	it("offers finished sessions when no other session passes the filters", () => {
+		const finished = { listAddsFinished: true };
+		const expected = nothing(
+			"Every session that matches has finished.",
+			"Show finished sessions",
+			"show-finished",
+		);
+		expect(empty(finished)).toEqual(expected);
+		expect(empty({ ...finished, cardGroups: 0, gridHeight: 100 })).toEqual(
+			expected,
+		);
+		expect(empty({ ...finished, phase: "over" })?.head).toBe("Day 2 is over");
+		expect(empty({ showFinished: true })).toEqual(hidesEverything);
+	});
+
+	it("does not deny a finished match of a search", () => {
+		const search = { text: "owl" };
+		expect(empty({ ...search, visible: 1 })).toBeNull();
+		expect(empty({ ...search, hiddenByFilters: 1 })?.text).toBe(
+			"1 match is hidden by your filters.",
+		);
+	});
 });
 
 describe("hiddenNotice", () => {
