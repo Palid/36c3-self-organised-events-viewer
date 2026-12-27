@@ -20,16 +20,52 @@
 	padding: 0 3px;
 }
 
+/*
+ * The heading holds the name twice: in large type from its title, and as text on two smaller lines.
+ * The large one shares the first row with the text only if it fits; otherwise it drops to a second row, which is cut off.
+ */
 .plan-grid__name {
 	display: flex;
-	align-items: center;
+	flex-wrap: wrap;
+	align-content: flex-start;
 	height: var(--names-height);
 	margin: 0;
 	border-bottom: 3px solid var(--ink);
+	overflow: clip;
 	font-size: 2rem;
 }
 
-.plan-grid__name span,
+.plan-grid__name::before {
+	content: "";
+	height: 100%;
+}
+
+.plan-grid__name::after {
+	content: attr(title);
+	/* biome-ignore lint/suspicious/noDuplicateProperties: older browsers do not know the second form, which screen readers skip */
+	content: attr(title) / "";
+	display: flex;
+	flex: 9999 0 auto;
+	align-items: center;
+	height: 100%;
+	white-space: nowrap;
+}
+
+.plan-grid__name span {
+	flex: 1 1 0;
+	align-self: center;
+	min-width: 0;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	font-family: var(--font-text);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
 .plan-block__when,
 .plan-block__speakers,
 .plan-block__track {
