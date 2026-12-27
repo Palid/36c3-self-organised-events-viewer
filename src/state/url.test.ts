@@ -6,6 +6,7 @@ import {
 	formatUrl,
 	linkStep,
 	nextStep,
+	overlayToClose,
 	parseUrl,
 } from "./url";
 
@@ -160,5 +161,34 @@ describe("nextStep", () => {
 		const shared = { layer: null, session: "a" };
 		expect(nextStep(shared, { ...nothing, session: "a" })).toBe("replace");
 		expect(nextStep(shared, nothing)).toBe("replace");
+	});
+});
+
+describe("overlayToClose", () => {
+	const none = { fieldsPanel: false, skipped: false };
+
+	it("is what lies open above the filters or a session", () => {
+		for (const layer of ["filters", "details"] as const) {
+			expect(overlayToClose(layer, { ...none, fieldsPanel: true })).toBe(
+				"fieldsPanel",
+			);
+			expect(overlayToClose(layer, { ...none, skipped: true })).toBe("skipped");
+		}
+	});
+
+	it("is the list of skipped entries first, because it opens on top", () => {
+		expect(
+			overlayToClose("filters", { fieldsPanel: true, skipped: true }),
+		).toBe("skipped");
+	});
+
+	it("is nothing when the layer itself is on top", () => {
+		expect(overlayToClose("filters", none)).toBeNull();
+	});
+
+	it("is nothing when the entry was not added for a layer", () => {
+		expect(
+			overlayToClose(null, { fieldsPanel: true, skipped: true }),
+		).toBeNull();
 	});
 });

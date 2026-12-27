@@ -2,10 +2,13 @@ import { batch, effect, signal, untracked } from "@preact/signals";
 import { currentDay } from "../core/days";
 import { refreshData } from "../data/loader";
 import {
+	closeFieldsPanel,
 	closeFilters,
 	closeSession,
+	closeSkipped,
 	dataStatus,
 	day,
+	fieldsPanelOpen,
 	filtersOpen,
 	now,
 	openFilters,
@@ -16,6 +19,7 @@ import {
 	selectedId,
 	setSearch,
 	setView,
+	skippedOpen,
 	view,
 } from "./store";
 import {
@@ -25,6 +29,7 @@ import {
 	type Layer,
 	linkStep,
 	nextStep,
+	overlayToClose,
 	parseUrl,
 } from "./url";
 
@@ -35,7 +40,8 @@ export function startHistory(page: Page = window): void {
 	// Sessions that are there before the loader starts do not come from the stored copy.
 	const fresh = signal(schedule.value !== null);
 	let settled = false;
-	let goingBack = false;
+	let travelling = false;
+	let lastLayer: Layer | null = null;
 	let linkedId: string | null = null;
 	let leftOutDay: number | null = null;
 
@@ -117,15 +123,27 @@ export function startHistory(page: Page = window): void {
 			{ layer: layer(), session: parseUrl(location.search).session },
 			{ filters: filtersOpen.value, session },
 		);
-		if (goingBack) return;
+		if (travelling) return;
 		if (step === "back") {
-			goingBack = true;
+			travelling = true;
 			history.back();
+			return;
 		} else if (step !== "replace") {
 			history.pushState({ sessions: step }, "", search);
 		} else if (search !== location.search) {
 			history.replaceState(history.state, "", search);
 		}
+		lastLayer = layer();
+	};
+
+	const closeOverlay = () => {
+		const overlay = overlayToClose(lastLayer, {
+			fieldsPanel: fieldsPanelOpen.value,
+			skipped: skippedOpen.value,
+		});
+		if (overlay === "fieldsPanel") closeFieldsPanel();
+		if (overlay === "skipped") closeSkipped();
+		return overlay !== null;
 	};
 
 	batch(read);
@@ -146,9 +164,17 @@ export function startHistory(page: Page = window): void {
 		write();
 	});
 	page.addEventListener("popstate", () => {
-		// After closing through the interface, the entry below takes over what changed meanwhile, such as another day.
-		if (goingBack) goingBack = false;
-		else batch(read);
+		if (travelling) {
+			// After closing through the interface, the entry below takes over what changed meanwhile, such as another day.
+			travelling = false;
+		} else if (closeOverlay()) {
+			// The layer below keeps its entry. Browsers skip entries that a page adds without a tap or a key press, so a new one would make the next Back leave the app.
+			travelling = true;
+			history.forward();
+			return;
+		} else {
+			batch(read);
+		}
 		write();
 	});
 }

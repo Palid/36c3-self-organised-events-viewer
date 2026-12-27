@@ -65,3 +65,12 @@ export function nextStep(
 	if (open.session !== null && entry.session === null) return "details";
 	return "replace";
 }
+
+export function overlayToClose(
+	leftLayer: Layer | null,
+	open: { fieldsPanel: boolean; skipped: boolean },
+): "fieldsPanel" | "skipped" | null {
+	if (leftLayer === null) return null;
+	if (open.skipped) return "skipped";
+	return open.fieldsPanel ? "fieldsPanel" : null;
+}
