@@ -1,0 +1,480 @@
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	jest,
+	type Mock,
+	spyOn,
+} from "bun:test";
+import type { DataProblem, Payload } from "../core/types";
+import { reviveSchedule } from "../core/wire";
+import sample from "../fixtures/sample-payload.json" with { type: "json" };
+import { dataStatus, schedule } from "../state/store";
+
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+const START = new Date("2026-12-27T11:05:00Z");
+
+const payload = sample as Payload;
+const partial: Payload = {
+	...payload,
+	skipped: [{ label: "Broken entry", reason: "no start time" }],
+};
+
+type Reply = () => Response | Promise<Response>;
+
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+const good =
+	(
+		etag: string,
+		{ data = payload, age = 0 }: { data?: Payload; age?: number } = {},
+	): Reply =>
+	() =>
+		new Response(JSON.stringify(data), {
+			headers: { etag, "x-generated-at": ago(age).toISOString() },
+		});
+const offline: Reply = () => Promise.reject(new TypeError("Failed to fetch"));
+const challenge: Reply = () =>
+	new Response("<html>", {
+		status: 429,
+		headers: { "x-vercel-mitigated": "challenge" },
+	});
+const broken: Reply = () =>
+	new Response('{"error":"upstream"}', { status: 502 });
+const invalid: Reply = () => new Response('{"version":1}');
+
+const PROBLEMS: [string, Reply, DataProblem][] = [
+	["the network is gone", offline, "offline"],
+	[
+		"the connection drops halfway",
+		() =>
+			new Response(
+				new ReadableStream({
+					start: (controller) => controller.error(new TypeError("dropped")),
+				}),
+			),
+		"offline",
+	],
+	["the firewall answers 429", challenge, "challenged"],
+	[
+		"a 429 has no firewall header",
+		() => new Response("", { status: 429 }),
+		"challenged",
+	],
+	[
+		"the firewall answers with another status",
+		() =>
+			new Response("{}", {
+				status: 403,
+				headers: { "x-vercel-mitigated": "deny" },
+			}),
+		"challenged",
+	],
+	["a page comes back", () => new Response("<html>"), "challenged"],
+	["the server has no data", broken, "failed"],
+	["the JSON is something else", invalid, "invalid"],
+];
+
+let loader: typeof import("./loader");
+let copies = 0;
+let fetching: Mock<(...args: unknown[]) => Promise<Response>>;
+let reply: Reply;
+let page: EventTarget & { visibilityState: string };
+let device: EventTarget;
+let stored: Map<string, Response>;
+let session: Map<string, string>;
+let reload: Mock<() => void>;
+let restore: (() => void)[];
+
+const replace = (name: string, value: unknown) => {
+	const before = Object.getOwnPropertyDescriptor(globalThis, name);
+	Object.defineProperty(globalThis, name, {
+		value,
+		configurable: true,
+		writable: true,
+	});
+	restore.push(() => {
+		if (before) Object.defineProperty(globalThis, name, before);
+		else Reflect.deleteProperty(globalThis, name);
+	});
+};
+
+const settle = async () => {
+	for (let i = 0; i < 100; i++) await Promise.resolve();
+};
+const pass = async (ms: number) => {
+	jest.advanceTimersByTime(ms);
+	await settle();
+};
+const start = async (first: Reply) => {
+	reply = first;
+	loader.startData();
+	await settle();
+};
+const refresh = async (next: Reply) => {
+	reply = next;
+	const done = loader.refreshData();
+	await settle();
+	return done;
+};
+const show = async (visibilityState: string) => {
+	page.visibilityState = visibilityState;
+	page.dispatchEvent(new Event("visibilitychange"));
+	await settle();
+};
+const keepCopy = (etag: string, age: number) => {
+	stored.set("/api/sessions", good(etag, { age })() as Response);
+};
+const keptEtag = () => stored.get("/api/sessions")?.headers.get("etag");
+
+beforeEach(async () => {
+	restore = [];
+	jest.useFakeTimers({ now: START });
+	schedule.value = null;
+	dataStatus.value = { phase: "loading", dataAt: null, problem: null };
+
+	stored = new Map();
+	replace("caches", {
+		open: async () => ({
+			put: async (key: string, response: Response) => {
+				stored.set(key, response);
+			},
+			match: async (key: string) => stored.get(key)?.clone(),
+		}),
+	});
+	session = new Map();
+	replace("sessionStorage", {
+		getItem: (key: string) => session.get(key) ?? null,
+		setItem: (key: string, value: string) => session.set(key, value),
+	});
+	page = Object.assign(new EventTarget(), { visibilityState: "visible" });
+	replace("document", page);
+	device = new EventTarget();
+	replace("window", device);
+	reload = jest.fn();
+	replace("location", { reload });
+	fetching = spyOn(globalThis, "fetch").mockImplementation((async () =>
+		reply()) as never) as never;
+
+	// The loader remembers what it applied, so every test gets a new one.
+	loader = await import(`./loader?copy=${copies++}`);
+});
+
+afterEach(() => {
+	fetching.mockRestore();
+	jest.useRealTimers();
+	for (const undo of restore) undo();
+});
+
+describe("startData", () => {
+	it("loads the sessions on the first visit and keeps a copy", async () => {
+		await start(good('"a"'));
+		expect(fetching.mock.calls).toEqual([
+			["/api/sessions", { cache: "no-cache" }],
+		]);
+		expect(schedule.value).toEqual(reviveSchedule(payload));
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: START,
+			problem: null,
+		});
+		expect(keptEtag()).toBe('"a"');
+		expect(await stored.get("/api/sessions")?.json()).toEqual(sample);
+		expect(stored.get("/api/sessions")?.headers.get("x-generated-at")).toBe(
+			START.toISOString(),
+		);
+	});
+
+	it("shows the last good copy before the answer arrives", async () => {
+		keepCopy('"a"', 30 * MINUTE);
+		await start(() => new Promise(() => {}));
+		expect(schedule.value).toEqual(reviveSchedule(payload));
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: ago(30 * MINUTE),
+			problem: null,
+		});
+		expect(fetching).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not replace the copy when the server has the same data", async () => {
+		keepCopy('"a"', 30 * MINUTE);
+		const copy = stored.get("/api/sessions");
+		const shown: unknown[] = [];
+		const stop = schedule.subscribe((value) => shown.push(value));
+		await start(good('"a"'));
+		stop();
+		expect(shown).toHaveLength(2);
+		expect(stored.get("/api/sessions")).toBe(copy as Response);
+		expect(dataStatus.value.dataAt).toEqual(START);
+	});
+
+	it("loads the sessions when storage is unavailable", async () => {
+		replace("caches", undefined);
+		await start(good('"a"'));
+		expect(schedule.value).not.toBeNull();
+		expect(dataStatus.value.phase).toBe("ready");
+	});
+});
+
+describe("an answer", () => {
+	it("with unreadable entries is shown and kept", async () => {
+		await start(good('"a"', { data: partial }));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value.problem).toBeNull();
+		expect(keptEtag()).toBe('"a"');
+	});
+
+	it("with new data replaces the old", async () => {
+		await start(good('"a"'));
+		await refresh(good('"b"', { data: partial }));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(keptEtag()).toBe('"b"');
+	});
+
+	it("with the same data changes only its time", async () => {
+		await start(good('"a"'));
+		const before = schedule.value;
+		await pass(MINUTE);
+		await refresh(good('"a"'));
+		expect(schedule.value).toBe(before);
+		expect(dataStatus.value.dataAt).toEqual(new Date(Date.now()));
+	});
+
+	it("without an etag is always applied", async () => {
+		const plain =
+			(data: Payload): Reply =>
+			() =>
+				new Response(JSON.stringify(data));
+		await start(plain(payload));
+		expect(schedule.value?.skipped).toEqual([]);
+		await refresh(plain(partial));
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(keptEtag()).toBe("");
+	});
+
+	it.each([
+		["no time", {}],
+		["an unreadable time", { "x-generated-at": "soon" }],
+	])("with %s counts as made now", async (_, headers) => {
+		await start(() => new Response(JSON.stringify(payload), { headers }));
+		expect(dataStatus.value.dataAt).toEqual(START);
+	});
+});
+
+describe("a problem", () => {
+	it.each(PROBLEMS)("without data: %s", async (_, answer, problem) => {
+		await start(answer);
+		expect(schedule.value).toBeNull();
+		expect(dataStatus.value).toEqual({
+			phase: "failed",
+			dataAt: null,
+			problem,
+		});
+		expect(stored.size).toBe(0);
+	});
+
+	it.each(PROBLEMS)("keeps good data: %s", async (_, answer, problem) => {
+		await start(good('"a"'));
+		const before = schedule.value;
+		await pass(MINUTE);
+		await refresh(answer);
+		expect(schedule.value).toBe(before);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: START,
+			problem,
+		});
+		expect(keptEtag()).toBe('"a"');
+	});
+
+	it("goes away with the next good answer", async () => {
+		await start(offline);
+		await refresh(good('"a"'));
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: START,
+			problem: null,
+		});
+	});
+});
+
+describe("old data from the server", () => {
+	const old = good('"a"', { age: 10 * MINUTE + 1 });
+
+	it("is accepted up to 10 minutes", async () => {
+		await start(good('"a"', { age: 10 * MINUTE }));
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it("is shown and checked once more after 5 seconds", async () => {
+		await start(old);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: ago(10 * MINUTE + 1),
+			problem: null,
+		});
+		await pass(5 * SECOND - 1);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		reply = good('"b"', { data: partial });
+		await pass(1);
+		expect(fetching).toHaveBeenCalledTimes(2);
+		expect(schedule.value?.skipped).toEqual(partial.skipped);
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it("is a failure when the second answer is old too", async () => {
+		await start(old);
+		await pass(5 * SECOND);
+		expect(dataStatus.value.phase).toBe("ready");
+		expect(dataStatus.value.problem).toBe("failed");
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(2);
+	});
+
+	it("reports what went wrong with the second check", async () => {
+		await start(old);
+		reply = offline;
+		await pass(5 * SECOND);
+		expect(dataStatus.value.problem).toBe("offline");
+		expect(schedule.value).not.toBeNull();
+	});
+});
+
+describe("refreshing", () => {
+	it("never runs twice at once", async () => {
+		let answer = (_: Response) => {};
+		reply = () =>
+			new Promise((resolve) => {
+				answer = resolve;
+			});
+		const first = loader.refreshData();
+		expect(loader.refreshData()).toBe(first);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		answer(good('"a"')() as Response);
+		await settle();
+		await first;
+		await refresh(good('"a"'));
+		expect(fetching).toHaveBeenCalledTimes(2);
+	});
+
+	it("happens every 5 minutes while the page is visible", async () => {
+		await start(good('"a"'));
+		await pass(5 * MINUTE - 1);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		await pass(1);
+		expect(fetching).toHaveBeenCalledTimes(2);
+		await pass(5 * MINUTE);
+		expect(fetching).toHaveBeenCalledTimes(3);
+		await show("hidden");
+		await pass(5 * MINUTE);
+		expect(fetching).toHaveBeenCalledTimes(3);
+	});
+
+	it("happens on return when the last attempt is older than a minute", async () => {
+		await start(good('"a"'));
+		await pass(MINUTE);
+		await show("visible");
+		expect(fetching).toHaveBeenCalledTimes(1);
+		await pass(1);
+		await show("hidden");
+		expect(fetching).toHaveBeenCalledTimes(1);
+		await show("visible");
+		expect(fetching).toHaveBeenCalledTimes(2);
+	});
+
+	it("happens when the connection comes back", async () => {
+		await start(offline);
+		reply = good('"a"');
+		device.dispatchEvent(new Event("online"));
+		await settle();
+		expect(dataStatus.value.problem).toBeNull();
+	});
+});
+
+function refuse(): never {
+	throw new Error("SecurityError");
+}
+const UNUSABLE: [string, Partial<Storage>][] = [
+	["read", { getItem: refuse }],
+	["written", { getItem: () => null, setItem: refuse }],
+];
+
+describe("a challenged page", () => {
+	it("reloads on return when it has no data", async () => {
+		await start(challenge);
+		await show("hidden");
+		expect(reload).not.toHaveBeenCalled();
+		await show("visible");
+		expect(reload).toHaveBeenCalledTimes(1);
+		expect(session.get("sessions-reload-at")).toBe(String(START.getTime()));
+		expect(fetching).toHaveBeenCalledTimes(1);
+	});
+
+	it("reloads on return only when its data is older than 10 minutes", async () => {
+		await start(good('"a"'));
+		await refresh(challenge);
+		page.visibilityState = "hidden";
+		await pass(10 * MINUTE);
+		await show("visible");
+		expect(reload).not.toHaveBeenCalled();
+		expect(fetching).toHaveBeenCalledTimes(3);
+		await pass(1);
+		await show("visible");
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
+
+	it("reloads at most once in 10 minutes, also across page loads", async () => {
+		session.set("sessions-reload-at", String(START.getTime()));
+		await start(challenge);
+		page.visibilityState = "hidden";
+		await pass(10 * MINUTE - 1);
+		await show("visible");
+		expect(reload).not.toHaveBeenCalled();
+		expect(fetching).toHaveBeenCalledTimes(2);
+		await pass(1);
+		await show("visible");
+		await show("visible");
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
+
+	it.each(UNUSABLE)(
+		"never reloads by itself when the last reload cannot be %s",
+		async (_, storage) => {
+			replace("sessionStorage", storage);
+			await start(challenge);
+			await show("visible");
+			expect(reload).not.toHaveBeenCalled();
+		},
+	);
+
+	it("is not reloaded for another problem", async () => {
+		await start(offline);
+		await show("visible");
+		expect(reload).not.toHaveBeenCalled();
+	});
+});
+
+describe("retryData", () => {
+	it("reloads a challenged page every time", async () => {
+		await start(challenge);
+		loader.retryData();
+		loader.retryData();
+		expect(reload).toHaveBeenCalledTimes(2);
+		expect(fetching).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks again after another problem", async () => {
+		await start(offline);
+		reply = good('"a"');
+		loader.retryData();
+		await settle();
+		expect(reload).not.toHaveBeenCalled();
+		expect(dataStatus.value.problem).toBeNull();
+	});
+});
