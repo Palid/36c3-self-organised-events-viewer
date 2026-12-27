@@ -1,3 +1,59 @@
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { openFilters, searchText, setSearch } from "../../state/store";
+import { SearchIcon } from "../shared/icons";
+
 export function PhoneBottomBar() {
-	return null;
+	const bar = useRef<HTMLElement>(null);
+	const [covered, setCovered] = useState(0);
+
+	// The on-screen keyboard shrinks only the visual viewport, so the bar would stay behind it.
+	useLayoutEffect(() => {
+		const viewport = window.visualViewport;
+		const shell = bar.current?.parentElement;
+		if (!viewport || !shell) return;
+		const onResize = () => {
+			const typing = bar.current?.contains(document.activeElement);
+			const visible = viewport.height * viewport.scale;
+			setCovered(
+				typing ? Math.max(0, Math.round(shell.clientHeight - visible)) : 0,
+			);
+		};
+		viewport.addEventListener("resize", onResize);
+		return () => viewport.removeEventListener("resize", onResize);
+	}, []);
+
+	useLayoutEffect(() => {
+		const shell = bar.current?.parentElement;
+		if (covered === 0 || !bar.current || !shell) return;
+		// The browser has moved the page up to show the field, which hides the first results.
+		const bottom = bar.current.offsetTop + bar.current.offsetHeight;
+		window.scrollTo(0, bottom - shell.clientHeight);
+	}, [covered]);
+
+	return (
+		<search
+			ref={bar}
+			class="phone-bottom-bar"
+			style={{ "--covered": `${covered}px` }}
+		>
+			<div class="phone-bottom-bar__search">
+				<SearchIcon />
+				<input
+					type="search"
+					class="phone-bottom-bar__input"
+					aria-label="Search sessions by title, speaker, room or topic"
+					placeholder="Search sessions"
+					value={searchText.value}
+					onInput={(event) => setSearch(event.currentTarget.value)}
+				/>
+			</div>
+			<button
+				type="button"
+				class="phone-bottom-bar__filters button"
+				onClick={openFilters}
+			>
+				Filters
+			</button>
+		</search>
+	);
 }

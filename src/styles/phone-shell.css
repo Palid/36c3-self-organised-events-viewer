@@ -8,7 +8,162 @@
 .phone-shell__list {
 	position: relative;
 	flex: 1;
-	min-height: 0;
-	padding-bottom: 32px;
+	min-height: calc(2 * var(--control));
+	padding: 0 env(safe-area-inset-right) 32px env(safe-area-inset-left);
 	overflow-y: auto;
+}
+
+.phone-header {
+	flex: none;
+	padding: calc(10px + env(safe-area-inset-top))
+		max(12px, env(safe-area-inset-right)) 10px
+		max(12px, env(safe-area-inset-left));
+}
+
+.phone-header__top {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding-left: 4px;
+}
+
+.phone-header__top svg {
+	flex: none;
+}
+
+.phone-header__title {
+	flex: 1;
+	margin: 0;
+	font-size: 38px;
+}
+
+.phone-header__saved {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: var(--control);
+	padding: 0 12px;
+	font-weight: 700;
+}
+
+.phone-header__saved svg {
+	width: 22px;
+	height: 22px;
+}
+
+.phone-header__theme {
+	display: grid;
+	place-items: center;
+	width: var(--control);
+	height: var(--control);
+}
+
+.phone-view-bar {
+	flex: none;
+	display: flex;
+	padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+	border-bottom: 1px solid var(--line);
+}
+
+.phone-view-bar__view {
+	position: relative;
+	z-index: 4;
+	flex: none;
+	margin-left: auto;
+	border-left: 1px solid var(--line);
+}
+
+.phone-view-bar__open {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: var(--control);
+	padding: 0 10px 0 14px;
+	font-weight: 700;
+}
+
+.phone-view-bar__open svg {
+	flex: none;
+}
+
+.phone-view-bar__menu {
+	position: absolute;
+	top: 48px;
+	right: 8px;
+	width: 254px;
+	border: 2px solid var(--ink);
+	background: var(--field);
+}
+
+.phone-view-bar__choice {
+	display: block;
+	width: 100%;
+	min-height: 56px;
+	padding: 6px 16px;
+	line-height: 1.25;
+}
+
+.phone-view-bar__choice[aria-pressed="true"] {
+	--focus: var(--near-black);
+}
+
+.phone-view-bar__label {
+	display: block;
+	font-weight: 700;
+}
+
+.phone-view-bar__note {
+	display: block;
+	color: var(--muted);
+	font-size: 15px;
+}
+
+.phone-view-bar__outside {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+}
+
+/* These buttons touch the edge of the screen or of the menu, so the ring is drawn inside. */
+.phone-view-bar__open:focus-visible,
+.phone-view-bar__choice:focus-visible,
+.phone-view-bar__outside:focus-visible {
+	outline-offset: -3px;
+}
+
+.phone-bottom-bar {
+	flex: none;
+	display: flex;
+	gap: 8px;
+	padding: 10px max(12px, env(safe-area-inset-right))
+		calc(max(22px, env(safe-area-inset-bottom)) + var(--covered))
+		max(12px, env(safe-area-inset-left));
+	border-top: 1px solid var(--line);
+}
+
+.phone-bottom-bar__search {
+	position: relative;
+	flex: 1;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
+
+.phone-bottom-bar__search svg {
+	position: absolute;
+	left: 14px;
+	pointer-events: none;
+}
+
+.phone-bottom-bar__input {
+	width: 100%;
+	height: 50px;
+	padding: 0 8px 0 46px;
+	font-size: 17px;
+}
+
+.phone-bottom-bar__filters {
+	flex: none;
+	min-height: 50px;
+	padding: 0 18px;
 }
