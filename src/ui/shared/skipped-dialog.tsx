@@ -28,7 +28,7 @@ export function SkippedDialog() {
 				<p>{SKIPPED_INTRO}</p>
 				<ul class="skipped-dialog__list">
 					{schedule.value?.skipped.map(({ label, reason }) => (
-						<li class="skipped-dialog__entry">
+						<li key={`${label}: ${reason}`} class="skipped-dialog__entry">
 							{label}: {reason}
 						</li>
 					))}
