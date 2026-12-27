@@ -111,6 +111,7 @@ export interface FieldContext {
 export interface FieldDef {
 	key: string;
 	label: string;
+	noun?: string;
 	cell: (s: Session) => string;
 	values?: (s: Session) => string[];
 	options?: string[];

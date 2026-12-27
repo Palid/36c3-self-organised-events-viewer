@@ -1,4 +1,9 @@
-import { activeFieldState, DEFAULT_FIELDS, emptyToday } from "./fields";
+import {
+	activeFieldState,
+	DEFAULT_FIELDS,
+	emptyToday,
+	fieldNoun,
+} from "./fields";
 import { ALL_TYPES, DEFAULT_FILTERS, inLanguageGroup } from "./query";
 import type {
 	FieldDef,
@@ -31,7 +36,7 @@ export const scopeLabel = (
 	if (searched.length === available.length) return "In all fields";
 	const [only] = searched;
 	return only && searched.length === 1
-		? `In ${only.label.toLowerCase()}`
+		? `In ${fieldNoun(only)}`
 		: `In ${searched.length} fields`;
 };
 

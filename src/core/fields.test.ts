@@ -8,6 +8,7 @@ import {
 	emptyToday,
 	FIELDS,
 	fieldByKey,
+	fieldNoun,
 	searchTextOf,
 	sortValueOf,
 	TABLE_ORDER,
@@ -55,6 +56,25 @@ describe("the list of fields", () => {
 			["interpretations", "Translated into", true],
 			["format", "Format", true],
 			["host", "Hosted by", true],
+		]);
+	});
+
+	it("has a noun for every field", () => {
+		expect(FIELDS.map(fieldNoun)).toEqual([
+			"title",
+			"date",
+			"type",
+			"duration",
+			"room",
+			"subtitle",
+			"description",
+			"language",
+			"speakers",
+			"track",
+			"recording",
+			"translation",
+			"format",
+			"host",
 		]);
 	});
 

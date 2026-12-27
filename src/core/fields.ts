@@ -180,6 +180,7 @@ export const FIELDS: FieldDef[] = [
 	{
 		key: "interpretations",
 		label: "Translated into",
+		noun: "translation",
 		width: 13,
 		minWidth: 150,
 		rank: 12,
@@ -202,6 +203,7 @@ export const FIELDS: FieldDef[] = [
 	{
 		key: "host",
 		label: "Hosted by",
+		noun: "host",
 		width: 15,
 		minWidth: 150,
 		rank: 14,
@@ -216,6 +218,9 @@ export const fieldByKey = (key: string): FieldDef => {
 	if (!field) throw new Error(`Unknown field: ${key}`);
 	return field;
 };
+
+export const fieldNoun = (f: FieldDef): string =>
+	f.noun ?? f.label.toLowerCase();
 
 export const TABLE_ORDER: FieldDef[] = [
 	fieldByKey("date"),

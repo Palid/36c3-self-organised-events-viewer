@@ -64,7 +64,7 @@ describe("scopeLabel", () => {
 	});
 
 	it("names the only searched field in lower case", () => {
-		expect(scopeLabel(["host"], available)).toBe("In hosted by");
+		expect(scopeLabel(["host"], available)).toBe("In host");
 	});
 
 	it("counts only the searched fields that are available", () => {

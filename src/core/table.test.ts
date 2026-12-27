@@ -94,9 +94,7 @@ describe("sorting marks", () => {
 
 	it("names the sorted column", () => {
 		expect(sortNote(up)).toBe("Sorted by room");
-		expect(sortNote({ key: "host", direction: -1 })).toBe(
-			"Sorted by hosted by",
-		);
+		expect(sortNote({ key: "host", direction: -1 })).toBe("Sorted by host");
 	});
 });
 

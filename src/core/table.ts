@@ -1,4 +1,4 @@
-import { fieldByKey, TABLE_ORDER, visibleColumns } from "./fields";
+import { fieldByKey, fieldNoun, TABLE_ORDER, visibleColumns } from "./fields";
 import { BY_TIME, type Sort } from "./query";
 import { statusOf, whenLabel } from "./time";
 import type { FieldDef, Session } from "./types";
@@ -42,7 +42,7 @@ export const sortArrow = (sort: Sort, key: string): string =>
 	ARROWS[ariaSort(sort, key)];
 
 export const sortNote = (sort: Sort): string =>
-	`Sorted by ${fieldByKey(sort.key).label.toLowerCase()}`;
+	`Sorted by ${fieldNoun(fieldByKey(sort.key))}`;
 
 export const startRepeats = (
 	rows: Session[],
