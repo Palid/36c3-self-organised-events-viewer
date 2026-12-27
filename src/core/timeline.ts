@@ -10,7 +10,7 @@ export interface Block {
 	lanes: number;
 }
 
-export interface TimelineRoom {
+interface TimelineRoom {
 	room: string;
 	blocks: Block[];
 }
@@ -23,8 +23,8 @@ export interface Timeline {
 	pxPerMinute: number;
 }
 
-export const PX_PER_MINUTE = 4;
-export const BLOCK_GAP = 4;
+const PX_PER_MINUTE = 4;
+const BLOCK_GAP = 4;
 const HOUR = 3_600_000;
 
 export const timelineRooms = (chosen: string[]): string[] =>

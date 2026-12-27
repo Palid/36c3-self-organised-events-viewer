@@ -1,9 +1,6 @@
 import { statusOf } from "./time";
 import type { Day, Session } from "./types";
 
-export const sessionsOfDay = (sessions: Session[], day: number): Session[] =>
-	sessions.filter((s) => s.day === day);
-
 export const currentDay = (days: Day[], now: Date): number =>
 	(days.find((day) => now < day.end) ?? days.at(-1))?.index ?? 1;
 

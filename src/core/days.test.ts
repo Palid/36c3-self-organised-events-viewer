@@ -5,7 +5,6 @@ import {
 	dayLabels,
 	dayPhase,
 	nearestDayWithSessions,
-	sessionsOfDay,
 } from "./days";
 import type { Day, Payload, Session } from "./types";
 import { reviveSchedule } from "./wire";
@@ -21,14 +20,6 @@ const make = (time: string, minutes: number): Session => ({
 	...first,
 	start: at(time),
 	minutes,
-});
-
-describe("sessionsOfDay", () => {
-	it("keeps the sessions of that day in their order", () => {
-		const list = [on(2), { ...on(1), id: "a" }, { ...on(1), id: "b" }];
-		expect(sessionsOfDay(list, 1).map((s) => s.id)).toEqual(["a", "b"]);
-		expect(sessionsOfDay(list, 3)).toEqual([]);
-	});
 });
 
 describe("currentDay", () => {
