@@ -103,3 +103,8 @@ export type PresentableEvent = {
   data: ExtendedEvent[],
   version: string,
 }
+
+export type SkippedEvent = {
+  label: string,
+  reason: string,
+}

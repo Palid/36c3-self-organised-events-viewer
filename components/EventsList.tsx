@@ -11,6 +11,7 @@ import {
   type ExtendedEvent,
   type Filters,
   type PresentableEvent,
+  type SkippedEvent,
   type Sorting,
   type TAvailableFields,
 } from "../types";
@@ -134,10 +135,12 @@ function getLiveStatus(date: Date, event: ExtendedEvent): LiveStatus {
 
 const EventsList = ({
   schedule,
-  selfOrganizedSchedule
+  selfOrganizedSchedule,
+  skipped
 }: {
   schedule: PresentableEvent,
-  selfOrganizedSchedule: PresentableEvent
+  selfOrganizedSchedule: PresentableEvent,
+  skipped: SkippedEvent[]
 }) => {
   const [filters, setFilters] = useState<Filters>({
     day: foundDay || 0,
@@ -315,8 +318,15 @@ const EventsList = ({
         </Paper>
       </div>
       <p style={{ fontSize: 12, color: '#666' }}>
-        Official: {sessionCounts.official} | Assembly: {sessionCounts.assembly} | SOS: {sessionCounts.sos} | Other: {sessionCounts.other} | Total: {events.length}
+        Official: {sessionCounts.official} | Assembly: {sessionCounts.assembly} | SOS: {sessionCounts.sos} | Other: {sessionCounts.other} | Total: {events.length} | Skipped: {skipped.length}
       </p>
+      {skipped.length > 0 && (
+        <ul style={{ fontSize: 12, color: '#666' }}>
+          {skipped.map(({ label, reason }, index) => (
+            <li key={index}>{label} ({reason})</li>
+          ))}
+        </ul>
+      )}
     </>
   );
 };

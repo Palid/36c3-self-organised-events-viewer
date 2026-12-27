@@ -4,6 +4,7 @@ import {
   type ExtendedEvent,
   type PresentableEvent,
   ScheduleType,
+  type SkippedEvent,
 } from "../types";
 
 import { readFileSync } from "fs";
@@ -20,12 +21,31 @@ type FeedDay = z.infer<
 type Schedules = {
   schedule: PresentableEvent;
   selfOrganizedSchedule: PresentableEvent;
+  skipped: SkippedEvent[];
 };
 
 const emptySchedules = (version: string): Schedules => ({
   schedule: { data: [], version },
   selfOrganizedSchedule: { data: [], version: "unavailable" },
+  skipped: [],
 });
+
+const describeSkipped = (
+  rawEvent: unknown,
+  error: z.ZodError
+): SkippedEvent => {
+  const raw: Record<string, unknown> =
+    typeof rawEvent === "object" && rawEvent !== null ? { ...rawEvent } : {};
+  const label = [raw.title, raw.slug, raw.guid].find(
+    (value): value is string => typeof value === "string" && value !== ""
+  );
+  return {
+    label: label ?? "(untitled)",
+    reason: error.issues
+      .map((issue) => `${issue.path.join(".") || "event"}: ${issue.message}`)
+      .join("; "),
+  };
+};
 
 const formatDuration = (start: string, end: string) => {
   const minutes = Math.round((Date.parse(end) - Date.parse(start)) / 60_000);
@@ -84,12 +104,12 @@ const parseSchedule = (json: unknown): Schedules => {
 
   const { version, conference } = feed.data.schedule;
   const events: ExtendedEvent[] = [];
-  let skipped = 0;
+  const skipped: SkippedEvent[] = [];
 
   for (const rawEvent of feed.data.schedule.events) {
     const event = scheduleFeedEventSchema.safeParse(rawEvent);
     if (!event.success) {
-      skipped++;
+      skipped.push(describeSkipped(rawEvent, event.error));
       continue;
     }
     events.push(
@@ -97,8 +117,8 @@ const parseSchedule = (json: unknown): Schedules => {
     );
   }
 
-  if (skipped > 0) {
-    console.warn(`Skipped ${skipped} malformed schedule events`);
+  if (skipped.length > 0) {
+    console.warn(`Skipped ${skipped.length} malformed schedule events`);
   }
 
   return {
@@ -112,6 +132,7 @@ const parseSchedule = (json: unknown): Schedules => {
       ),
       version,
     },
+    skipped,
   };
 };
 
@@ -141,12 +162,13 @@ async function fetchData(): Promise<Schedules> {
 }
 
 export default async function HomePage() {
-  const { schedule, selfOrganizedSchedule } = await fetchData();
+  const { schedule, selfOrganizedSchedule, skipped } = await fetchData();
   return (
     <Container style={{ paddingTop: 8, maxWidth: "100%" }}>
       <EventsList
         schedule={schedule}
         selfOrganizedSchedule={selfOrganizedSchedule}
+        skipped={skipped}
       />
     </Container>
   );
