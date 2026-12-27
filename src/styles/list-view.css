@@ -108,6 +108,18 @@
 	}
 }
 
+/* The focus ring moves inwards, so that it does not lie on the outline of the open session. */
+@media (forced-colors: active) {
+	.list-view__row.plane {
+		outline: 3px solid Highlight;
+		outline-offset: -3px;
+	}
+
+	.list-view__row.plane .cover:focus-visible::after {
+		outline-offset: -8px;
+	}
+}
+
 .list-view__more {
 	display: flex;
 	align-items: center;

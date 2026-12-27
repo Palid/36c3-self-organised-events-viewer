@@ -280,3 +280,33 @@
 [data-theme="dark"] .plan-block:not(.is-past, .is-dim) .plan-block__track {
 	color: var(--c);
 }
+
+/* Without its fills the grid tells the states apart by border: solid, grey when finished, dashed when outlined. */
+@media (forced-colors: active) {
+	/* The browser would put a plate of the page colour behind the time, which hides it. */
+	.plan-grid__now,
+	.plan-grid__now span {
+		background: CanvasText;
+		color: Canvas;
+		forced-color-adjust: none;
+	}
+
+	.plan-block .plan-block__body {
+		--inset: 2px;
+		border: 2px solid CanvasText;
+	}
+
+	.plan-block:is(.is-past, .is-dim) .plan-block__body {
+		border-color: GrayText;
+		color: GrayText;
+	}
+
+	.plan-block.is-dim .plan-block__body {
+		border-style: dashed;
+	}
+
+	.plan-block.is-selected .plan-block__body {
+		outline: 4px solid Highlight;
+		outline-offset: -4px;
+	}
+}

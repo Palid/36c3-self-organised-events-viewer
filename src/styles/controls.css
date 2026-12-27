@@ -97,6 +97,39 @@ input[type="checkbox"]:checked::before {
 	background: var(--c);
 }
 
+@media (forced-colors: active) {
+	/* The browser would put a plate of the page colour behind the text, which hides it. */
+	.toggle[aria-pressed="true"] {
+		--focus: CanvasText;
+		--muted: HighlightText;
+		background: Highlight;
+		color: HighlightText;
+		forced-color-adjust: none;
+	}
+
+	:is(input, .swatch input)[type="checkbox"] {
+		border-color: CanvasText;
+	}
+
+	:is(input, .swatch input)[type="checkbox"]:checked {
+		border-color: Highlight;
+		background: Highlight;
+	}
+
+	input[type="checkbox"]:checked::before {
+		background: HighlightText;
+	}
+
+	:is(input, .swatch input)[type="checkbox"][aria-disabled="true"] {
+		border-color: GrayText;
+		background: GrayText;
+	}
+
+	input[type="checkbox"][aria-disabled="true"]::before {
+		background: Canvas;
+	}
+}
+
 /* :where lets a single class in a component stylesheet override the field. */
 input:where([type="search"]) {
 	appearance: none;

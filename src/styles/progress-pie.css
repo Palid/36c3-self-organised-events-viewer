@@ -6,3 +6,12 @@
 	border-radius: 50%;
 	background: conic-gradient(var(--line) var(--pct), currentColor 0);
 }
+
+/* Forced colours drop gradients. */
+@media (forced-colors: active) {
+	.progress-pie {
+		border: 1px solid CanvasText;
+		background: conic-gradient(Canvas var(--pct), CanvasText 0);
+		forced-color-adjust: none;
+	}
+}
