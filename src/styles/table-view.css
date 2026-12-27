@@ -163,3 +163,9 @@
 .table-view__row.plane .table-view__hub {
 	opacity: 1;
 }
+
+@media (hover: none) {
+	.table-view__hub {
+		opacity: 1;
+	}
+}

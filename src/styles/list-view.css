@@ -102,6 +102,12 @@
 	opacity: 1;
 }
 
+@media (hover: none) {
+	.list-view__hub {
+		opacity: 1;
+	}
+}
+
 .list-view__more {
 	display: flex;
 	align-items: center;
