@@ -62,7 +62,14 @@ const HOSTILE = `<script>window.hacked = true</script>
 [eight]([url](javascript:window.hacked=true))
 **open [marks`;
 
-const session = (id: string, description: string): WireSession => ({
+const SHORTER =
+	"## What to expect\n\nA **short** text that is still longer than eighty characters, with a [link](/congress/).";
+
+const session = (
+	id: string,
+	description: string,
+	abstract?: string,
+): WireSession => ({
 	id,
 	title: `Session ${id}`,
 	start: "2026-12-27T12:10:00+01:00",
@@ -77,6 +84,7 @@ const session = (id: string, description: string): WireSession => ({
 	format: "Talk",
 	url: `${HUB}/${id}/`,
 	description,
+	...(abstract && { abstract }),
 });
 
 const isPhone = ({ viewport }: { viewport: { width: number } | null }) =>
@@ -100,6 +108,8 @@ async function start(
 		sessions: [
 			session("marked", TEXT),
 			session("hostile", HOSTILE),
+			session("both", TEXT, SHORTER),
+			session("address", PAGE, "She plays slow records. ".repeat(5).trim()),
 			session(
 				"hub",
 				"Meet the [Awareness-Team](/congress/2026/infos/#awareness) or [another host](//evil.example/x).",
@@ -257,6 +267,64 @@ test("a hostile text stays text", async ({ page, baseURL }) => {
 	expect(dialogs).toEqual([]);
 });
 
+const openMore = async (page: Page): Promise<Locator> => {
+	const box = page.locator("details");
+	await box.locator("summary").click();
+	await expect(box).toHaveAttribute("open");
+	await expect(box).not.toHaveAttribute("data-moving");
+	return box;
+};
+
+test("both texts of a session show their Markdown", async ({ page }) => {
+	await start(page, "?s=both");
+	const [first, second] = [textIn(page).first(), textIn(page).last()];
+	await expect(
+		first.getByRole("heading", { name: "What to expect", level: 3 }),
+	).toBeVisible();
+	await expect(first.getByRole("link", { name: "link" })).toHaveAttribute(
+		"href",
+		"https://events.ccc.de/congress/",
+	);
+	await expect(second).toBeHidden();
+
+	await openMore(page);
+	await expect(
+		second.getByRole("heading", { name: "First heading", level: 3 }),
+	).toBeVisible();
+	await expect(second.locator("ul ol > li")).toHaveCount(2);
+	await expect(second.locator("pre")).toBeVisible();
+	await expectWithin(second, second.locator("p, a, pre, li, blockquote, hr"));
+});
+
+test("the disclosure eases to the height of the Markdown inside", async ({
+	page,
+}) => {
+	await start(page, "?s=both");
+	const target = await page.locator("details").evaluate((box) => {
+		box.querySelector("summary")?.click();
+		const inner = box.querySelector(".disclosure__content");
+		const effect = inner?.getAnimations()[0]?.effect as KeyframeEffect;
+		return Number.parseFloat(String(effect.getKeyframes().at(-1)?.height));
+	});
+	const content = page.locator(".disclosure__content");
+	await expect(page.locator("details")).not.toHaveAttribute("data-moving");
+	const heights = await content.evaluate((inner) => ({
+		box: inner.getBoundingClientRect().height,
+		content: inner.scrollHeight,
+	}));
+	expect(heights.box).toBeCloseTo(target, 0);
+	expect(heights.content - heights.box).toBeLessThan(1);
+	expect(target).toBeGreaterThan(500);
+});
+
+test("a text that is only an address becomes a link", async ({ page }) => {
+	await start(page, "?s=address");
+	await expect(textIn(page)).toHaveCount(2);
+	await expect(
+		textIn(page).first().getByRole("link", { name: PAGE }),
+	).toHaveAttribute("href", PAGE);
+});
+
 test("a link has a focus ring", async ({ page }) => {
 	await start(page, "?s=marked");
 	const link = textIn(page).getByRole("link", { name: "the page" });
@@ -269,8 +337,9 @@ test("a link has a focus ring", async ({ page }) => {
 
 for (const theme of ["light", "dark"] as const) {
 	test(`axe finds nothing in the text, ${theme} theme`, async ({ page }) => {
-		await start(page, "?s=marked", { theme });
-		await expect(textIn(page)).toBeVisible();
+		await start(page, "?s=both", { theme });
+		await openMore(page);
+		await expect(textIn(page).last()).toBeVisible();
 		const { violations } = await new AxeBuilder({ page })
 			.withTags([
 				"wcag2a",
@@ -315,6 +384,7 @@ test.describe("wide screen", () => {
 		await start(page, "?view=list&q=the%20page%20or");
 		await expect(page.locator(".list-view__title")).toHaveText([
 			"Session marked",
+			"Session both",
 		]);
 	});
 });
