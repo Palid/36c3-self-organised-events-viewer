@@ -1,0 +1,276 @@
+import { describe, expect, it } from "bun:test";
+import {
+	type EmptyFix,
+	type EmptyInput,
+	emptyState,
+	failedState,
+	footerParts,
+	formatDataTime,
+	hiddenNotice,
+	LOADING_TEXT,
+	partialNotice,
+	SKIPPED_INTRO,
+	SKIPPED_TITLE,
+	staleNotice,
+} from "./messages";
+import type { DataProblem } from "./types";
+
+const at = (time: string) => new Date(`2026-12-27T${time}:00+01:00`);
+const now = at("12:05");
+const dataAt = at("11:40");
+
+const nothingVisible: EmptyInput = {
+	grid: false,
+	day: 2,
+	phase: "running",
+	text: "",
+	savedOnly: false,
+	showFinished: false,
+	visible: 0,
+	hiddenByFilters: 0,
+	foundElsewhere: 0,
+	gridHeight: 0,
+	roomsChosen: false,
+	otherDay: 3,
+};
+const empty = (over: Partial<EmptyInput> = {}) =>
+	emptyState({ ...nothingVisible, ...over });
+const nothing = (text: string, action: string, fix: EmptyFix) => ({
+	head: "Nothing here",
+	text,
+	action,
+	fix,
+});
+const hidesEverything = nothing(
+	"Your filters hide every session.",
+	"Show all sessions",
+	"show-all",
+);
+
+describe("emptyState", () => {
+	it("says nothing while the list has sessions", () => {
+		expect(empty({ visible: 1 })).toBeNull();
+		expect(empty({ visible: 1, gridHeight: 0 })).toBeNull();
+		expect(empty({ gridHeight: 100 })).not.toBeNull();
+	});
+
+	it("says nothing while the grid has a height", () => {
+		expect(empty({ grid: true, gridHeight: 1 })).toBeNull();
+		expect(empty({ grid: true, visible: 5 })).not.toBeNull();
+	});
+
+	it("offers another day first when the day has no sessions", () => {
+		const expected = nothing(
+			"The schedule has no sessions on Day 2.",
+			"Go to Day 3",
+			"go-to-day",
+		);
+		expect(empty({ phase: "empty" })).toEqual(expected);
+		expect(
+			empty({
+				phase: "empty",
+				grid: true,
+				roomsChosen: true,
+				hiddenByFilters: 1,
+			}),
+		).toEqual(expected);
+		expect(empty({ phase: "empty", otherDay: null })).toEqual(hidesEverything);
+		expect(empty({ phase: "running" })).toEqual(hidesEverything);
+	});
+
+	it("offers the main halls or the list for an empty grid", () => {
+		const grid = { grid: true, hiddenByFilters: 1, text: "x" };
+		expect(empty({ ...grid, roomsChosen: true })).toEqual(
+			nothing(
+				"None of the rooms you chose has a session on Day 2.",
+				"Show the main halls",
+				"main-halls",
+			),
+		);
+		expect(empty(grid)).toEqual(
+			nothing(
+				"The main halls have no sessions on Day 2.",
+				"Show the list",
+				"show-list",
+			),
+		);
+		expect(empty({ roomsChosen: true })).toEqual(hidesEverything);
+	});
+
+	it("counts the matches that the filters hide", () => {
+		const show = (hiddenByFilters: number) =>
+			empty({ hiddenByFilters, foundElsewhere: 2, text: "x" });
+		expect(show(1)).toEqual(
+			nothing(
+				"1 match is hidden by your filters.",
+				"Show them",
+				"widen-filters",
+			),
+		);
+		expect(show(3)?.text).toBe("3 matches are hidden by your filters.");
+	});
+
+	it("counts the sessions that match in another field", () => {
+		const show = (foundElsewhere: number) =>
+			empty({ foundElsewhere, text: "x", savedOnly: true });
+		expect(show(1)).toEqual(
+			nothing(
+				"Nothing in the fields you search, but 1 session matches in another field.",
+				"Search every field",
+				"search-every-field",
+			),
+		);
+		expect(show(3)?.text).toBe(
+			"Nothing in the fields you search, but 3 sessions match in another field.",
+		);
+	});
+
+	it("quotes a search that matches nothing", () => {
+		expect(empty({ text: " owl  box ", savedOnly: true })).toEqual(
+			nothing(
+				"No session on Day 2 matches “owl  box”.",
+				"Show all sessions",
+				"show-all",
+			),
+		);
+		expect(empty({ text: "  " })).toEqual(hidesEverything);
+	});
+
+	it("says that nothing is saved on the day", () => {
+		expect(empty({ savedOnly: true, phase: "over" })).toEqual(
+			nothing(
+				"You have not saved any sessions on Day 2 yet.",
+				"Show all sessions",
+				"show-all",
+			),
+		);
+	});
+
+	it("offers finished sessions once the day is over", () => {
+		expect(empty({ phase: "over" })).toEqual({
+			head: "Day 2 is over",
+			text: "All of its sessions have finished.",
+			action: "Show finished sessions",
+			fix: "show-finished",
+		});
+		expect(empty({ phase: "over", showFinished: true })).toEqual(
+			hidesEverything,
+		);
+		expect(empty({ phase: "ahead" })).toEqual(hidesEverything);
+	});
+});
+
+describe("hiddenNotice", () => {
+	it("counts one and many", () => {
+		expect(hiddenNotice(1)).toBe("1 more match is hidden by your filters.");
+		expect(hiddenNotice(3)).toBe("3 more matches are hidden by your filters.");
+	});
+});
+
+describe("formatDataTime", () => {
+	it("gives only the time on the same day in Hamburg", () => {
+		expect(formatDataTime(dataAt, now)).toBe("11:40");
+		expect(formatDataTime(at("00:30"), at("23:30"))).toBe("00:30");
+	});
+
+	it("adds the date from another day", () => {
+		expect(formatDataTime(at("23:50"), new Date("2026-12-27T23:10:00Z"))).toBe(
+			"27 Dec, 23:50",
+		);
+		expect(formatDataTime(new Date("2026-12-27T23:30:00Z"), now)).toBe(
+			"28 Dec, 00:30",
+		);
+		expect(formatDataTime(new Date("2025-12-27T11:40:00+01:00"), now)).toBe(
+			"27 Dec, 11:40",
+		);
+	});
+});
+
+describe("failedState", () => {
+	it("says what happened and what to do", () => {
+		const state = (problem: DataProblem) => failedState(problem);
+		const head = "Sessions could not be loaded";
+		const noAnswer = {
+			head,
+			text: "The schedule server did not answer. Try again in a minute.",
+			action: "Try again",
+		};
+		expect(state("offline")).toEqual({
+			head,
+			text: "You are offline. Connect and try again.",
+			action: "Try again",
+		});
+		expect(state("challenged")).toEqual({
+			head,
+			text: "This page has to be reloaded before it can fetch the schedule.",
+			action: "Reload",
+		});
+		expect(state("failed")).toEqual(noAnswer);
+		expect(state("invalid")).toEqual(noAnswer);
+	});
+});
+
+describe("staleNotice", () => {
+	it("says how old the data on screen is", () => {
+		const notice = (problem: DataProblem) => staleNotice(problem, dataAt, now);
+		const notRefreshed = {
+			text: "The schedule could not be refreshed. Showing data from 11:40.",
+			action: "Try again",
+		};
+		expect(notice("offline")).toEqual({
+			text: "You are offline. Showing data from 11:40.",
+			action: "Try again",
+		});
+		expect(notice("challenged")).toEqual({
+			...notRefreshed,
+			action: "Reload",
+		});
+		expect(notice("failed")).toEqual(notRefreshed);
+		expect(notice("invalid")).toEqual(notRefreshed);
+	});
+});
+
+describe("partialNotice", () => {
+	it("counts the missing sessions", () => {
+		expect(partialNotice(1)).toEqual({
+			text: "1 session could not be read and is missing.",
+			action: "Show which",
+		});
+		expect(partialNotice(3).text).toBe(
+			"3 sessions could not be read and are missing.",
+		);
+	});
+});
+
+describe("footerParts", () => {
+	it("counts the sessions and dates the data", () => {
+		expect(footerParts(1281, at("12:03"), now, false, 0)).toEqual({
+			count: "1,281 sessions",
+			time: "data from 12:03",
+			skipped: "",
+		});
+		expect(footerParts(1, dataAt, now, true, 3)).toEqual({
+			count: "1 session",
+			time: "data from 11:40, not refreshed",
+			skipped: "3 could not be read",
+		});
+	});
+
+	it("leaves the time out without data", () => {
+		expect(footerParts(0, null, now, true, 0)).toEqual({
+			count: "0 sessions",
+			time: "",
+			skipped: "",
+		});
+	});
+});
+
+describe("fixed wording", () => {
+	it("names the loading screen and the list of skipped entries", () => {
+		expect([LOADING_TEXT, SKIPPED_TITLE, SKIPPED_INTRO]).toEqual([
+			"Loading sessions",
+			"Sessions that could not be read",
+			"The schedule lists these entries, but this app cannot show them.",
+		]);
+	});
+});
