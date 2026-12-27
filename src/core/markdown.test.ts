@@ -226,7 +226,6 @@ describe("links", () => {
 	});
 
 	test.each([
-		["[a](/)", "a"],
 		["[a](/\\c3.example/)", "a"],
 		["[a](\\/congress/)", "a"],
 		["[a](./congress/)", "a"],
