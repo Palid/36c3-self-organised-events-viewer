@@ -619,12 +619,6 @@ test.describe("details beside the sessions", () => {
 	);
 	const [target] = running;
 
-	const markPlanFocusBroken = (view: string) =>
-		test.fixme(
-			view === "plan",
-			"Fahrplan blocks are not marked for focus: it does not move to the title or back",
-		);
-
 	const views = [
 		{ view: "list", button: opener, closes: false },
 		{ view: "table", button: tableOpener, closes: true },
@@ -635,7 +629,6 @@ test.describe("details beside the sessions", () => {
 		test(`opening from the ${view} view moves focus to the title`, async ({
 			page,
 		}) => {
-			markPlanFocusBroken(view);
 			if (!target) throw new Error("The sample has no later talk in inspect.");
 			await start(page, { sessions: real.sessions, search: `?view=${view}` });
 			const row = button(page, target.title);
@@ -647,7 +640,6 @@ test.describe("details beside the sessions", () => {
 		});
 
 		test(`Escape returns to the row in the ${view} view`, async ({ page }) => {
-			markPlanFocusBroken(view);
 			if (!target) throw new Error("The sample has no later talk in inspect.");
 			await start(page, { sessions: real.sessions, search: `?view=${view}` });
 			const row = button(page, target.title);
@@ -673,7 +665,6 @@ test.describe("details beside the sessions", () => {
 		test(`closing the details in the ${view} view returns focus`, async ({
 			page,
 		}) => {
-			markPlanFocusBroken(view);
 			await start(page, { search: `?view=${view}` });
 			const row = button(page, talk.title);
 			await row.click();
