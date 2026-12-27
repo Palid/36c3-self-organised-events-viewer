@@ -6,6 +6,7 @@
 	"coverageAnalysis": "off",
 	"plugins": [],
 	"concurrency": "50%",
+	"timeoutMS": 300000,
 	"ignorePatterns": ["/dist", "/dist-debug", "/public", "/test-results"],
 	"reporters": ["clear-text", "html"],
 	"clearTextReporter": { "allowEmojis": false, "reportTests": false },

@@ -16,7 +16,7 @@
 		"format": "bun fmt",
 		"format:check": "bun fmt --check",
 		"test:unit": "bun test --feature=DEBUG --path-ignore-patterns='tests/**'",
-		"test:mutation": "bun scripts/mutation.ts",
+		"test:mutation": "bun --no-orphans scripts/mutation.ts",
 		"test:e2e": "playwright test",
 		"test:feed": "E2E_FEED=1 playwright test tests/real-feed.e2e.ts",
 		"shot": "bun scripts/shot.ts",
