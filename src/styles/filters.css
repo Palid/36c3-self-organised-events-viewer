@@ -132,3 +132,7 @@
 .phone-shell .filter-facets__toggle {
 	min-height: 46px;
 }
+
+.phone-shell .filter-facets__find {
+	height: var(--control);
+}
