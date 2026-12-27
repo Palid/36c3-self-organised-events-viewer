@@ -20,6 +20,15 @@ const payloadOf = (feed: unknown) => {
 	if (!result.ok) throw new Error(result.reason);
 	return result.payload;
 };
+const feedWith = (readable: number, unreadable: number) => ({
+	schedule: {
+		...schedule,
+		events: [
+			...schedule.events.slice(0, readable),
+			...Array.from({ length: unreadable }, () => null),
+		],
+	},
+});
 const ask = (headers: Record<string, string> = {}) =>
 	GET(new Request("https://sessions.example/api/sessions", { headers }));
 
@@ -89,6 +98,14 @@ describe("a readable feed", () => {
 			"max-age=300",
 		);
 		expect(await response.json()).toMatchObject({ sessions, skipped });
+	});
+
+	it("is served when as many entries are skipped as read", async () => {
+		upstream.mockResolvedValue(Response.json(feedWith(3, 3)));
+		const response = await ask();
+		expect(response.status).toBe(200);
+		const { sessions, skipped } = await response.json();
+		expect([sessions.length, skipped.length]).toEqual([3, 3]);
 	});
 
 	it.each([
@@ -163,10 +180,21 @@ describe("a broken feed", () => {
 		await expectBroken("the feed is not valid JSON");
 	});
 
-	it("is reported when it has no sessions", async () => {
-		upstream.mockResolvedValue(
-			Response.json({ schedule: { ...schedule, events: [] } }),
-		);
-		await expectBroken("no readable session");
+	it("is reported when its shape is unknown", async () => {
+		upstream.mockResolvedValue(Response.json({}));
+		await expectBroken("unreadable feed: schedule");
 	});
+
+	it.each([
+		[0, 0],
+		[0, 5],
+		[1, 40],
+		[3, 4],
+	])(
+		"is reported with %p readable and %p skipped entries",
+		async (readable, unreadable) => {
+			upstream.mockResolvedValue(Response.json(feedWith(readable, unreadable)));
+			await expectBroken("the feed has too few readable sessions");
+		},
+	);
 });

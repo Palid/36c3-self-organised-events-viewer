@@ -3,6 +3,8 @@ import { toPayload } from "./adapter";
 
 const FEED_URL = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
 
+const TOO_FEW = "the feed has too few readable sessions";
+
 const broken = (reason: string): Response =>
 	new Response(JSON.stringify({ error: reason }), {
 		status: 502,
@@ -36,7 +38,13 @@ export async function handleSessions(request: Request): Promise<Response> {
 	}
 
 	const result = toPayload(feed);
-	if (!result.ok) return broken(result.reason);
+	if (!result.ok) {
+		return broken(
+			result.reason === "no readable session" ? TOO_FEW : result.reason,
+		);
+	}
+	const { sessions, skipped } = result.payload;
+	if (sessions.length < skipped.length) return broken(TOO_FEW);
 
 	const body = JSON.stringify(result.payload);
 	const hash = createHash("sha256").update(body).digest("hex").slice(0, 32);
