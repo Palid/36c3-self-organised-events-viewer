@@ -15,7 +15,10 @@
 		"lint": "biome lint --error-on-warnings",
 		"format": "bun fmt",
 		"format:check": "bun fmt --check",
-		"test:unit": "bun test --feature=DEBUG",
+		"test:unit": "bun test --feature=DEBUG --path-ignore-patterns='tests/**'",
+		"test:mutation": "bun scripts/mutation.ts",
+		"test:e2e": "playwright test",
+		"shot": "bun scripts/shot.ts",
 		"knip": "knip",
 		"prepare": "[ -n \"$CI\" ] || lefthook install"
 	},
@@ -25,7 +28,10 @@
 		"valibot": "1.6.0"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "4.14.1",
 		"@biomejs/biome": "2.6.11",
+		"@playwright/test": "1.66.0",
+		"@stryker-mutator/core": "10.1.1",
 		"@types/bun": "1.4.4",
 		"knip": "6.55.0",
 		"lefthook": "2.3.2"

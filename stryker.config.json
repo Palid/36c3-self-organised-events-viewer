@@ -1,0 +1,15 @@
+{
+	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+	"testRunner": "command",
+	"tsconfigFile": "",
+	"tsconfigFile_comment": "Naming tsconfig.json makes Stryker import the typescript package to rewrite relative paths; this project has neither.",
+	"coverageAnalysis": "off",
+	"plugins": [],
+	"concurrency": "50%",
+	"ignorePatterns": ["/dist", "/dist-debug", "/public", "/test-results"],
+	"reporters": ["clear-text", "html"],
+	"clearTextReporter": { "allowEmojis": false, "reportTests": false },
+	"htmlReporter": { "fileName": "reports/mutation/index.html" },
+	"cleanTempDir": "always",
+	"thresholds": { "high": 100, "low": 100, "break": 100 }
+}
