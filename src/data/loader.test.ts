@@ -67,7 +67,7 @@ const PROBLEMS: [string, Reply, DataProblem][] = [
 	["the firewall answers 429", challenge, "challenged"],
 	[
 		"a 429 has no firewall header",
-		() => new Response("", { status: 429 }),
+		() => new Response(null, { status: 429 }),
 		"challenged",
 	],
 	[
@@ -141,6 +141,8 @@ const keepCopy = (etag: string, age: number) => {
 };
 const keptTime = () =>
 	stored.get("/api/sessions")?.headers.get("x-generated-at");
+const confirmedTime = () =>
+	stored.get("/api/sessions/confirmed-at")?.headers.get("x-generated-at");
 const keptEtag = () => stored.get("/api/sessions")?.headers.get("etag");
 
 beforeEach(async () => {
@@ -199,6 +201,7 @@ describe("startData", () => {
 		expect(keptEtag()).toBe('"a"');
 		expect(await stored.get("/api/sessions")?.json()).toEqual(sample);
 		expect(keptTime()).toBe(START.toISOString());
+		expect(confirmedTime()).toBe(START.toISOString());
 	});
 
 	it("shows the last good copy before the answer arrives", async () => {
@@ -213,16 +216,16 @@ describe("startData", () => {
 		expect(fetching).toHaveBeenCalledTimes(1);
 	});
 
-	it("updates only the time of the copy when the server has the same data", async () => {
+	it("confirms the copy without writing it again when the server has the same data", async () => {
 		keepCopy('"a"', 30 * MINUTE);
+		const copy = stored.get("/api/sessions");
 		const shown: unknown[] = [];
 		const stop = schedule.subscribe((value) => shown.push(value));
 		await start(good('"a"'));
 		stop();
 		expect(shown).toHaveLength(2);
-		expect(keptEtag()).toBe('"a"');
-		expect(keptTime()).toBe(START.toISOString());
-		expect(await stored.get("/api/sessions")?.json()).toEqual(sample);
+		expect(stored.get("/api/sessions")).toBe(copy as Response);
+		expect(confirmedTime()).toBe(START.toISOString());
 		expect(dataStatus.value.dataAt).toEqual(START);
 	});
 
@@ -282,18 +285,34 @@ describe("an answer", () => {
 describe("an answer older than the data on screen", () => {
 	const older = (age: number) => good('"b"', { data: partial, age });
 
-	it("changes neither the data, the status nor the copy", async () => {
+	it.each(PROBLEMS)("changes only the problem: %s", async (_, problem) => {
 		await start(good('"a"'));
-		await refresh(offline);
+		await refresh(problem);
 		const before = schedule.value;
-		const status = dataStatus.value;
 		await refresh(older(1));
 		expect(schedule.value).toBe(before);
-		expect(dataStatus.value).toBe(status);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: START,
+			problem: null,
+		});
 		expect(keptEtag()).toBe('"a"');
-		expect(keptTime()).toBe(START.toISOString());
+		expect(confirmedTime()).toBe(START.toISOString());
 		await pass(5 * SECOND);
 		expect(fetching).toHaveBeenCalledTimes(3);
+	});
+
+	it("is a failure when the data on screen is over 10 minutes old", async () => {
+		await start(good('"a"'));
+		await refresh(offline);
+		await pass(10 * MINUTE + 1);
+		await refreshLater(older(20 * MINUTE));
+		await pass(5 * SECOND);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: START,
+			problem: "failed",
+		});
 	});
 
 	it("does not replace a newer stored copy", async () => {
@@ -321,13 +340,14 @@ describe("an answer older than the data on screen", () => {
 		expect(schedule.value?.skipped).toEqual(partial.skipped);
 	});
 
-	it("keeps the status when the second one is older too", async () => {
+	it("clears the problem when the second one is older too", async () => {
 		await start(good('"a"'));
 		const status = dataStatus.value;
+		await refresh(offline);
 		await refreshLater(older(20 * MINUTE));
 		await pass(5 * SECOND);
-		expect(fetching).toHaveBeenCalledTimes(3);
-		expect(dataStatus.value).toBe(status);
+		expect(fetching).toHaveBeenCalledTimes(4);
+		expect(dataStatus.value).toEqual(status);
 	});
 });
 
@@ -378,6 +398,54 @@ describe("a stalled connection", () => {
 			dataAt: START,
 			problem: "failed",
 		});
+	});
+});
+
+describe("a slow download", () => {
+	let body: ReadableStreamDefaultController<Uint8Array>;
+	const bytes = new TextEncoder().encode(JSON.stringify(payload));
+	const third = Math.ceil(bytes.length / 3);
+	const slow: Reply = (signal) =>
+		new Promise((resolve) => {
+			setTimeout(() => {
+				const stream = new ReadableStream<Uint8Array>({
+					start: (controller) => {
+						body = controller;
+						signal.addEventListener("abort", () =>
+							controller.error(signal.reason),
+						);
+					},
+				});
+				resolve(new Response(stream, { headers: { etag: '"a"' } }));
+			}, 20 * SECOND);
+		});
+
+	it("may take longer than 30 seconds while data keeps arriving", async () => {
+		await start(slow);
+		await pass(20 * SECOND);
+		for (const piece of [0, 1, 2]) {
+			await pass(30 * SECOND - 1);
+			body.enqueue(bytes.slice(piece * third, (piece + 1) * third));
+			await settle();
+		}
+		await pass(30 * SECOND - 1);
+		expect(dataStatus.value.phase).toBe("loading");
+		body.close();
+		await settle();
+		expect(schedule.value).toEqual(reviveSchedule(payload));
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it("is a failure when it pauses for 30 seconds", async () => {
+		await start(slow);
+		await pass(20 * SECOND);
+		body.enqueue(bytes.slice(0, third));
+		await settle();
+		await pass(30 * SECOND - 1);
+		expect(dataStatus.value.phase).toBe("loading");
+		await pass(1);
+		expect(dataStatus.value.phase).toBe("failed");
+		expect(dataStatus.value.problem).toBe("failed");
 	});
 });
 

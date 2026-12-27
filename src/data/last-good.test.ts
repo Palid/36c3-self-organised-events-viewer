@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
-import { readLastGood, writeLastGood } from "./last-good";
+import { confirmLastGood, readLastGood, writeLastGood } from "./last-good";
 
 const body = JSON.stringify(sample);
 const etag = '"abc"';
@@ -61,6 +61,68 @@ describe("the last good copy", () => {
 	});
 });
 
+describe("the confirmed time", () => {
+	const later = new Date("2026-12-27T12:10:00Z");
+	const written = async () => (await readLastGood())?.dataAt;
+
+	it("replaces the time of the copy without writing the copy again", async () => {
+		await writeLastGood(body, etag, dataAt);
+		const copy = stores.get("sessions-data-v1")?.get("/api/sessions");
+		await confirmLastGood(etag, later);
+		expect(await readLastGood()).toEqual({
+			payload: sample as never,
+			etag,
+			dataAt: later,
+		});
+		expect(stores.get("sessions-data-v1")?.get("/api/sessions")).toBe(
+			copy as Response,
+		);
+		expect([...stores.keys()]).toEqual(["sessions-data-v1"]);
+	});
+
+	it("does not count when it is earlier than the copy", async () => {
+		await writeLastGood(body, etag, later);
+		await confirmLastGood(etag, dataAt);
+		expect(await written()).toEqual(later);
+	});
+
+	it("does not count for other data", async () => {
+		await writeLastGood(body, etag, dataAt);
+		await confirmLastGood('"next"', later);
+		expect(await written()).toEqual(dataAt);
+	});
+
+	it("does not count without a copy", async () => {
+		await confirmLastGood(etag, later);
+		expect(await readLastGood()).toBeNull();
+	});
+
+	it("does not count when it is missing from its entry", async () => {
+		await writeLastGood(body, etag, dataAt);
+		stores
+			.get("sessions-data-v1")
+			?.set(
+				"/api/sessions/confirmed-at",
+				new Response(null, { headers: { etag } }),
+			);
+		expect(await written()).toEqual(dataAt);
+	});
+
+	it("does not count when it cannot be read", async () => {
+		await writeLastGood(body, etag, dataAt);
+		const copy = stores.get("sessions-data-v1")?.get("/api/sessions");
+		useCaches({
+			open: async () => ({
+				match: async (key: string) => {
+					if (key !== "/api/sessions") throw new Error("UnknownError");
+					return copy;
+				},
+			}),
+		});
+		expect(await written()).toEqual(dataAt);
+	});
+});
+
 describe("readLastGood", () => {
 	const headers = { etag, "x-generated-at": dataAt.toISOString() };
 
@@ -100,6 +162,7 @@ describe("without storage", () => {
 	])("carries on when Cache Storage %s", async (_, value) => {
 		useCaches(value);
 		expect(await writeLastGood(body, etag, dataAt)).toBeUndefined();
+		expect(await confirmLastGood(etag, dataAt)).toBeUndefined();
 		expect(await readLastGood()).toBeNull();
 	});
 });

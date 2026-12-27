@@ -2,7 +2,7 @@ import { batch } from "@preact/signals";
 import type { DataProblem, Payload } from "../core/types";
 import { isPayload, reviveSchedule } from "../core/wire";
 import { dataStatus, schedule } from "../state/store";
-import { readLastGood, writeLastGood } from "./last-good";
+import { confirmLastGood, readLastGood, writeLastGood } from "./last-good";
 
 const REFRESH_EVERY = 5 * 60_000;
 const RETRY_ON_RETURN_AFTER = 60_000;
@@ -23,17 +23,37 @@ let appliedEtag: string | null = null;
 let lastAttempt = 0;
 let running: Promise<void> | null = null;
 
-const isOld = (dataAt: Date): boolean =>
-	Date.now() - dataAt.getTime() > OLD_AFTER;
+const isOld = (dataAt: Date | null): boolean =>
+	Date.now() - Number(dataAt) > OLD_AFTER;
 
 function generatedAt(headers: Headers): Date {
 	const date = new Date(headers.get("x-generated-at") ?? Number.NaN);
 	return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
+async function readBody(
+	response: Response,
+	onPiece: () => void,
+): Promise<string> {
+	const reader = response.body?.getReader();
+	const pieces: Uint8Array<ArrayBuffer>[] = [];
+	while (reader) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		onPiece();
+		pieces.push(value);
+	}
+	return new Blob(pieces).text();
+}
+
 async function fetchSessions(): Promise<Answer | DataProblem> {
 	const limit = new AbortController();
-	setTimeout(() => limit.abort(), GIVE_UP_AFTER);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const waitForData = () => {
+		clearTimeout(timer);
+		timer = setTimeout(() => limit.abort(), GIVE_UP_AFTER);
+	};
+	waitForData();
 	let response: Response;
 	let body: string;
 	try {
@@ -41,8 +61,9 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 			cache: "no-cache",
 			signal: limit.signal,
 		});
+		waitForData();
 		// The connection can also drop here, halfway through the body.
-		body = await response.text();
+		body = await readBody(response, waitForData);
 	} catch {
 		return limit.signal.aborted ? "failed" : "offline";
 	}
@@ -68,19 +89,19 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 	};
 }
 
-function apply({ body, payload, etag, dataAt }: Answer): boolean {
+function apply({ body, payload, etag, dataAt }: Answer): void {
 	// Another location of the CDN can still hold an older copy than the one shown.
-	if (dataAt.getTime() < Number(dataStatus.value.dataAt)) return false;
+	if (dataAt.getTime() < Number(dataStatus.value.dataAt)) return;
 	batch(() => {
 		if (etag === "" || etag !== appliedEtag) {
 			schedule.value = reviveSchedule(payload);
 			appliedEtag = etag;
+			// Not awaited: slow storage must not hold up the next refresh.
+			writeLastGood(body, etag, dataAt);
 		}
 		dataStatus.value = { ...dataStatus.value, phase: "ready", dataAt };
 	});
-	// Not awaited: slow storage must not hold up the next refresh.
-	writeLastGood(body, etag, dataAt);
-	return true;
+	confirmLastGood(etag, dataAt);
 }
 
 function report(problem: DataProblem | null): void {
@@ -93,15 +114,17 @@ function report(problem: DataProblem | null): void {
 
 async function refresh(): Promise<void> {
 	lastAttempt = Date.now();
-	let answer = await fetchSessions();
-	if (typeof answer !== "string" && isOld(answer.dataAt)) {
-		apply(answer);
+	const first = await fetchSessions();
+	if (typeof first === "string") return report(first);
+	apply(first);
+	if (isOld(first.dataAt)) {
 		// The CDN answers with its old copy first and fetches a new one meanwhile.
 		await new Promise((resolve) => setTimeout(resolve, SECOND_CHECK_AFTER));
-		answer = await fetchSessions();
+		const second = await fetchSessions();
+		if (typeof second === "string") return report(second);
+		apply(second);
 	}
-	if (typeof answer === "string") report(answer);
-	else if (apply(answer)) report(isOld(answer.dataAt) ? "failed" : null);
+	report(isOld(dataStatus.value.dataAt) ? "failed" : null);
 }
 
 export function refreshData(): Promise<void> {
@@ -126,9 +149,7 @@ function mayReload(): boolean {
 function onVisibilityChange(): void {
 	if (document.visibilityState !== "visible") return;
 	const { problem, dataAt } = dataStatus.value;
-	const needsReload =
-		problem === "challenged" && (dataAt === null || isOld(dataAt));
-	if (needsReload && mayReload()) {
+	if (problem === "challenged" && isOld(dataAt) && mayReload()) {
 		location.reload();
 	} else if (Date.now() - lastAttempt > RETRY_ON_RETURN_AFTER) {
 		refreshData();
