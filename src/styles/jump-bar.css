@@ -26,6 +26,7 @@
 
 @media (min-width: 1080px) {
 	.jump-bar {
+		flex-basis: 240px;
 		align-items: center;
 		gap: 4px;
 		min-height: 44px;

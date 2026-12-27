@@ -18,10 +18,10 @@
 	overflow-y: auto;
 }
 
-/* Room for the second row of the search bar above the panel. */
-@media (max-width: 75rem) {
+/* The search bar and the view bar can each take a second row above the panel. */
+@media (max-width: 77rem) {
 	.is-details-open .fields-panel.is-desktop {
-		max-height: calc(100vh - 216px);
+		max-height: calc(100vh - 262px);
 	}
 }
 

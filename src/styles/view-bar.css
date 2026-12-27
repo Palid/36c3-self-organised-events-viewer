@@ -1,15 +1,18 @@
 .view-bar {
 	display: flex;
 	flex: none;
-	align-items: flex-end;
-	gap: 16px;
+	/* Without room for both, the times take a row of their own next to the list. */
+	flex-wrap: wrap-reverse;
+	align-items: end;
+	justify-content: flex-end;
+	column-gap: 16px;
 	padding: 10px 24px 0 18px;
 	border-bottom: 1px solid var(--line);
 }
 
 .view-bar__sorted {
 	display: flex;
-	flex: 1;
+	flex: 1 1 240px;
 	flex-wrap: wrap;
 	align-items: center;
 	column-gap: 4px;
