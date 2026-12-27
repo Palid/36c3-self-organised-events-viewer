@@ -1,0 +1,150 @@
+# 40C3 session browser
+
+A web app to search, filter and save the sessions of the 40th Chaos Communication Congress (40C3), on desktop and phone. It is a Preact single-page app, built with Bun and hosted on Vercel. The earlier Next.js version is under the git tag `2026-old`.
+
+## Run it
+
+You need Bun 1.4.4.
+
+```sh
+bun install
+bun run dev
+```
+
+Open <http://127.0.0.1:3000>. For another port, add `-- --port <port>`.
+
+The dev server loads the real schedule. To work with sample data and a stopped clock instead, open <http://127.0.0.1:3000/?debug=sample>.
+
+### Production build
+
+```sh
+bun run build
+bun run preview
+```
+
+The build goes to `dist/`. The preview serves it on <http://127.0.0.1:3000> with the headers and rewrites from `vercel.json`. It also takes `-- --port <port>`.
+
+The dev server and the preview run the `/api/sessions` function themselves and keep a good answer for 5 minutes.
+
+### Debug build
+
+```sh
+bun run build:debug
+bun run preview -- --dir dist-debug
+```
+
+The dev server always serves the debug build. It rebuilds `dist-debug/` on each page load, so do not run `bun run build:debug` beside it. The production build fails if debug code gets into it.
+
+| Address | What it shows |
+| --- | --- |
+| `/debug` | A gallery that links to the scenarios and says what to look for |
+| `/?debug=<name>` | The app in one scenario, with sample data and a stopped clock |
+
+Scenario names: `sample`, `loading`, `failed`, `offline`, `challenged`, `partial`, `day-over`, `not-started`, `midnight`, `parallel`, `empty-day`.
+
+You can add `&view=table`, `&view=plan`, `&theme=dark` or `&now=2026-12-27T12:05` (Berlin time).
+
+## Check it
+
+| Command | What it does |
+| --- | --- |
+| `bun run format` | Formats the files |
+| `bun run format:check` | Checks the format |
+| `bun run lint` | Lints with Biome |
+| `bun run typecheck` | Checks the types |
+| `bun run test:unit` | Runs the unit tests |
+| `bun run knip` | Looks for unused code and dependencies |
+| `bun run test:e2e` | Runs the Playwright tests |
+| `bun run test:mutation` | Runs the mutation tests |
+
+### End-to-end tests
+
+Install the browsers once:
+
+```sh
+bunx playwright install --only-shell chromium webkit
+```
+
+The tests make both builds and serve them on ports 24173 and 24174. To run one suite on other ports, set the first one. The tests also use the port after it.
+
+```sh
+E2E_PORT=25000 bun run test:e2e -- tests/smoke.e2e.ts
+```
+
+### Mutation tests
+
+`bun run test:mutation` covers the rules, the data and feed code, and part of the state. It takes several minutes. For one file that has a test beside it:
+
+```sh
+bun run test:mutation -- src/core/time.ts
+```
+
+Any surviving mutant fails the run. The report is in `reports/mutation/index.html`.
+
+### When the checks run
+
+- On each commit: format and lint of the staged files. `bun install` sets up these Git hooks.
+- On each push: `typecheck`, `test:unit` and `knip`.
+- On GitHub, for pull requests to `master`: `lint`, `format:check`, `typecheck`, `test:unit`, `knip`, `build` and `test:e2e`. Mutation tests do not run there.
+
+## How it is put together
+
+| Part | Where |
+| --- | --- |
+| Rules: search, filters, time, timetable layout, messages | `src/core/` |
+| Feed schema and mapping to the app's data | `src/feed/` |
+| The `/api/sessions` function | `api/sessions.ts`, which calls `src/feed/handler.ts` |
+| State (signals), saved settings and the page address | `src/state/` |
+| Data loading and the stored copy of the schedule | `src/data/` |
+| Offline support (service worker) | `src/sw.ts`, `src/offline/` |
+| Interface for desktop, phone and both | `src/ui/` |
+| Styles (plain CSS); design tokens in `tokens.css` | `src/styles/` |
+| Debug gallery and scenarios | `src/debug/` |
+| Build, dev server and preview | `scripts/` |
+
+## Where the sessions come from
+
+The source is the public schedule feed of the congress:
+<https://api.events.ccc.de/congress/2026/schedule.v2.json>
+
+The browser does not read it directly. It asks `/api/sessions`, a function that fetches the feed and maps it.
+
+### Caching
+
+- Vercel's CDN keeps a good answer fresh for 5 minutes. For up to a day after that, it can serve the old answer while it fetches a new one, or when the function fails.
+- The browser checks with the server each time and stores the last schedule it got.
+- The app refreshes every 5 minutes while its tab is visible. It also refreshes when you return to the tab or the connection comes back.
+- The production build installs a service worker, so the page also loads without a connection.
+
+### When something fails
+
+The function answers with status 502 if it cannot fetch or read the feed, or if more entries are unreadable than readable. The CDN does not cache that answer.
+
+| Situation | What the visitor sees |
+| --- | --- |
+| A refresh fails, but there is a schedule to show | The schedule, the time of its data and a "Try again" button |
+| Offline, with a stored schedule | The same, with "You are offline" |
+| Nothing to show | "Sessions could not be loaded", the reason and a button to try again |
+| The hosting firewall blocks the request | A "Reload" button |
+| Some entries in the feed are unreadable | The other sessions, a count of the missing ones and a list of them |
+
+## Deployment
+
+A push to `master` releases the app on Vercel. `vercel.json` sets:
+
+- the install and build commands, the output folder `dist` and the Bun version on Vercel (1.4.x);
+- a time limit of 60 seconds for `api/sessions.ts`;
+- a rewrite that serves the app for page addresses;
+- a Content Security Policy that allows only the app's own host (and `data:` images), `nosniff` and no referrer;
+- long caching for the hashed files in `/assets/`, and a check on every load for the page and the service worker.
+
+## Privacy
+
+- The app loads everything, including fonts, from its own host. The Content Security Policy enforces this.
+- The app has no analytics and no tracking.
+- Saved sessions and settings stay in your browser.
+- Links to a session leave the app for its page on the congress hub. The app sends no referrer with them.
+
+## Font licences
+
+The fonts are under the SIL Open Font License 1.1: [Atkinson Hyperlegible Next](public/licenses/LICENSE-Atkinson-Hyperlegible-Next.txt) and [Jersey 10](public/licenses/LICENSE-Jersey-10.txt).
