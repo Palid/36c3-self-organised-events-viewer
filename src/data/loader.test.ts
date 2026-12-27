@@ -1678,9 +1678,11 @@ describe("a stored copy that is read late", () => {
 	it("replaces an older answer and is stored again", async () => {
 		keepPartial(2 * MINUTE);
 		const time = keptTime();
+		const { caches: fast } = globalThis;
 		await startSlowly(3, good('"b"', { age: 9 * MINUTE }));
 		expect(showsCopy()).toBe(false);
 		expect(keptEtag()).toBe('"b"');
+		replace("caches", fast);
 		await until(3);
 		expect(showsCopy()).toBe(true);
 		expect(dataStatus.value).toEqual(shownAs(null, 2 * MINUTE + 3 * SECOND));
@@ -1689,6 +1691,33 @@ describe("a stored copy that is read late", () => {
 		expect(await stored.get("/api/sessions")?.json()).toEqual(partial);
 		await refresh(unchanged());
 		expect(sentTag()).toBe('"a"');
+	});
+
+	it("does not replace the newer answer that another tab has stored since", async () => {
+		keepPartial(2 * MINUTE);
+		const { caches: fast } = globalThis;
+		await startSlowly(10, good('"b"', { age: 9 * MINUTE }));
+		await until(5);
+		keepCopy('"c"', 0);
+		replace("caches", fast);
+		await until(10);
+		expect(showsCopy()).toBe(true);
+		expect(dataStatus.value).toEqual(shownAs(null, 2 * MINUTE + 10 * SECOND));
+		expect(keptEtag()).toBe('"c"');
+	});
+
+	it("is not stored again over the answer that replaces it", async () => {
+		keepPartial(2 * MINUTE);
+		const { caches: fast } = globalThis;
+		await startSlowly(3, good('"b"', { age: 9 * MINUTE }));
+		replace("caches", fast);
+		await slowReading(1);
+		await until(3);
+		expect(showsCopy()).toBe(true);
+		await refresh(good('"c"'));
+		expect(keptEtag()).toBe('"c"');
+		await pass(SECOND);
+		expect(keptEtag()).toBe('"c"');
 	});
 
 	it.each([

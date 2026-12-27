@@ -49,6 +49,18 @@ function writeWhileShown(
 	return written;
 }
 
+export async function writeLateCopy(
+	copy: Copy,
+	isShown: () => boolean,
+): Promise<void> {
+	await written;
+	// Another tab can have stored newer sessions while this copy was being read.
+	const stored = await readLastGood();
+	if (stored === undefined) return;
+	if (stored?.fromSnapshot === false && stored.dataAt > copy.dataAt) return;
+	await writeWhileShown(copy, isShown);
+}
+
 export async function writeSnapshot(
 	snapshot: Copy,
 	isShown: () => boolean,

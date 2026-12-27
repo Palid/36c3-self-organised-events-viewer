@@ -7,6 +7,7 @@ import {
 	type Copy,
 	confirmLastGood,
 	readLastGood,
+	writeLateCopy,
 	writeLastGood,
 	writeSnapshot,
 } from "./last-good";
@@ -174,7 +175,7 @@ function showLate(copy: Copy | null): void {
 		if (!snapshotShown) {
 			if (!isOlder(dataAt, copy.dataAt, at)) return;
 			// The older answer has taken its place in storage.
-			writeLastGood(copy.body, copy.etag, copy.dataAt);
+			writeLateCopy(copy, () => schedule.value === copy.schedule);
 		}
 	}
 	snapshotLimit.abort();

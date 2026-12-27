@@ -15,6 +15,7 @@ import {
 	confirmLastGood,
 	readLastGood,
 	writeLastGood,
+	writeLateCopy,
 	writeSnapshot as writeSnapshotCopy,
 } from "./last-good";
 
@@ -251,6 +252,40 @@ describe("a stored snapshot", () => {
 	});
 });
 
+describe("a copy that was read late", () => {
+	const at = (ms: number) => new Date(dataAt.getTime() + ms);
+	const late = { body, schedule, etag, dataAt, fromSnapshot: false };
+	const shown = () => true;
+
+	it.each([
+		["nothing", async () => {}],
+		["an older answer", () => writeLastGood(body, '"b"', at(-1))],
+		["an answer that is as old", () => writeLastGood(body, '"b"', dataAt)],
+		["a snapshot that seems newer", () => writeSnapshot(body, '"b"', at(1))],
+	])("is written over %s", async (_, prepare) => {
+		await prepare();
+		await writeLateCopy(late, shown);
+		expect(await readLastGood()).toEqual(late);
+	});
+
+	it("is not written over a newer answer", async () => {
+		await writeLastGood(body, '"b"', at(1));
+		await writeLateCopy(late, shown);
+		expect((await readLastGood())?.etag).toBe('"b"');
+	});
+
+	it("is not written over a newer answer that is still being written", async () => {
+		const first = writeLastGood(body, '"b"', at(1));
+		await Promise.all([first, writeLateCopy(late, shown)]);
+		expect((await readLastGood())?.etag).toBe('"b"');
+	});
+
+	it("is not written when it is no longer shown", async () => {
+		await writeLateCopy(late, () => false);
+		expect(await readLastGood()).toBeNull();
+	});
+});
+
 describe("readLastGood", () => {
 	const headers = { etag, "x-generated-at": dataAt.toISOString() };
 	const [session] = sample.sessions;
@@ -429,6 +464,16 @@ describe("storage that hangs", () => {
 			expect(late).not.toHaveBeenCalled();
 		},
 	);
+
+	it("does not write a late copy when the look before it is slow too", async () => {
+		await slowReading();
+		const copy = { body, schedule, etag, dataAt, fromSnapshot: false };
+		writeLateCopy(copy, () => true);
+		await settle();
+		await pass(2_000);
+		await pass(1_000);
+		expect([...(stores.get("sessions-data-v1")?.keys() ?? [])]).toEqual([]);
+	});
 
 	it("writes an answer while the look before a snapshot is pending", async () => {
 		await slowReading();
