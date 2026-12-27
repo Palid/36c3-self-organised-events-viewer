@@ -11,7 +11,7 @@ import {
 import type { FieldDef, Session } from "./types";
 
 export const typeName = (s: Session): string =>
-	`${TYPE_LABEL[s.type]} ${s.type === "official" ? "talk" : "session"}`;
+	`${TYPE_LABEL[s.type]} ${s.type === "official" && s.format === "Talk" ? "talk" : "session"}`;
 
 export const titleIsLong = (title: string): boolean => title.length > 60;
 

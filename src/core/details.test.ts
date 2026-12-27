@@ -38,12 +38,15 @@ const make = (id: string, over: Partial<Session> = {}): Session => ({
 describe("the headline", () => {
 	it("names the kind of session", () => {
 		const types = ["official", "assembly", "sos", "other"] as const;
-		expect(types.map((type) => typeName(make("a", { type })))).toEqual([
+		const names = (format: string) =>
+			types.map((type) => typeName(make("a", { type, format })));
+		expect(names("Talk")).toEqual([
 			"Official talk",
 			"Assembly session",
 			"Self-organized session",
 			"Other session",
 		]);
+		expect(names("Concert")[0]).toBe("Official session");
 	});
 
 	it("calls a title long above 60 characters", () => {
