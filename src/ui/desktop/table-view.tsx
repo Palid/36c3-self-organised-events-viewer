@@ -32,6 +32,9 @@ import { ArrowIcon } from "../shared/icons";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
+// The widths in the rules are pixels at this text size, and grow with the visitor's own.
+const DEFAULT_TEXT_SIZE = 16;
+
 interface RowProps {
 	session: Session;
 	columns: FieldDef[];
@@ -121,7 +124,11 @@ export function TableView() {
 	const width = useSignal(0);
 	useLayoutEffect(() => {
 		const observer = new ResizeObserver(([entry]) => {
-			if (entry) width.value = entry.contentRect.width;
+			if (!entry) return;
+			const textSize = Number.parseFloat(
+				getComputedStyle(document.documentElement).fontSize,
+			);
+			width.value = (entry.contentRect.width * DEFAULT_TEXT_SIZE) / textSize;
 		});
 		if (container.current) observer.observe(container.current);
 		return () => observer.disconnect();
@@ -144,10 +151,10 @@ export function TableView() {
 	);
 
 	return (
-		<div ref={container}>
+		<div ref={container} class="table-view__frame">
 			<table
 				class="table-view"
-				style={{ minWidth: `${tableMinWidth(columns)}px` }}
+				style={{ minWidth: `${tableMinWidth(columns) / DEFAULT_TEXT_SIZE}rem` }}
 			>
 				{shownDay && (
 					<caption class="visually-hidden">
@@ -162,7 +169,7 @@ export function TableView() {
 								scope="col"
 								class={`is-${key}`}
 								aria-sort={ariaSort(sort, key)}
-								style={{ width: `${width}%` }}
+								style={{ "--width": `${width}%` }}
 							>
 								<button
 									type="button"

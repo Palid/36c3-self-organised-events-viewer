@@ -32,6 +32,7 @@
 }
 
 .table-view thead th {
+	width: var(--width);
 	position: sticky;
 	top: 0;
 	z-index: 3;
@@ -98,9 +99,24 @@
 	padding: 0;
 }
 
-/* With only the start and the title beside it, 7% is too narrow for both buttons. */
-.table-view .is-date + .is-title + .table-view__actions {
-	width: 8%;
+/*
+ * With only the start and the title, the start and the buttons keep room for their content and the title gives way.
+ * Never for more columns: some browsers do not let a container scroll to what overflows it.
+ */
+.table-view__frame:has(.is-date + .is-title + .table-view__actions) {
+	container-type: inline-size;
+}
+
+.table-view thead .is-date:has(+ .is-title + .table-view__actions) {
+	width: max(100cqi * 9 / 55, 32px + 2.8rem);
+}
+
+.table-view thead .is-date + .is-title:has(+ .table-view__actions) {
+	width: auto;
+}
+
+.table-view thead .is-date + .is-title + .table-view__actions {
+	width: max(100cqi * 8 / 55, 68px);
 }
 
 .table-view__actions > div {
