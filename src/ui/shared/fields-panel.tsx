@@ -63,6 +63,7 @@ function DesktopPanel() {
 					</thead>
 					<FieldGroups withShow />
 				</table>
+				<LastSwitchNotes withShow />
 				<div class="fields-panel__actions">
 					<button
 						type="button"
@@ -113,6 +114,7 @@ function PhonePanel() {
 						</thead>
 						<FieldGroups />
 					</table>
+					<LastSwitchNotes />
 					{fieldsMoved(fields.value, available.value) && (
 						<div class="fields-panel__actions">
 							<ResetButton dialog={ref} />
@@ -145,6 +147,37 @@ function ResetButton({
 	);
 }
 
+const LAST_NOTE = {
+	show: {
+		id: "fields-panel-last-column",
+		text: "The table needs at least one column.",
+	},
+	search: {
+		id: "fields-panel-last-search",
+		text: "Search needs at least one field.",
+	},
+};
+
+const isLast = (use: keyof typeof LAST_NOTE): boolean =>
+	activeFields.value[use].length === 1;
+
+function LastSwitchNotes({ withShow = false }: { withShow?: boolean }) {
+	const notes = [
+		withShow && isLast("show") && LAST_NOTE.show,
+		isLast("search") && LAST_NOTE.search,
+	].filter((note) => note !== false);
+	if (notes.length === 0) return null;
+	return (
+		<div class="fields-panel__last">
+			{notes.map(({ id, text }) => (
+				<p key={id} id={id} class="fields-panel__note">
+					{text}
+				</p>
+			))}
+		</div>
+	);
+}
+
 function FieldGroups({ withShow = false }: { withShow?: boolean }) {
 	return fieldRows(available.value, activeFields.value, daySessions.value).map(
 		(group) => (
@@ -169,6 +202,9 @@ function FieldGroups({ withShow = false }: { withShow?: boolean }) {
 								<Switch
 									name={row.showName}
 									on={row.show}
+									lastNote={
+										row.show && isLast("show") ? LAST_NOTE.show.id : undefined
+									}
 									flip={() => toggleFieldUse("show", row.key)}
 								/>
 							</td>
@@ -177,6 +213,11 @@ function FieldGroups({ withShow = false }: { withShow?: boolean }) {
 							<Switch
 								name={row.searchName}
 								on={row.search}
+								lastNote={
+									row.search && isLast("search")
+										? LAST_NOTE.search.id
+										: undefined
+								}
 								flip={() => toggleFieldUse("search", row.key)}
 							/>
 						</td>
@@ -203,15 +244,27 @@ function FieldGroups({ withShow = false }: { withShow?: boolean }) {
 function Switch({
 	name,
 	on,
+	lastNote,
 	flip,
 }: {
 	name: string;
 	on: boolean;
+	lastNote?: string | undefined;
 	flip: () => void;
 }) {
 	return (
 		<label class="fields-panel__switch">
-			<input type="checkbox" aria-label={name} checked={on} onChange={flip} />
+			<input
+				type="checkbox"
+				aria-label={name}
+				aria-disabled={lastNote ? true : undefined}
+				aria-describedby={lastNote}
+				checked={on}
+				onClick={(event) => {
+					if (lastNote) event.preventDefault();
+				}}
+				onChange={flip}
+			/>
 		</label>
 	);
 }

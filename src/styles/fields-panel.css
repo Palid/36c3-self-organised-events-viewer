@@ -16,6 +16,8 @@
 	border: 2px solid var(--ink);
 	background: var(--field);
 	overflow-y: auto;
+	/* Keeps a focused switch above the reasons, which stay at the bottom edge. */
+	scroll-padding-bottom: 64px;
 }
 
 /* The search bar and the view bar can each take a second row above the panel. */
@@ -66,6 +68,7 @@
 	min-height: 0;
 	padding-bottom: 32px;
 	overflow-y: auto;
+	scroll-padding-bottom: 64px;
 	overscroll-behavior: contain;
 }
 
@@ -146,8 +149,32 @@
 	cursor: pointer;
 }
 
+.fields-panel__switch:has([aria-disabled="true"]),
+.fields-panel__switch [aria-disabled="true"] {
+	cursor: not-allowed;
+}
+
 .is-phone .fields-panel__switch {
 	height: var(--control);
+}
+
+/* Stays in sight while the fields scroll, because the switch it explains can be anywhere in the list. */
+.fields-panel__last {
+	position: sticky;
+	/* Over the panel's own space at the end, where the fields would show through. */
+	bottom: -8px;
+	padding: 8px 18px;
+	background: var(--field);
+}
+
+.is-phone .fields-panel__last {
+	bottom: -32px;
+	padding-inline: 16px;
+	background: var(--bg);
+}
+
+.fields-panel__last p {
+	margin: 0;
 }
 
 .fields-panel__actions {
