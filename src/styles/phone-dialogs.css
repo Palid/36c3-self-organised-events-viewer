@@ -1,0 +1,145 @@
+.phone-filters,
+.phone-details {
+	width: 100%;
+	max-width: 100%;
+	padding: 0;
+	border: 0;
+	overscroll-behavior: contain;
+}
+
+.phone-filters {
+	flex-direction: column;
+	max-height: min(780px, calc(100dvh - 64px));
+	margin: auto 0 0;
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--ink);
+}
+
+.phone-filters[open] {
+	display: flex;
+}
+
+.phone-filters::backdrop {
+	background: rgb(3 18 2 / 0.6);
+}
+
+.phone-filters__sheet {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	padding-right: env(safe-area-inset-right);
+	padding-left: env(safe-area-inset-left);
+}
+
+.phone-filters__head {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 4px 6px 16px;
+}
+
+.phone-filters__title {
+	margin: 0;
+	font-size: 42px;
+}
+
+.phone-filters__link {
+	min-height: var(--control);
+	padding: 0 12px;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.phone-filters__body {
+	flex: 1;
+	min-height: 0;
+	padding: 0 4px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.phone-filters__more {
+	padding: 4px 0 12px;
+	border-top: 1px solid var(--line);
+}
+
+.phone-filters__finished {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 46px;
+	padding: 0 12px;
+	cursor: pointer;
+}
+
+.phone-filters__data {
+	padding: 0 12px;
+}
+
+.phone-filters__foot {
+	flex: none;
+	padding: 10px 16px max(22px, env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+}
+
+.phone-filters__show {
+	width: 100%;
+	height: 54px;
+	background: var(--green);
+	color: var(--near-black);
+}
+
+.phone-details {
+	height: 100dvh;
+	max-height: 100dvh;
+	margin: 0;
+	overflow-y: auto;
+	scroll-padding: 64px 0 100px;
+}
+
+.phone-details__screen {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+	padding-right: env(safe-area-inset-right);
+	padding-left: env(safe-area-inset-left);
+	background: inherit;
+}
+
+.phone-details__bar,
+.phone-details__foot {
+	position: sticky;
+	z-index: 1;
+	flex: none;
+	background: inherit;
+}
+
+.phone-details__bar {
+	top: 0;
+	display: flex;
+	justify-content: space-between;
+	padding: calc(8px + env(safe-area-inset-top)) 8px 4px;
+}
+
+.phone-details__back {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: var(--control);
+	padding: 0 12px 0 8px;
+	font-weight: 700;
+}
+
+.phone-details__body {
+	flex: 1;
+	padding: 10px 20px 28px;
+}
+
+.phone-details__foot {
+	bottom: 0;
+	padding: 12px 20px max(24px, env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+}
