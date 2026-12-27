@@ -130,6 +130,10 @@ describe("the hosting configuration", () => {
 		expect(config.fluid).toBe(true);
 	});
 
+	it("runs the function in Frankfurt, near the feed and the visitors", () => {
+		expect(config.regions).toEqual(["fra1"]);
+	});
+
 	it("lets the function outlast its wait for the feed", () => {
 		expect(config.functions["api/sessions.ts"].maxDuration).toBe(120);
 	});

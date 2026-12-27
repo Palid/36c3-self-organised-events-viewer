@@ -150,7 +150,7 @@ A push to `master` releases the app on Vercel. `vercel.json` sets:
 - the install command, the output folder `dist` and the Bun version on Vercel (1.4.x);
 - Fluid compute for the function, so that one running copy can answer several requests at once;
 - the build command, which also runs `bun run snapshot`. That reads the feed for up to 3 minutes. If the feed does not answer, the release has no snapshot, and the build goes on;
-- a time limit of 120 seconds for `api/sessions.ts`;
+- a time limit of 120 seconds for `api/sessions.ts`, and Frankfurt (`fra1`) as its region, near the feed and the visitors;
 - a rewrite that serves the app for page addresses;
 - a Content Security Policy that allows only the app's own host (and `data:` images), `nosniff` and no referrer;
 - a browser lifetime of one hour for the files in `/assets/`, and a check on every load for the page, the service worker and the snapshot.

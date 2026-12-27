@@ -3,6 +3,7 @@
 	"framework": null,
 	"bunVersion": "1.4.x",
 	"fluid": true,
+	"regions": ["fra1"],
 	"installCommand": "bun install --frozen-lockfile",
 	"buildCommand": "bun run build && (bun run snapshot || true)",
 	"outputDirectory": "dist",
