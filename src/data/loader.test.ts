@@ -2017,15 +2017,85 @@ describe("a request that hangs", () => {
 		expect(askingSnapshot).toHaveBeenCalledTimes(2);
 	});
 
-	it("does not stop a snapshot that is on its way", async () => {
-		const snapshot = later();
-		snapshotReply = snapshot.waiting;
+	const after =
+		(seconds: number, next: Reply): Reply =>
+		(signal) =>
+			new Promise((resolve, reject) => {
+				signal.addEventListener("abort", () => reject(signal.reason));
+				setTimeout(() => resolve(answered(next)), seconds * SECOND);
+			});
+	const snapshotSignal = (call: number) =>
+		(askingSnapshot.mock.calls[call] as [string, RequestInit])[1]
+			.signal as AbortSignal;
+
+	it("is given up together with a snapshot that hangs, after its time limit too", async () => {
+		snapshotReply = untilAborted;
 		await start(untilAborted);
-		await pass(20 * SECOND);
-		await comeOnline();
 		await pass(5 * SECOND);
+		await pass(65 * SECOND);
+		expect(snapshotSignal(0).aborted).toBe(true);
+		snapshotReply = taken(HOUR);
+		await comeOnline();
+		expect(askingSnapshot).toHaveBeenCalledTimes(2);
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+	});
+
+	it("does not pass the time limit of a failed snapshot on to the next one", async () => {
+		snapshotReply = offline;
+		await start(untilAborted);
+		await pass(5 * SECOND);
+		await pass(35 * SECOND);
+		snapshotReply = after(21, taken(HOUR));
+		await comeOnline();
+		await pass(20 * SECOND);
+		expect(snapshotSignal(1).aborted).toBe(false);
+		expect(dataStatus.value).toEqual(LOADING);
+		await pass(SECOND);
+		expect(dataStatus.value).toEqual(shownAs("failed"));
+	});
+
+	it.each([
+		["the connection comes back", comeOnline],
+		["the visitor returns", () => show("visible")],
+	])(
+		"is given up together with a snapshot that hangs when %s",
+		async (_, comeBack) => {
+			snapshotReply = untilAborted;
+			await start(untilAborted);
+			await pass(5 * SECOND);
+			await pass(15 * SECOND);
+			expect(snapshotSignal(0).aborted).toBe(false);
+			snapshotReply = taken(HOUR);
+			const seen: unknown[] = [];
+			const stop = dataStatus.subscribe((value) => seen.push(value));
+			await comeBack();
+			stop();
+			expect(snapshotSignal(0).aborted).toBe(true);
+			expect(askingSnapshot).toHaveBeenCalledTimes(2);
+			expect(seen).toEqual([LOADING, shownAs("failed")]);
+		},
+	);
+
+	it("does not stop a snapshot whose answer has begun", async () => {
+		let body: ReadableStreamDefaultController<Uint8Array> | undefined;
+		snapshotReply = () =>
+			new Response(
+				new ReadableStream<Uint8Array>({
+					start: (controller) => {
+						body = controller;
+					},
+				}),
+			);
+		await start(untilAborted);
+		await pass(5 * SECOND);
+		await pass(15 * SECOND);
+		await comeOnline();
 		expect(askingSnapshot).toHaveBeenCalledTimes(1);
-		await snapshot.answer(taken(HOUR));
+		expect(snapshotSignal(0).aborted).toBe(false);
+		const text = await answered(taken(HOUR)).text();
+		body?.enqueue(new TextEncoder().encode(text));
+		body?.close();
+		await settle();
 		expect(dataStatus.value).toEqual(shownAs("failed"));
 	});
 
@@ -2043,15 +2113,19 @@ describe("a request that hangs", () => {
 	});
 });
 
+const randomFrom = (seed: number) => {
+	let state = seed;
+	return (below: number) => {
+		state = (state * 48_271) % 2_147_483_647;
+		return state % below;
+	};
+};
+
 describe("a long random run", () => {
 	it.each(Array.from({ length: 40 }, (_, seed) => seed + 1))(
 		"keeps its promises: seed %i",
 		async (seed) => {
-			let state = seed;
-			const random = (below: number) => {
-				state = (state * 48_271) % 2_147_483_647;
-				return state % below;
-			};
+			const random = randomFrom(seed);
 			const pick = <T>(...choices: T[]) => choices[random(choices.length)] as T;
 
 			let quick = false;
@@ -2143,6 +2217,33 @@ describe("a long random run", () => {
 			reply = good('"last"');
 			for (let i = 0; i < 20; i++) await pass(MINUTE);
 			expect(keptEtag()).toBe('"last"');
+		},
+	);
+});
+
+describe("a random first visit without an answer", () => {
+	it.each(Array.from({ length: 40 }, (_, seed) => seed + 1))(
+		"shows the snapshot soon after the last restart: seed %i",
+		async (seed) => {
+			const random = randomFrom(seed);
+			const pick = <T>(...choices: T[]) => choices[random(choices.length)] as T;
+			await slowReading(pick(0, 1, 3, 12));
+			snapshotReply = (signal) => pick(offline, untilAborted, missing)(signal);
+			await start(untilAborted);
+			const steps = 5 + random(60);
+			for (let second = 0; second < steps; second++) {
+				await pass(SECOND);
+				if (random(6) === 0) device.dispatchEvent(new Event("online"));
+				if (random(6) === 0) await show("visible");
+				await settle();
+			}
+			expect(schedule.value).toBeNull();
+			snapshotReply = taken(HOUR);
+			device.dispatchEvent(new Event("online"));
+			await settle();
+			for (let second = 0; second < 15; second++) await pass(SECOND);
+			expect(schedule.value).not.toBeNull();
+			for (let i = 0; i < 40; i++) await pass(SECOND);
 		},
 	);
 });

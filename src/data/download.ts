@@ -33,16 +33,20 @@ export async function download(
 		clearTimeout(timer);
 		timer = setTimeout(() => limit.abort(), time);
 	};
-	waitForData(answerWithin);
-	const response = await fetch(path, {
-		cache: "no-cache",
-		headers,
-		signal: limit.signal,
-	});
-	waitForData(NEXT_PIECE_WITHIN);
-	onAnswer();
-	const answeredAt = Date.now();
-	// The connection can also drop here, halfway through the body.
-	const body = await readBody(response, () => waitForData(NEXT_PIECE_WITHIN));
-	return { response, answeredAt, body };
+	try {
+		waitForData(answerWithin);
+		const response = await fetch(path, {
+			cache: "no-cache",
+			headers,
+			signal: limit.signal,
+		});
+		waitForData(NEXT_PIECE_WITHIN);
+		onAnswer();
+		const answeredAt = Date.now();
+		// The connection can also drop here, halfway through the body.
+		const body = await readBody(response, () => waitForData(NEXT_PIECE_WITHIN));
+		return { response, answeredAt, body };
+	} finally {
+		clearTimeout(timer);
+	}
 }

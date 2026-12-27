@@ -116,3 +116,25 @@ it("starts the 55 seconds again when the answer begins", async () => {
 	await pass(1);
 	expect(limit.signal.aborted).toBe(true);
 });
+
+it.each([
+	["succeeds", () => Promise.resolve(new Response("a"))],
+	["fails before the answer", () => Promise.reject(new TypeError("offline"))],
+	[
+		"fails halfway",
+		() =>
+			Promise.resolve(
+				new Response(
+					new ReadableStream({
+						start: (controller) => controller.error(new TypeError("dropped")),
+					}),
+				),
+			),
+	],
+])("leaves no time limit behind when it %s", async (_, answer) => {
+	network.mockImplementation(answer as never);
+	await download("/x", limit).catch(() => null);
+	expect(jest.getTimerCount()).toBe(0);
+	await pass(LIMIT);
+	expect(limit.signal.aborted).toBe(false);
+});

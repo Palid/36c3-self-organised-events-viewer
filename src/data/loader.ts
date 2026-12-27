@@ -192,8 +192,11 @@ function showLate(copy: Copy | null): void {
 	showCopy(copy, failure ?? (isOld(copy.dataAt, at) ? problem : null));
 }
 
-async function showSnapshot(limit: AbortController): Promise<boolean> {
-	const snapshot = await readSnapshot(limit);
+async function showSnapshot(
+	limit: AbortController,
+	onAnswer: () => void,
+): Promise<boolean> {
+	const snapshot = await readSnapshot(limit, onAnswer);
 	if (snapshot === null) return false;
 	// Another tab can have stored newer sessions in the meantime.
 	const stored = await readLastGood(showLate);
@@ -233,11 +236,17 @@ async function check(
 
 async function refresh(): Promise<void> {
 	lastAttempt = Date.now();
-	const limit = new AbortController();
-	snapshotLimit = limit;
 	let snapshot: Promise<boolean> | undefined;
+	let arriving = false;
 	const askForSnapshot = () => {
-		snapshot ??= showSnapshot(limit);
+		if (snapshot === undefined) {
+			snapshotLimit = new AbortController();
+			snapshot = showSnapshot(snapshotLimit, () => {
+				arriving = true;
+			}).finally(() => {
+				arriving = false;
+			});
+		}
 		return snapshot;
 	};
 	const askWithoutSessions = () => {
@@ -247,11 +256,12 @@ async function refresh(): Promise<void> {
 	const ask = async (): Promise<DataProblem | null> => {
 		const problem = await check(CHECK_AGAIN_AFTER, () => clearTimeout(timer));
 		if (problem !== GIVEN_UP) return problem;
-		// A snapshot that failed on the lost connection can succeed on the new one.
-		snapshot?.then(() => {
+		// A snapshot that hangs or failed on the lost connection can succeed on the new one.
+		if (snapshot !== undefined && !arriving) {
+			snapshotLimit.abort();
 			snapshot = undefined;
 			askWithoutSessions();
-		});
+		}
 		return ask();
 	};
 	const problem = await ask();
