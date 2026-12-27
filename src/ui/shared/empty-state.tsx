@@ -23,6 +23,23 @@ import {
 	view,
 } from "../../state/store";
 
+// The button goes away with its message, so focus moves on to the first session it revealed.
+export async function revealSessions(
+	button: HTMLElement,
+	reveal: () => void | Promise<void>,
+): Promise<void> {
+	const list = button.parentElement?.parentElement as HTMLElement;
+	const sessions = () => [...list.querySelectorAll<HTMLElement>(".cover")];
+	const before = sessions();
+	await reveal();
+	requestAnimationFrame(() => {
+		if (button.isConnected || document.activeElement !== document.body) return;
+		const revealed = sessions().find((session) => !before.includes(session));
+		if (!revealed) list.tabIndex = -1;
+		(revealed ?? list).focus();
+	});
+}
+
 export function EmptyState() {
 	const otherDay = nearestDayWithSessions(
 		sessions.value,
@@ -68,7 +85,9 @@ export function EmptyState() {
 			<button
 				type="button"
 				class="empty-state__button"
-				onClick={fixes[state.fix]}
+				onClick={({ currentTarget }) =>
+					revealSessions(currentTarget, fixes[state.fix])
+				}
 			>
 				{state.action}
 			</button>

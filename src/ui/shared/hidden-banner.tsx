@@ -1,5 +1,6 @@
 import { hiddenNotice } from "../../core/messages";
 import { layout, query, showAllFilters, view } from "../../state/store";
+import { revealSessions } from "./empty-state";
 
 export function HiddenBanner() {
 	const { visible, hiddenByFilters } = query.value;
@@ -12,7 +13,9 @@ export function HiddenBanner() {
 			<button
 				type="button"
 				class="hidden-banner__button hoverable"
-				onClick={showAllFilters}
+				onClick={({ currentTarget }) =>
+					revealSessions(currentTarget, showAllFilters)
+				}
 			>
 				Show them
 			</button>
