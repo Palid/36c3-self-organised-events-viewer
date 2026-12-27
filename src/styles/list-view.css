@@ -1,0 +1,163 @@
+.list-view__group {
+	padding-top: 6px;
+}
+
+.list-view__heading {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	padding: 14px 28px 8px;
+	background: var(--bg);
+}
+
+.list-view__name {
+	margin: 0;
+	font-size: var(--size-view-heading);
+}
+
+.list-view__note {
+	color: var(--muted);
+	font-size: 17px;
+}
+
+.list-view__row {
+	position: relative;
+	display: grid;
+	grid-template-columns: 36px minmax(0, 1fr) 184px 44px 40px;
+	column-gap: 14px;
+	align-items: center;
+	padding: 13px 10px 13px 28px;
+	border-top: 1px solid var(--line);
+}
+
+/* Keeps a focused control clear of the sticky heading. */
+.list-view__row :where(button, a),
+.list-view__more {
+	scroll-margin-top: 84px;
+}
+
+.list-view__main,
+.list-view__meta,
+.list-view__room {
+	min-width: 0;
+}
+
+.list-view__title {
+	margin: 0;
+	font-size: var(--size-card-title);
+	line-height: 1.28;
+	overflow-wrap: anywhere;
+}
+
+.list-view__title button {
+	font-weight: 700;
+}
+
+.list-view__line,
+.list-view__room {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.list-view__line {
+	margin-top: 3px;
+	color: var(--muted);
+}
+
+.list-view__room {
+	font-weight: 700;
+}
+
+.list-view__when {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin-top: 3px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.list-view__languages {
+	margin-left: auto;
+}
+
+.list-view__row > button,
+.list-view__hub {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	height: 44px;
+	padding: 0;
+}
+
+.list-view__row > button {
+	width: 44px;
+}
+
+.list-view__hub {
+	width: 40px;
+	margin-left: -14px;
+	opacity: 0;
+}
+
+.list-view__hub:focus-visible,
+.list-view__row:hover .list-view__hub,
+.list-view__row.plane .list-view__hub {
+	opacity: 1;
+}
+
+.list-view__hub svg {
+	width: 22px;
+	height: 22px;
+}
+
+.list-view__more {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	height: 48px;
+	padding: 0 28px 0 78px;
+	border-top: 1px solid var(--line);
+	font-weight: 700;
+}
+
+.list-view__more svg {
+	width: 20px;
+	height: 20px;
+}
+
+@media (max-width: 1340px) {
+	.list-view__row {
+		grid-template-columns: 36px minmax(0, 1fr) 44px 40px;
+		align-items: start;
+	}
+
+	/* A session without a description must not leave a gap above its room. */
+	.list-view__row > :not(.list-view__main, .list-view__meta) {
+		grid-row: span 2;
+	}
+
+	.list-view__meta {
+		display: flex;
+		grid-row: 2;
+		grid-column: 2;
+		align-items: center;
+		gap: 16px;
+		margin-top: 3px;
+	}
+
+	.list-view__room {
+		flex: 0 1 auto;
+	}
+
+	.list-view__when {
+		flex: 1 0 auto;
+		margin: 0;
+	}
+}

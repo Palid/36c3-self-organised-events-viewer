@@ -1,3 +1,130 @@
+import type { TargetedMouseEvent } from "preact";
+import { TYPE_CLASS } from "../../core/colours";
+import { roomLabel, hubLabel } from "../../core/details";
+import { fieldByKey, TYPE_LABEL } from "../../core/fields";
+import { groupJump } from "../../core/jump";
+import { cardLine } from "../../core/query";
+import { statusOf, whenLabel } from "../../core/time";
+import type { Session, Status } from "../../core/types";
+import {
+	current,
+	expandNow,
+	listGroups,
+	now,
+	openSession,
+} from "../../state/store";
+import { Citizen } from "../shared/citizen";
+import { ArrowIcon, ChevronIcon } from "../shared/icons";
+import { ProgressPie } from "../shared/progress-pie";
+import { StarButton } from "../shared/star-button";
+
+interface RowProps {
+	session: Session;
+	status: Status;
+	when: string;
+	selected: boolean;
+}
+
+function Row({ session, status, when, selected }: RowProps) {
+	const room = roomLabel(session);
+	const line = cardLine(session);
+	return (
+		<article
+			class={`list-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}`}
+		>
+			<Citizen
+				type={session.type}
+				size={36}
+				over={status === "over"}
+				label={TYPE_LABEL[session.type]}
+			/>
+			<div class="list-view__main">
+				<h3 class="list-view__title">
+					<button
+						type="button"
+						class="cover"
+						onClick={() => openSession(session.id)}
+					>
+						{session.title}
+					</button>
+				</h3>
+				{line && <div class="list-view__line">{line}</div>}
+			</div>
+			<div class="list-view__meta">
+				<div class="list-view__room" title={room}>
+					{room}
+				</div>
+				<div class="list-view__when">
+					{status === "live" && <ProgressPie session={session} />}
+					<span>{when}</span>
+					<span class="list-view__languages">
+						{fieldByKey("language").cell(session)}
+					</span>
+				</div>
+			</div>
+			<StarButton session={session} />
+			{session.url && (
+				<a
+					class="list-view__hub hoverable"
+					href={session.url}
+					target="_blank"
+					rel="noopener"
+					aria-label={hubLabel(session.title)}
+				>
+					<ArrowIcon />
+				</a>
+			)}
+		</article>
+	);
+}
+
+// The button goes away, so focus moves on to the first session it revealed.
+function showMore({ currentTarget }: TargetedMouseEvent<HTMLButtonElement>) {
+	const lastShown = currentTarget.previousElementSibling;
+	expandNow();
+	requestAnimationFrame(() => {
+		lastShown?.nextElementSibling
+			?.querySelector("button")
+			?.focus({ preventScroll: true });
+	});
+}
+
 export function ListView() {
-	return null;
+	const time = now.value;
+	const selectedId = current.value?.id;
+	return (
+		<>
+			{listGroups.value.map((group) => (
+				<section
+					key={group.id}
+					class="list-view__group"
+					data-j={groupJump(group)}
+				>
+					<div class="list-view__heading">
+						<h2 class="list-view__name display">{group.heading}</h2>
+						<span class="list-view__note">{group.note}</span>
+					</div>
+					{group.sessions.map((session) => (
+						<Row
+							key={session.id}
+							session={session}
+							status={statusOf(session, time)}
+							when={whenLabel(session, time)}
+							selected={session.id === selectedId}
+						/>
+					))}
+					{group.more > 0 && (
+						<button
+							type="button"
+							class="list-view__more hoverable"
+							onClick={showMore}
+						>
+							Show {group.more} more on now
+							<ChevronIcon />
+						</button>
+					)}
+				</section>
+			))}
+		</>
+	);
 }
