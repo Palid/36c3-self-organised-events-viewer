@@ -39,6 +39,18 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* "Self-organized" leaves little room, so a count of three digits comes closer and runs a little into the row's padding. */
+.filter-type .filters__name {
+	flex: 1 1 auto;
+}
+
+.filter-type .filters__count {
+	flex-shrink: 99999;
+	min-width: calc(3ch - 9px);
+	margin-left: -8px;
+	text-align: end;
+}
+
 .filter-facets {
 	flex: none;
 	margin-top: 16px;
@@ -108,7 +120,11 @@
 	line-height: 1.25;
 }
 
+/* A third digit runs into the gap, so that the name keeps its line breaks. */
 .filter-facets__option .filters__count {
+	display: flex;
+	justify-content: flex-end;
+	max-width: 1.125rem;
 	font-variant-numeric: normal;
 }
 

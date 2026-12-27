@@ -18,12 +18,17 @@ button {
 	align-items: center;
 	justify-content: center;
 	gap: 10px;
-	height: 56px;
 	background: var(--button);
 	color: var(--button-ink);
 	font-size: 1.125rem;
 	font-weight: 700;
 	text-decoration: none;
+}
+
+/* The buttons that share the class set their own height. */
+.button-main:where(a) {
+	min-height: 56px;
+	padding: 4px 16px;
 }
 
 /* :where keeps this no stronger than .toggle, so a pressed toggle stays green under the pointer. */
@@ -37,6 +42,11 @@ button {
 	--muted: var(--near-black);
 	background: var(--green);
 	color: var(--near-black);
+}
+
+/* The common ring is too faint on the hover fill of a dark plane. */
+[data-theme="dark"] .plane {
+	--focus: var(--ink);
 }
 
 .cover::after {

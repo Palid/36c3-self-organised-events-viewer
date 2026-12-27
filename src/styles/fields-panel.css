@@ -131,8 +131,10 @@
 	vertical-align: bottom;
 }
 
-.fields-panel__row:hover > * {
-	background: var(--hover);
+@media (hover: hover) {
+	.fields-panel__row:hover > * {
+		background: var(--hover);
+	}
 }
 
 .fields-panel__label {
