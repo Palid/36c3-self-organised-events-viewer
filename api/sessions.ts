@@ -1,3 +1,3 @@
-import { handleSessions } from "../src/feed/handler";
+import { createSessionsHandler } from "../src/feed/handler";
 
-export default { fetch: handleSessions };
+export default { fetch: createSessionsHandler() };

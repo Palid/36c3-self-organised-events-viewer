@@ -11,6 +11,7 @@ import api from "../../api/sessions";
 import config from "../../vercel.json" with { type: "json" };
 import { toPayload } from "./adapter";
 import saved from "./fixtures/schedule-v2.json";
+import { createSessionsHandler } from "./handler";
 
 const { schedule } = saved;
 const goodFeed = {
@@ -31,13 +32,19 @@ const feedWith = (readable: number, unreadable: number) => ({
 	},
 });
 const ADDRESS = "https://sessions.example/api/sessions";
-const ask = (init?: RequestInit) => api.fetch(new Request(ADDRESS, init));
+let handle: ReturnType<typeof createSessionsHandler>;
+const ask = (init?: RequestInit) => handle(new Request(ADDRESS, init));
 
 const upstream = spyOn(globalThis, "fetch");
 const log = spyOn(console, "error");
 
+const START = new Date("2026-12-27T11:05:00Z");
+const after = (seconds: number) =>
+	setSystemTime(new Date(START.getTime() + seconds * 1000));
+
 beforeEach(() => {
-	setSystemTime(new Date("2026-12-27T11:05:00Z"));
+	handle = createSessionsHandler();
+	setSystemTime(START);
 	upstream.mockResolvedValue(Response.json(goodFeed));
 	log.mockReturnValue(undefined);
 });
@@ -80,7 +87,7 @@ describe("a request the function does not answer", () => {
 	it.each(["?x=1", "?", "?x=1&y=2"])(
 		"is one with the query %p",
 		async (query) => {
-			const response = await api.fetch(new Request(ADDRESS + query));
+			const response = await handle(new Request(ADDRESS + query));
 			expect(response.status).toBe(400);
 			expect(Object.fromEntries(response.headers)).toEqual({
 				"cache-control": "no-store",
@@ -114,6 +121,11 @@ describe("a request the function does not answer", () => {
 });
 
 describe("the hosting configuration", () => {
+	it("serves the handler", async () => {
+		const response = await api.fetch(new Request(ADDRESS, { method: "POST" }));
+		expect(response.status).toBe(405);
+	});
+
 	it("runs the function on Fluid compute", () => {
 		expect(config.fluid).toBe(true);
 	});
@@ -158,7 +170,6 @@ describe("a readable feed", () => {
 
 	it("is served in full to a visitor who has the same sessions", async () => {
 		const first = await ask();
-		upstream.mockResolvedValue(Response.json(goodFeed));
 		const second = await ask({
 			headers: { "If-None-Match": first.headers.get("etag") ?? "" },
 		});
@@ -255,4 +266,90 @@ describe("a broken feed", () => {
 			await expectBroken("the feed has too few readable sessions");
 		},
 	);
+});
+
+describe("requests that arrive while the feed is read", () => {
+	const askTen = () => Promise.all(Array.from({ length: 10 }, () => ask()));
+	const holdFeed = () => {
+		const feed = Promise.withResolvers<Response>();
+		upstream.mockReturnValue(feed.promise);
+		return feed;
+	};
+
+	it("share one good answer", async () => {
+		const feed = holdFeed();
+		const asked = askTen();
+		await Bun.sleep(0);
+		feed.resolve(Response.json(goodFeed));
+		const responses = await asked;
+		expect(upstream).toHaveBeenCalledTimes(1);
+		const [first, ...others] = await Promise.all(
+			responses.map((response) => response.text()),
+		);
+		expect(JSON.parse(first ?? "")).toEqual(payloadOf(goodFeed));
+		expect(others).toEqual(Array.from({ length: 9 }, () => first ?? ""));
+	});
+
+	it("share one failure, and the next request asks again", async () => {
+		const feed = holdFeed();
+		const asked = askTen();
+		await Bun.sleep(0);
+		feed.reject(new TypeError("secret detail"));
+		const statuses = (await asked).map(({ status }) => status);
+		expect(statuses).toEqual(Array.from({ length: 10 }, () => 502));
+		expect(upstream).toHaveBeenCalledTimes(1);
+		expect(log).toHaveBeenCalledTimes(1);
+
+		upstream.mockResolvedValue(Response.json(goodFeed));
+		expect((await ask()).status).toBe(200);
+		expect(upstream).toHaveBeenCalledTimes(2);
+	});
+
+	it("are refused without waiting when they have a query or another method", async () => {
+		const feed = holdFeed();
+		const asked = ask();
+		expect((await handle(new Request(`${ADDRESS}?x=1`))).status).toBe(400);
+		expect((await ask({ method: "POST" })).status).toBe(405);
+		feed.resolve(Response.json(goodFeed));
+		expect((await asked).status).toBe(200);
+	});
+});
+
+describe("a good answer", () => {
+	it("is reused for 60 seconds as it was", async () => {
+		const first = await ask();
+		upstream.mockResolvedValue(Response.json(saved));
+		after(59);
+		const reused = await ask();
+		expect(upstream).toHaveBeenCalledTimes(1);
+		expect(Object.fromEntries(reused.headers)).toEqual(
+			Object.fromEntries(first.headers),
+		);
+		expect(await reused.text()).toBe(await first.text());
+	});
+
+	it.each([60, 61])("is read again after %p seconds", async (seconds) => {
+		await ask();
+		upstream.mockResolvedValue(Response.json(saved));
+		after(seconds);
+		const next = await ask();
+		expect(upstream).toHaveBeenCalledTimes(2);
+		expect(next.headers.get("x-generated-at")).toBe(new Date().toISOString());
+		expect(await next.json()).toEqual(payloadOf(saved));
+	});
+
+	it("outlasts a feed that breaks within its 60 seconds", async () => {
+		await ask();
+		upstream.mockRejectedValue(new TypeError("secret detail"));
+		after(59);
+		expect((await ask()).status).toBe(200);
+		after(61);
+		expect((await ask()).status).toBe(502);
+	});
+
+	it("does not hide a refusal", async () => {
+		await ask();
+		expect((await handle(new Request(`${ADDRESS}?x=1`))).status).toBe(400);
+		expect((await ask({ method: "POST" })).status).toBe(405);
+	});
 });

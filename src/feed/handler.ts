@@ -2,23 +2,31 @@ import { toPayload } from "./adapter";
 
 const FEED_URL = "https://api.events.ccc.de/congress/2026/schedule.v2.json";
 
+const KEEP_MS = 60_000;
+
+interface Answer {
+	status: number;
+	body: string;
+	headers: Record<string, string>;
+}
+
 const TOO_FEW = "the feed has too few readable sessions";
 
 const refuse = (
 	status: number,
 	reason: string,
 	headers?: Record<string, string>,
-): Response =>
-	new Response(JSON.stringify({ error: reason }), {
-		status,
-		headers: {
-			"Content-Type": "application/json",
-			"Cache-Control": "no-store",
-			...headers,
-		},
-	});
+): Answer => ({
+	status,
+	body: JSON.stringify({ error: reason }),
+	headers: {
+		"Content-Type": "application/json",
+		"Cache-Control": "no-store",
+		...headers,
+	},
+});
 
-const broken = (reason: string): Response => {
+const broken = (reason: string): Answer => {
 	console.error(`The sessions could not be loaded: ${reason}`);
 	return refuse(502, reason);
 };
@@ -42,17 +50,7 @@ const etagOf = async (body: string): Promise<string> => {
 	return `"${hex.join("")}"`;
 };
 
-export async function handleSessions(request: Request): Promise<Response> {
-	if (request.method !== "GET" && request.method !== "HEAD") {
-		return refuse(405, "only GET and HEAD requests are answered", {
-			Allow: "GET, HEAD",
-		});
-	}
-	// The CDN stores each address separately, so every new query would ask the feed again.
-	if (request.url.includes("?")) {
-		return refuse(400, "the address must not have a query");
-	}
-
+async function readFeed(): Promise<Answer> {
 	let feed: unknown;
 	try {
 		const response = await fetch(FEED_URL, {
@@ -77,16 +75,53 @@ export async function handleSessions(request: Request): Promise<Response> {
 	if (sessions.length < skipped.length) return broken(TOO_FEW);
 
 	const body = JSON.stringify(result.payload);
-	const headers = new Headers({
+	const headers: Record<string, string> = {
 		"Content-Type": "application/json; charset=utf-8",
 		"Cache-Control": "public, max-age=0, must-revalidate",
 		"Vercel-CDN-Cache-Control":
 			"max-age=300, stale-while-revalidate=86400, stale-if-error=86400",
 		ETag: await etagOf(body),
 		"X-Generated-At": new Date().toISOString(),
-	});
+	};
 	const feedVersion = result.feedVersion.replace(/[^\x20-\x7e]/g, "");
-	if (feedVersion) headers.set("X-Feed-Version", feedVersion);
+	if (feedVersion) headers["X-Feed-Version"] = feedVersion;
 
-	return new Response(body, { headers });
+	return { status: 200, body, headers };
+}
+
+export function createSessionsHandler(): (
+	request: Request,
+) => Promise<Response> {
+	let running: Promise<Answer> | undefined;
+	let kept: { answer: Answer; at: number } | undefined;
+
+	const readAndKeep = async (): Promise<Answer> => {
+		try {
+			const answer = await readFeed();
+			if (answer.status === 200) kept = { answer, at: Date.now() };
+			return answer;
+		} finally {
+			running = undefined;
+		}
+	};
+
+	const answerTo = async (request: Request): Promise<Answer> => {
+		if (request.method !== "GET" && request.method !== "HEAD") {
+			return refuse(405, "only GET and HEAD requests are answered", {
+				Allow: "GET, HEAD",
+			});
+		}
+		// The CDN stores each address separately, so every new query would get past its copy.
+		if (request.url.includes("?")) {
+			return refuse(400, "the address must not have a query");
+		}
+		if (kept && Date.now() - kept.at < KEEP_MS) return kept.answer;
+		running ??= readAndKeep();
+		return running;
+	};
+
+	return async (request) => {
+		const { body, ...init } = await answerTo(request);
+		return new Response(body, init);
+	};
 }
