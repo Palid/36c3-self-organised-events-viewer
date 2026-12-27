@@ -58,6 +58,8 @@ const FOCUSABLE_ROLES = [
 
 const TALK = "Securing Future Railway Radio";
 
+const TALK_AT_THE_SAME_TIME = "Reclaiming handwriting";
+const TALK_OVERLAPPING_BOTH = "The big lobby hack?";
 const AFTER_TALK = "2026-12-27T14:00";
 
 const TYPES = [...new Set(sample.sessions.map(({ type }) => type))];
@@ -289,6 +291,69 @@ const sessionButton = (page: Page, title: string): Locator =>
 const star = (page: Page, title: string): Locator =>
 	page.getByRole("main").getByRole("button", { name: `Save: ${title}` });
 
+async function expectOverlaps(
+	details: Locator,
+	title: string,
+	overlapping: string[],
+): Promise<void> {
+	await expect(
+		details.getByRole("heading", { level: 2, name: title }),
+	).toBeVisible();
+	const name = "Overlaps with what you saved";
+	await expect(details.getByRole("heading", { level: 3 })).toHaveText([
+		...(overlapping.length > 0 ? [name] : []),
+		"Next in this room",
+	]);
+	await expect(
+		details.locator("dl ~ h3").filter({ hasText: name }),
+	).toHaveCount(overlapping.length > 0 ? 1 : 0);
+	await expect(
+		details.getByRole("button", { name: /\d\d:\d\d to \d\d:\d\d/ }),
+	).toHaveCount(overlapping.length);
+	for (const other of overlapping) {
+		await expect(overlapRow(details, other)).toBeVisible();
+	}
+}
+
+const overlapRow = (details: Locator, title: string): Locator =>
+	details.getByRole("button", { name: `12:30 to 13:10 ${title}` });
+
+async function checkOverlaps(page: Page, phone: boolean): Promise<void> {
+	const details = page.getByLabel("Session details");
+	for (const title of [TALK, TALK_AT_THE_SAME_TIME]) {
+		await sessionButton(page, title).click();
+		await expectOverlaps(
+			details,
+			title,
+			title === TALK_AT_THE_SAME_TIME ? [TALK] : [],
+		);
+		await details.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(
+			details.getByRole("button", { name: "Saved", exact: true }),
+		).toBeVisible();
+		if (phone) {
+			await details.getByRole("button", { name: "All sessions" }).click();
+		}
+	}
+
+	await sessionButton(page, TALK_OVERLAPPING_BOTH).click();
+	await expectOverlaps(details, TALK_OVERLAPPING_BOTH, [
+		TALK,
+		TALK_AT_THE_SAME_TIME,
+	]);
+	await expectAccessible(page);
+
+	await overlapRow(details, TALK_AT_THE_SAME_TIME).click();
+	await expectOverlaps(details, TALK_AT_THE_SAME_TIME, [TALK]);
+	await expectAccessible(page);
+
+	await overlapRow(details, TALK).click();
+	await expectOverlaps(details, TALK, [TALK_AT_THE_SAME_TIME]);
+	await details.getByRole("button", { name: "Saved", exact: true }).click();
+	await overlapRow(details, TALK_AT_THE_SAME_TIME).click();
+	await expectOverlaps(details, TALK_AT_THE_SAME_TIME, []);
+}
+
 async function leaveOneSearchField(panel: Locator): Promise<void> {
 	const on = panel.getByRole("checkbox", {
 		name: /^Search in/,
@@ -380,6 +445,11 @@ for (const theme of THEMES) {
 				await expectAccessible(page);
 			});
 
+			test(`${label} with overlapping saved sessions`, async ({ page }) => {
+				await openSample(page, { theme, view });
+				await checkOverlaps(page, false);
+			});
+
 			test(`${label} with a search`, async ({ page }) => {
 				await openSample(page, { theme, view, q: "chaos" });
 				await expect(sessionButton(page, "Vegan Chaos").first()).toBeVisible({
@@ -455,6 +525,11 @@ for (const theme of THEMES) {
 				await expectAccessible(page);
 			});
 		}
+
+		test("details with overlapping saved sessions", async ({ page }) => {
+			await openSample(page, { theme });
+			await checkOverlaps(page, true);
+		});
 
 		test("Fahrplan without a match in the main halls", async ({ page }) => {
 			await openSample(page, { theme, view: "plan", q: "Vegan Chaos" });
