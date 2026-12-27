@@ -28,6 +28,7 @@ export interface EmptyInput {
 	hiddenByFilters: number;
 	foundElsewhere: number;
 	gridHeight: number;
+	cardGroups: number | null;
 	roomsChosen: boolean;
 	otherDay: number | null;
 }
@@ -55,15 +56,18 @@ const nothing = (text: string, action: string, fix: EmptyFix): EmptyState => ({
 });
 
 export const emptyState = (input: EmptyInput): EmptyState | null => {
-	const { grid, day, hiddenByFilters, foundElsewhere, otherDay } = input;
-	if ((grid ? input.gridHeight : input.visible) > 0) return null;
+	const { grid, day, visible, gridHeight, cardGroups } = input;
+	const { hiddenByFilters, foundElsewhere, otherDay } = input;
+	if ((cardGroups ?? (grid ? gridHeight : visible)) > 0) return null;
 	if (input.phase === "empty" && otherDay !== null)
 		return nothing(
 			`The schedule has no sessions on Day ${day}.`,
 			`Go to Day ${otherDay}`,
 			"go-to-day",
 		);
-	if (grid)
+	const noCardInRooms =
+		cardGroups !== null && (visible > 0 || gridHeight === 0);
+	if (grid || noCardInRooms)
 		return input.roomsChosen
 			? nothing(
 					`None of the rooms you chose has a session on Day ${day}.`,

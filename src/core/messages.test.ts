@@ -30,6 +30,7 @@ const nothingVisible: EmptyInput = {
 	hiddenByFilters: 0,
 	foundElsewhere: 0,
 	gridHeight: 0,
+	cardGroups: null,
 	roomsChosen: false,
 	otherDay: 3,
 };
@@ -41,6 +42,16 @@ const nothing = (text: string, action: string, fix: EmptyFix) => ({
 	action,
 	fix,
 });
+const noneInChosenRooms = nothing(
+	"None of the rooms you chose has a session on Day 2.",
+	"Show the main halls",
+	"main-halls",
+);
+const noneInMainHalls = nothing(
+	"The main halls have no sessions on Day 2.",
+	"Show the list",
+	"show-list",
+);
 const hidesEverything = nothing(
 	"Your filters hide every session.",
 	"Show all sessions",
@@ -80,21 +91,35 @@ describe("emptyState", () => {
 
 	it("offers the main halls or the list for an empty grid", () => {
 		const grid = { grid: true, hiddenByFilters: 1, text: "x" };
-		expect(empty({ ...grid, roomsChosen: true })).toEqual(
-			nothing(
-				"None of the rooms you chose has a session on Day 2.",
-				"Show the main halls",
-				"main-halls",
-			),
-		);
-		expect(empty(grid)).toEqual(
-			nothing(
-				"The main halls have no sessions on Day 2.",
-				"Show the list",
-				"show-list",
-			),
-		);
+		expect(empty({ ...grid, roomsChosen: true })).toEqual(noneInChosenRooms);
+		expect(empty(grid)).toEqual(noneInMainHalls);
 		expect(empty({ roomsChosen: true })).toEqual(hidesEverything);
+	});
+
+	it("says nothing while the phone's Fahrplan has cards", () => {
+		expect(empty({ cardGroups: 1, visible: 1, gridHeight: 100 })).toBeNull();
+	});
+
+	it("offers the main halls or the list when no match is in the rooms", () => {
+		const cards = { cardGroups: 0, visible: 2, gridHeight: 100, text: "x" };
+		expect(empty({ ...cards, roomsChosen: true })).toEqual(noneInChosenRooms);
+		expect(empty(cards)).toEqual(noneInMainHalls);
+		expect(empty({ ...cards, visible: 1, hiddenByFilters: 1 })).toEqual(
+			noneInMainHalls,
+		);
+	});
+
+	it("offers the same when the rooms have no session all day", () => {
+		const cards = { cardGroups: 0, hiddenByFilters: 1, text: "x" };
+		expect(empty({ ...cards, roomsChosen: true })).toEqual(noneInChosenRooms);
+		expect(empty(cards)).toEqual(noneInMainHalls);
+	});
+
+	it("explains a phone's Fahrplan without any match like the list", () => {
+		const cards = { cardGroups: 0, gridHeight: 100 };
+		expect(empty(cards)).toEqual(hidesEverything);
+		expect(empty({ ...cards, hiddenByFilters: 1 })?.fix).toBe("widen-filters");
+		expect(empty({ ...cards, phase: "empty" })?.fix).toBe("go-to-day");
 	});
 
 	it("counts the matches that the filters hide", () => {

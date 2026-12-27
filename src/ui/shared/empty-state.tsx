@@ -7,6 +7,7 @@ import {
 	daySessions,
 	layout,
 	now,
+	planCardGroups,
 	query,
 	savedOnly,
 	schedule,
@@ -39,6 +40,10 @@ export function EmptyState() {
 		hiddenByFilters: query.value.hiddenByFilters,
 		foundElsewhere: query.value.foundElsewhere,
 		gridHeight: timeline.value.height,
+		cardGroups:
+			layout.value === "phone" && view.value === "plan"
+				? planCardGroups.value.length
+				: null,
 		roomsChosen: (activeFilters.value.facets.room?.length ?? 0) > 0,
 		otherDay,
 	});
