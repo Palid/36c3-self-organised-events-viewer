@@ -22,7 +22,8 @@ export async function bootDebug(): Promise<DebugStart> {
 	const scenario = SCENARIOS.find((one) => one.name === name);
 	if (scenario !== undefined) applyScenario(scenario);
 
-	const time = params.get("now");
+	const sampled = name === "sample";
+	const time = params.get("now") ?? (sampled ? "2026-12-27T12:05" : null);
 	if (time !== null) {
 		// The congress is in winter, when Berlin is one hour ahead of UTC.
 		now.value = new Date(HAS_OFFSET.test(time) ? time : `${time}+01:00`);
@@ -37,7 +38,6 @@ export async function bootDebug(): Promise<DebugStart> {
 		return { clock: true, data: true, screen: Gallery };
 	}
 
-	const sampled = name === "sample";
 	if (sampled) {
 		schedule.value = reviveSchedule(sample as Payload);
 		dataStatus.value = { phase: "ready", dataAt: now.value, problem: null };
