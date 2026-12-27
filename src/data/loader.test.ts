@@ -604,6 +604,76 @@ describe("old data from the server", () => {
 	});
 });
 
+describe("a device clock that is wrong", () => {
+	const HOUR = 60 * MINUTE;
+	const server =
+		(ahead: number, age: number, from: Reply = good('"a"')): Reply =>
+		(signal) => {
+			const { body, status, headers } = from(signal) as Response;
+			const answer = new Response(body, { status, headers });
+			const at = Math.floor((Date.now() - ahead) / SECOND) * SECOND;
+			answer.headers.set("date", new Date(at).toUTCString());
+			answer.headers.set("x-generated-at", new Date(at - age).toISOString());
+			return answer;
+		};
+
+	it.each([
+		["fast", HOUR],
+		["slow", -HOUR],
+	])("does not make fresh data old: %s", async (_, ahead) => {
+		await start(server(ahead, 10 * MINUTE));
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(1);
+		expect(dataStatus.value).toEqual({
+			phase: "ready",
+			dataAt: ago(ahead + 10 * MINUTE + 5 * SECOND),
+			problem: null,
+		});
+	});
+
+	it.each([
+		["fast", HOUR],
+		["slow", -HOUR],
+	])("does not make old data fresh: %s", async (_, ahead) => {
+		await start(server(ahead, 10 * MINUTE + 1));
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(2);
+		expect(dataStatus.value.problem).toBe("failed");
+	});
+
+	it("is not used to date an answer that has no time of its own", async () => {
+		await start((signal) => {
+			const answer = server(HOUR, 0)(signal) as Response;
+			answer.headers.delete("x-generated-at");
+			return answer;
+		});
+		expect(dataStatus.value.dataAt).toEqual(ago(HOUR));
+		expect(dataStatus.value.problem).toBeNull();
+	});
+
+	it("is used when the answer has an unreadable date", async () => {
+		await start((signal) => {
+			const answer = server(HOUR, 0)(signal) as Response;
+			answer.headers.set("date", "soon");
+			return answer;
+		});
+		await pass(5 * SECOND);
+		expect(fetching).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not reload a challenged page with fresh data", async () => {
+		await start(server(HOUR, 0));
+		await refresh(server(HOUR, 0, challenge));
+		await pass(10 * MINUTE);
+		await refresh(server(HOUR, 0, challenge));
+		await show("visible");
+		expect(reload).not.toHaveBeenCalled();
+		await pass(1);
+		await show("visible");
+		expect(reload).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe("refreshing", () => {
 	it("never runs twice at once", async () => {
 		let answer = (_: Response) => {};

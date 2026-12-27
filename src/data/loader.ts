@@ -17,18 +17,21 @@ interface Answer {
 	schedule: Schedule;
 	etag: string;
 	dataAt: Date;
+	answeredAt: number;
 }
 
 let appliedEtag: string | null = null;
 let lastAttempt = 0;
+// The device clock can be wrong, so ages are measured with the server's.
+let deviceAhead = 0;
 let running: Promise<void> | null = null;
 
-const isOld = (dataAt: Date | null): boolean =>
-	Date.now() - Number(dataAt) > OLD_AFTER;
+const isOld = (dataAt: Date | null, at: number): boolean =>
+	at - Number(dataAt) > OLD_AFTER;
 
-function generatedAt(headers: Headers): Date {
-	const date = new Date(headers.get("x-generated-at") ?? Number.NaN);
-	return Number.isNaN(date.getTime()) ? new Date() : date;
+function timeFrom(headers: Headers, name: string, fallback: number): number {
+	const time = Date.parse(String(headers.get(name)));
+	return Number.isNaN(time) ? fallback : time;
 }
 
 async function readBody(
@@ -55,6 +58,7 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 	};
 	waitForData();
 	let response: Response;
+	let answeredAt: number;
 	let body: string;
 	try {
 		response = await fetch("/api/sessions", {
@@ -62,6 +66,8 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 			signal: limit.signal,
 		});
 		waitForData();
+		answeredAt = timeFrom(response.headers, "date", Date.now());
+		deviceAhead = Date.now() - answeredAt;
 		// The connection can also drop here, halfway through the body.
 		body = await readBody(response, waitForData);
 	} catch {
@@ -86,7 +92,8 @@ async function fetchSessions(): Promise<Answer | DataProblem> {
 			body,
 			schedule: reviveSchedule(payload),
 			etag: headers.get("etag") ?? "",
-			dataAt: generatedAt(headers),
+			dataAt: new Date(timeFrom(headers, "x-generated-at", answeredAt)),
+			answeredAt,
 		};
 	} catch {
 		return "invalid";
@@ -119,17 +126,17 @@ function report(problem: DataProblem | null): void {
 
 async function refresh(): Promise<void> {
 	lastAttempt = Date.now();
-	const first = await fetchSessions();
-	if (typeof first === "string") return report(first);
-	apply(first);
-	if (isOld(first.dataAt)) {
+	let answer = await fetchSessions();
+	if (typeof answer === "string") return report(answer);
+	apply(answer);
+	if (isOld(answer.dataAt, answer.answeredAt)) {
 		// The CDN answers with its old copy first and fetches a new one meanwhile.
 		await new Promise((resolve) => setTimeout(resolve, SECOND_CHECK_AFTER));
-		const second = await fetchSessions();
-		if (typeof second === "string") return report(second);
-		apply(second);
+		answer = await fetchSessions();
+		if (typeof answer === "string") return report(answer);
+		apply(answer);
 	}
-	report(isOld(dataStatus.value.dataAt) ? "failed" : null);
+	report(isOld(dataStatus.value.dataAt, answer.answeredAt) ? "failed" : null);
 }
 
 export function refreshData(): Promise<void> {
@@ -154,7 +161,11 @@ function mayReload(): boolean {
 function onVisibilityChange(): void {
 	if (document.visibilityState !== "visible") return;
 	const { problem, dataAt } = dataStatus.value;
-	if (problem === "challenged" && isOld(dataAt) && mayReload()) {
+	if (
+		problem === "challenged" &&
+		isOld(dataAt, Date.now() - deviceAhead) &&
+		mayReload()
+	) {
 		location.reload();
 	} else if (Date.now() - lastAttempt > RETRY_ON_RETURN_AFTER) {
 		refreshData();
