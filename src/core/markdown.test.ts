@@ -421,11 +421,24 @@ describe("tables", () => {
 		["|a|b|c|\n|:--|:---:|--:|", "left center right: [a; b; c]"],
 		["|  a|b  |\n|  :-:  |  -:  |", "center right: [a; b]"],
 		["| a |\n| --- |\n| b |", "left: [a] [b]"],
-		["a\n| --- |\nb", "left: [a] [b]"],
-		["a\n---|\nb", "left: [a] [b]"],
-		["a\n:-:", "center: [a]"],
+		["a |\n--- |\nb", "left: [a] [b]"],
+		["| a\n:-:", "center: [a]"],
 		[`| a | b |\n${LINE}\n| c |\nd`, "left left: [a; b] [c] [d]"],
-		[`| a | b |\n${LINE}\n| c | d | e |`, "left left: [a; b] [c; d]"],
+		[`| a | b |\n${LINE}\n| c | d | e |`, "left left: [a; b] [c; d | e]"],
+		[
+			"|a|b|\n|-|-|\n|c|d|secret room 5|",
+			"left left: [a; b] [c; d|secret room 5]",
+		],
+		[
+			`| a | b |\n${LINE}\n| c | d | e |  | f`,
+			"left left: [a; b] [c; d | e |  | f]",
+		],
+		[`| a | b |\n${LINE}\n| c | d | |  |`, "left left: [a; b] [c; d]"],
+		[
+			`| a | b |\n${LINE}\n| c | \`d|e\\|f\` |`,
+			"left left: [a; b] [c; {code d|e|f}]",
+		],
+		["| a |\n|---|\n| **b** | c", "left: [a] [{bold b} | c]"],
 		[`| a | |\n${LINE}\n| | b |\n||`, "left left: [a; ] [; b] []"],
 		[`| | |\n${LINE}\n| a | \u200b |`, "left left: [; ] [a; ]"],
 		[
@@ -474,6 +487,11 @@ describe("tables", () => {
 		"| a | b |\n|---|",
 		"| a |\n|---|---|\n| b | c |",
 		"a \\| b\n--- | ---",
+		"a \\| b\n|---|",
+		"See you there\n:-|",
+		"See you there\n-:",
+		"a\n| --- |\nb",
+		"a\n:-:",
 		"a | b\n--- | -x-",
 		"a | b\n--- | :",
 		"a | b\n--- | - -",
@@ -481,9 +499,62 @@ describe("tables", () => {
 		"a | b\nx--- | ---",
 		"a | b\n--- | ---x",
 		"a\n--",
+		"| a |\n--",
 		"x\n10. a | b\n--- | ---",
 	])("%j is no table", (text) => {
 		expect(read(text)).toEqual(text.replaceAll("\\|", "|").split("\n\n"));
+	});
+
+	const grid = (columns: number, rows: number, row = "a|".repeat(columns)) =>
+		[
+			"a|".repeat(columns),
+			"-|".repeat(columns),
+			...new Array<string>(rows).fill(row),
+		].join("\n");
+
+	const tablesIn = (blocks: Block[]): Extract<Block, { kind: "table" }>[] =>
+		blocks.flatMap((block) => {
+			if (block.kind === "quote") return tablesIn(block.blocks);
+			return block.kind === "table" ? [block] : [];
+		});
+
+	// As many as a browser lays out: a short row is as wide as the others.
+	const sizeOf = (text: string): number =>
+		tablesIn(readMarkdown(text))
+			.map(({ aligns, rows }) => aligns.length * (rows.length + 1))
+			.reduce((sum, size) => sum + size, 0);
+
+	test("has at most 100 columns", () => {
+		expect(sizeOf(grid(100, 3))).toBe(400);
+		const wide = grid(101, 3);
+		expect(readMarkdown(wide)).toEqual([
+			{ kind: "paragraph", children: [wide] },
+		]);
+	});
+
+	test.each([
+		["many columns", grid(5000, 5000, "a"), 0],
+		["short rows below 100 columns", grid(100, 50_000, "a"), 10_000],
+		["short rows below 3 columns", grid(3, 50_000, "a"), 9999],
+		["many tables", `${grid(100, 1, "a")}\n\n`.repeat(250), 10_000],
+		["many tables of one column", "|a\n-|\n\n".repeat(14_000), 10_000],
+		[
+			"tables in quotes",
+			`> ${grid(100, 60, "a").replaceAll("\n", "\n> ")}\n\n`.repeat(9),
+			10_000,
+		],
+	])("lays out at most 10,000 cells for %s", (_, text, size) => {
+		expect(sizeOf(text)).toBe(size);
+		expect(plainText(text).match(/a/g)).toHaveLength(
+			text.match(/a/g)?.length ?? 0,
+		);
+	});
+
+	test("the rows beyond 10,000 cells stay text", () => {
+		const [table, rest, ...others] = readMarkdown(grid(100, 101, "b|c"));
+		expect(table).toHaveProperty("rows.length", 99);
+		expect(rest).toEqual({ kind: "paragraph", children: ["b|c\nb|c"] });
+		expect(others).toEqual([]);
 	});
 
 	test.each([
@@ -553,15 +624,19 @@ describe("hostile texts", () => {
 		["pipes", "|".repeat(LENGTH)],
 		["escaped pipes", "\\|".repeat(LENGTH / 2)],
 		["pipes in a table's first row", `${"|".repeat(LENGTH)}\n|-|`],
-		["pipes in a table's later row", `a\n|-|\n${"|".repeat(LENGTH)}`],
-		["dashes below a table's first row", `a\n|${"-".repeat(LENGTH)}a`],
-		["columns", `a\n${"|-".repeat(LENGTH / 2)}a`],
-		["spaces between columns", `a\n|-${" ".repeat(LENGTH)}a`],
+		["pipes in a table's later row", `|a\n|-|\n${"|".repeat(LENGTH)}`],
+		[
+			"empty cells after a table's last column",
+			`|a\n|-|\n${"|".repeat(LENGTH)}b`,
+		],
+		["dashes below a table's first row", `|a\n|${"-".repeat(LENGTH)}a`],
+		["columns", `|a\n${"|-".repeat(LENGTH / 2)}a`],
+		["spaces between columns", `|a\n|-${" ".repeat(LENGTH)}a`],
 		[
 			"columns above many short rows",
 			`${"|".repeat(LENGTH / 4)}|\n${"|-".repeat(LENGTH / 4)}|\n${"a\n".repeat(LENGTH / 8)}`,
 		],
-		["lines that could each start a table", "a\n|-|-|\n".repeat(LENGTH / 8)],
+		["lines that could each start a table", "|a\n|-|-|\n".repeat(LENGTH / 9)],
 	])("reads a line of %s in good time", (_, text) => {
 		for (const read of [readMarkdown, plainText]) {
 			const start = performance.now();

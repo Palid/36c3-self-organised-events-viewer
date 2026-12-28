@@ -1,5 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type {
+	Browser,
+	BrowserContextOptions,
+	Locator,
+	Page,
+} from "@playwright/test";
 import type { Payload, Settings, WireSession } from "../src/core/types";
 import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
 import {
@@ -74,8 +79,16 @@ const WIDE = `Bring your own radio, see [the list](${PAGE}).
 
 Everyone is welcome, with or without a licence.`;
 
+const grid = (columns: number): string =>
+	["a", "-", "b", "c", "d"]
+		.map((cell) => `|${`${cell}|`.repeat(columns)}`)
+		.join("\n");
+
 const SMALL =
 	"| Day | Workshop |\n| --- | --- |\n| 1 | Soldering for people who have never held an iron |";
+
+const COLUMNS_100 = grid(100);
+const COLUMNS_101 = grid(101);
 
 const session = (
 	id: string,
@@ -132,6 +145,8 @@ async function start(
 				`${WIDE}\n\n${SMALL}`,
 				`${SMALL}\n\n${"Sit down and solder. ".repeat(5)}`,
 			),
+			session("columns-100", COLUMNS_100),
+			session("columns-101", COLUMNS_101),
 			session("simple", "First line.\nSecond line.\n\nSecond paragraph."),
 		],
 	} satisfies Payload);
@@ -403,6 +418,26 @@ test("a wide table scrolls inside its own box", async ({ page }) => {
 	await expectWideTable(page, "Tab");
 });
 
+const checkIn = async (
+	browser: Browser,
+	options: BrowserContextOptions,
+	check: (page: Page) => Promise<void>,
+): Promise<void> => {
+	try {
+		const context = await browser.newContext({
+			...options,
+			serviceWorkers: "block",
+		});
+		const page = await context.newPage();
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(String(error)));
+		await check(page);
+		expect(errors).toEqual([]);
+	} finally {
+		await browser.close();
+	}
+};
+
 test("a wide table scrolls inside its own box in WebKit", async ({
 	playwright,
 	baseURL,
@@ -410,23 +445,49 @@ test("a wide table scrolls inside its own box in WebKit", async ({
 	hasTouch,
 }) => {
 	const browser = await playwright.webkit.launch();
-	try {
-		const context = await browser.newContext({
-			baseURL: String(baseURL),
-			viewport,
-			hasTouch,
-			serviceWorkers: "block",
-		});
-		const page = await context.newPage();
-		const errors: string[] = [];
-		page.on("pageerror", (error) => errors.push(String(error)));
-		await start(page, "?s=wide");
-		await expectWideTable(page, "Alt+Tab");
-		expect(errors).toEqual([]);
-	} finally {
-		await browser.close();
-	}
+	await checkIn(
+		browser,
+		{ baseURL: String(baseURL), viewport, hasTouch },
+		async (page) => {
+			await start(page, "?s=wide");
+			await expectWideTable(page, "Alt+Tab");
+		},
+	);
 });
+
+const expectTableOf100Columns = async (page: Page): Promise<void> => {
+	await start(page, "?s=columns-100");
+	await expect(textIn(page).locator("table")).toHaveCount(1);
+	await expect(textIn(page).locator("th")).toHaveCount(100);
+	await expect(textIn(page).locator("tbody tr")).toHaveCount(3);
+};
+
+const expectTextOf101Columns = async (page: Page): Promise<void> => {
+	await start(page, "?s=columns-101");
+	await expect(textIn(page)).toHaveText(COLUMNS_101);
+	await expect(textIn(page).locator("table")).toHaveCount(0);
+};
+
+for (const [name, check] of [
+	["100 columns are a table", expectTableOf100Columns],
+	["101 columns stay text", expectTextOf101Columns],
+] as const) {
+	test(name, async ({ page }) => check(page));
+
+	test(`${name} in WebKit`, async ({
+		playwright,
+		baseURL,
+		viewport,
+		hasTouch,
+	}) => {
+		const browser = await playwright.webkit.launch();
+		await checkIn(
+			browser,
+			{ baseURL: String(baseURL), viewport, hasTouch },
+			check,
+		);
+	});
+}
 
 test("both texts of a session show their tables", async ({ page }) => {
 	await start(page, "?s=tables");
