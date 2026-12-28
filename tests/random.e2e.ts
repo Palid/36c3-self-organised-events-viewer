@@ -293,7 +293,7 @@ function brokenProperties(screen: Screen, width: number): string[] {
 	const optional = ["Fields", "Sessions that could not be read"];
 	// Which save brought up the sheet is not in the address or in storage.
 	const dialogs = screen.dialogs.filter(
-		(name) => !name?.startsWith("Saved, but it overlaps "),
+		(name) => !name?.startsWith("Saved, but it overpaps "),
 	);
 	same(
 		"open dialogs",

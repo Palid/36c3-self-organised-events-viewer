@@ -7,6 +7,8 @@
 	grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 	height: 100vh;
 	min-height: 640px;
+	/* The figure at the foot of the sidebar leans past the lower edge, which must not make the page scroll. */
+	overflow: clip;
 }
 
 .desktop-shell.is-details-open {
@@ -34,5 +36,110 @@
 @media (max-width: 1340px) {
 	.desktop-shell {
 		--details-width: 360px;
+	}
+}
+
+/* Faint enough to leave the text over it as readable as it was. */
+.desktop-shell__main::after {
+	position: absolute;
+	right: 24px;
+	bottom: 0;
+	z-index: 1;
+	width: min(440px, 60%);
+	aspect-ratio: 440 / 373;
+	background: url("./assets/wojtyla.webp") no-repeat bottom / contain;
+	content: "";
+	opacity: 0.07;
+	filter: grayscale(1) contrast(1.5) brightness(0.55);
+	pointer-events: none;
+}
+
+/* He stands over the foot of the sidebar whatever its height. A click knocks him down, out of the way of what is under him. */
+.peeker {
+	position: absolute;
+	bottom: -14px;
+	left: calc((var(--sidebar-width) - 212px) / 2);
+	z-index: 2;
+	width: 212px;
+	height: 150px;
+	background: url("./assets/wojtyla-looking.webp") no-repeat center / contain;
+	cursor: pointer;
+	transform-origin: center bottom;
+	animation:
+		coming-back 0.9s cubic-bezier(0.2, 1.4, 0.4, 1),
+		looking-out 3.2s ease-in-out 0.9s infinite;
+}
+
+.peeker.is-hit {
+	transform-origin: center;
+	animation: knocked-down 0.9s ease-in forwards;
+	pointer-events: none;
+}
+
+@keyframes coming-back {
+	from {
+		translate: 0 170px;
+		rotate: 8deg;
+	}
+
+	to {
+		translate: 0 16px;
+		rotate: -4deg;
+	}
+}
+
+@keyframes knocked-down {
+	0% {
+		translate: 0 0;
+		rotate: 0deg;
+		scale: 1;
+	}
+
+	12% {
+		translate: 14px -26px;
+		rotate: 22deg;
+		scale: 1.08 0.9;
+	}
+
+	30% {
+		translate: 30px -34px;
+		rotate: 70deg;
+		scale: 1;
+	}
+
+	100% {
+		translate: 70px 260px;
+		rotate: 230deg;
+		scale: 1;
+	}
+}
+
+@keyframes looking-out {
+	0%,
+	100% {
+		translate: 0 16px;
+		rotate: -4deg;
+	}
+
+	25% {
+		translate: -8px 0;
+		rotate: 2deg;
+	}
+
+	50% {
+		translate: 0 12px;
+		rotate: 4deg;
+	}
+
+	75% {
+		translate: 8px 0;
+		rotate: -2deg;
+	}
+}
+
+/* Without motion he is simply gone until he is back. */
+@media (prefers-reduced-motion: reduce) {
+	.peeker.is-hit {
+		visibility: hidden;
 	}
 }

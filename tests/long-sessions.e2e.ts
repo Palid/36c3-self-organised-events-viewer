@@ -338,7 +338,7 @@ test("the table and the condensed list show the length in days", async ({
 	expect(await pageExcess(page)).toBe(0);
 });
 
-test("the details give the day of the end and what overlaps", async ({
+test("the details give the day of the end and what overpaps", async ({
 	page,
 }) => {
 	await open(page, `?s=${night.id}`, { saved: [lounge.id, monday.id] });
@@ -346,7 +346,7 @@ test("the details give the day of the end and what overlaps", async ({
 	await expect(shown).toContainText("Assembly session, 1 day 6 h");
 	await expect(shown).toContainText("11:00 to Mon 17:00");
 	await expect(shown).toContainText("1 day 4 h 55 min left");
-	await expect(shown).toContainText("Would overlap 2 saved sessions");
+	await expect(shown).toContainText("Would overpap 2 saved sessions");
 	await expect(shown).toContainText("Sun 13:00 to Wed 21:00");
 	await expect(shown).toContainText("Mon 10:00 to 11:00");
 	await expect(shown).toContainText("Its first 28 h run during this one.");
@@ -367,7 +367,7 @@ test("the details give the day of the end and what overlaps", async ({
 	expect(await pageExcess(page)).toBe(0);
 
 	await shown.getByRole("button", { name: monday.title, exact: true }).click();
-	await expect(shown).toContainText("Overlaps a saved session");
+	await expect(shown).toContainText("Overpaps a saved session");
 	await expect(shown).toContainText(
 		"It runs before, during and after this one.",
 	);

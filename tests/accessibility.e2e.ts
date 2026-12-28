@@ -35,7 +35,7 @@ const SCENARIOS = {
 	"day-over": "Day 1 is over",
 	"not-started": "Notes from AI Hell",
 	midnight: "Made-up talk across midnight",
-	parallel: "Made-up overlapping talk",
+	parallel: "Made-up overpapping talk",
 	"empty-day": "The schedule has no sessions on Day 4.",
 };
 
@@ -581,7 +581,7 @@ const star = (page: Page, title: string): Locator =>
 	page.getByRole("main").getByRole("button", { name: `Save: ${title}` });
 
 const overlapSection = (details: Locator): Locator =>
-	details.getByRole("region", { name: "Overlaps" });
+	details.getByRole("region", { name: "Overpaps" });
 
 const overlapRow = (details: Locator, title: string): Locator =>
 	overlapSection(details)
@@ -617,7 +617,7 @@ async function checkOverlaps(page: Page, phone: boolean): Promise<void> {
 		await expectOverlaps(
 			details,
 			title,
-			second ? "Would overlap a saved session" : null,
+			second ? "Would overpap a saved session" : null,
 			second ? [TALK] : [],
 		);
 		await details.getByRole("button", { name: "Save", exact: true }).click();
@@ -633,12 +633,12 @@ async function checkOverlaps(page: Page, phone: boolean): Promise<void> {
 	await expectOverlaps(
 		details,
 		TALK_OVERLAPPING_BOTH,
-		"Would overlap 2 saved sessions",
+		"Would overpap 2 saved sessions",
 		[TALK, TALK_AT_THE_SAME_TIME],
 	);
 	await expectAccessible(page);
 
-	const saved = "Overlaps a saved session";
+	const saved = "Overpaps a saved session";
 	await overlapRow(details, TALK_AT_THE_SAME_TIME).click();
 	await expectOverlaps(details, TALK_AT_THE_SAME_TIME, saved, [TALK]);
 	await expectAccessible(page);
@@ -741,7 +741,7 @@ for (const theme of THEMES) {
 				await expectAccessible(page);
 			});
 
-			test(`${label} with overlapping saved sessions`, async ({ page }) => {
+			test(`${label} with overpapping saved sessions`, async ({ page }) => {
 				await openSample(page, { theme, view });
 				await checkOverlaps(page, false);
 			});
@@ -839,7 +839,7 @@ for (const theme of THEMES) {
 			});
 		}
 
-		test("details with overlapping saved sessions", async ({ page }) => {
+		test("details with overpapping saved sessions", async ({ page }) => {
 			await openSample(page, { theme });
 			await checkOverlaps(page, true);
 		});
@@ -1044,7 +1044,7 @@ test("the star keeps its name and tells whether the session is saved", async ({
 	await expect(button).toHaveAttribute("aria-pressed", "true");
 });
 
-const LINE = { selector: ".overlap-line", words: "40 min overlap" };
+const LINE = { selector: ".overlap-line", words: "40 min overpap" };
 const MARKS = {
 	list: { wide: LINE, phone: LINE },
 	table: {
@@ -1052,14 +1052,14 @@ const MARKS = {
 		phone: { selector: ".phone-condensed__overlap", words: "All 40 min" },
 	},
 	plan: {
-		wide: { selector: ".plan-block__overlap", words: "All 40 min overlap" },
+		wide: { selector: ".plan-block__overlap", words: "All 40 min overpap" },
 		phone: LINE,
 	},
 };
 
 for (const theme of THEMES) {
 	for (const [view, marks] of Object.entries(MARKS)) {
-		test(`marks of overlapping sessions, ${view} view, ${theme} theme`, async ({
+		test(`marks of overpapping sessions, ${view} view, ${theme} theme`, async ({
 			page,
 			viewport,
 		}) => {

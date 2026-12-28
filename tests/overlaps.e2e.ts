@@ -139,7 +139,7 @@ interface Lost {
 
 const HALF_OF_RADIOS: Lost = {
 	share: "30 of 60 min",
-	tag: "30 min overlap",
+	tag: "30 min overpap",
 	against: locks.title,
 };
 const HALF_OF_LOCKS: Lost = { ...HALF_OF_RADIOS, against: radios.title };
@@ -159,7 +159,7 @@ async function expectMark(
 		await expect(found.locator("strong")).toHaveText(share);
 		await expect(found.locator(".table-view__text")).toHaveText(against);
 	} else {
-		await expect(found).toHaveText(`${share} overlap`);
+		await expect(found).toHaveText(`${share} overpap`);
 	}
 }
 
@@ -209,7 +209,7 @@ for (const view of VIEWS) {
 	test.describe(`${view} view`, () => {
 		const search = `?view=${view}`;
 
-		test("marks saved sessions that overlap, and only the wide Table the others", async ({
+		test("marks saved sessions that overpap, and only the wide Table the others", async ({
 			page,
 		}) => {
 			await start(page, {
@@ -221,12 +221,12 @@ for (const view of VIEWS) {
 			await expectMark(page, locks, view, HALF_OF_LOCKS);
 			await expectMark(page, late, view, {
 				share: "15 of 60 min",
-				tag: "15 min overlap",
+				tag: "15 min overpap",
 				against: night.title,
 			});
 			await expectMark(page, night, view, {
 				share: "15 of 40 min",
-				tag: "15 min overlap",
+				tag: "15 min overpap",
 				against: late.title,
 			});
 			await expectIfSaved(page, maps, view, "All 40 min");
@@ -341,23 +341,23 @@ test.describe("the Saved view", () => {
 	const heading = (page: Page, name: string) =>
 		page.getByRole("main").getByRole("heading", { name, exact: true });
 
-	test("groups what overlaps, and keeps an unsaved row in place", async ({
+	test("groups what overpaps, and keeps an unsaved row in place", async ({
 		page,
 	}) => {
 		await start(page, { settings: { saved: ids(radios, locks, after) } });
 		await savedToggle(page).click();
 
-		await expect(summary(page)).toHaveText("3 sessions, 1 overlap");
-		await expect(heading(page, "2 sessions overlap")).toBeVisible();
-		await expect(heading(page, "No overlap")).toBeVisible();
+		await expect(summary(page)).toHaveText("3 sessions, 1 overpap");
+		await expect(heading(page, "2 sessions overpap")).toBeVisible();
+		await expect(heading(page, "No overpap")).toBeVisible();
 		await expect(row(page, radios).locator("strong")).toHaveText(
-			"30 of 60 min overlap",
+			"30 of 60 min overpap",
 		);
 
 		await star(page, radios).click();
 		await expect(row(page, radios)).toHaveClass(/is-unsaved/);
-		await expect(summary(page)).toHaveText("2 sessions, no overlaps");
-		await expect(heading(page, "No overlaps left here")).toBeVisible();
+		await expect(summary(page)).toHaveText("2 sessions, no overpaps");
+		await expect(heading(page, "No overpaps left here")).toBeVisible();
 		await expect(row(page, locks).locator("strong")).toHaveCount(0);
 	});
 
@@ -378,8 +378,8 @@ test.describe("the Saved view", () => {
 		});
 		await savedToggle(page).click();
 
-		await expect(summary(page)).toHaveText("4 sessions, 2 overlaps");
-		await expect(heading(page, "2 sessions overlap")).toHaveCount(2);
+		await expect(summary(page)).toHaveText("4 sessions, 2 overpaps");
+		await expect(heading(page, "2 sessions overpap")).toHaveCount(2);
 		await expect(row(page, german)).toHaveCount(0);
 		await expect(page.locator(".saved-view__missed")).toHaveText(
 			"1 hidden by the search or filters",
@@ -393,13 +393,13 @@ test("a saved row in the List counts the sessions when there are several", async
 	await start(page, { settings: { saved: ids(radios, locks, maps) } });
 	await expectMark(page, locks, "list", {
 		share: "55 of 60 min",
-		tag: "55 min overlap",
+		tag: "55 min overpap",
 		against: "2 sessions",
 	});
 });
 
 test.describe("saving a session", () => {
-	test("is announced with what it overlaps, and only then", async ({
+	test("is announced with what it overpaps, and only then", async ({
 		page,
 	}) => {
 		await start(page);
@@ -407,11 +407,11 @@ test.describe("saving a session", () => {
 		await star(page, radios).click();
 		await saveOverlapping(page, locks);
 		await expect(status(page)).toHaveText(
-			"Saved. Overlaps with 1 saved session.",
+			"Saved. Overpaps with 1 saved session.",
 		);
 		await saveOverlapping(page, maps);
 		await expect(status(page)).toHaveText(
-			"Saved. Overlaps with 2 saved sessions.",
+			"Saved. Overpaps with 2 saved sessions.",
 		);
 		await star(page, maps).click();
 		await expect(status(page)).toHaveText("");
@@ -443,7 +443,7 @@ test.describe("saving a session", () => {
 		await start(page, { settings: { saved: ids(radios) } });
 		await saveOverlapping(page, locks);
 		await expect(status(page)).toHaveText(
-			"Saved. Overlaps with 1 saved session.",
+			"Saved. Overpaps with 1 saved session.",
 		);
 		const search = page.getByRole("searchbox", { name: /^Search sessions/ });
 		await search.fill("maps");
@@ -458,7 +458,7 @@ test.describe("saving a session", () => {
 		await start(page, { settings: { saved: ids(radios, late) } });
 		await saveOverlapping(page, locks);
 		await expect(status(page)).toHaveText(
-			"Saved. Overlaps with 1 saved session.",
+			"Saved. Overpaps with 1 saved session.",
 		);
 		await status(page).evaluate((region) => {
 			new MutationObserver(() => {
@@ -468,7 +468,7 @@ test.describe("saving a session", () => {
 		await saveOverlapping(page, night);
 		await expect(status(page)).toHaveAttribute("data-changed", "");
 		await expect(status(page)).toHaveText(
-			"Saved. Overlaps with 1 saved session.",
+			"Saved. Overpaps with 1 saved session.",
 		);
 	});
 
@@ -488,7 +488,7 @@ test.describe("saving a session", () => {
 		await page.waitForTimeout(700);
 		await expect(said).toHaveText("");
 		await details.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(said).toHaveText("Saved. Overlaps with 2 saved sessions.");
+		await expect(said).toHaveText("Saved. Overpaps with 2 saved sessions.");
 	});
 
 	test("in another tab moves the marks here", async ({ page, context }) => {
@@ -509,7 +509,7 @@ test.describe("saving a session", () => {
 	});
 });
 
-test("the Fahrplan grid says the overlap in the block's name and description", async ({
+test("the Fahrplan grid says the overpap in the block's name and description", async ({
 	page,
 	viewport,
 }) => {
@@ -518,11 +518,11 @@ test("the Fahrplan grid says the overlap in the block's name and description", a
 		search: "?view=plan",
 		settings: { saved: ids(radios, locks) },
 	});
-	await expect(row(page, radios)).toHaveAccessibleName(/30 of 60 min overlap/);
-	await expect(row(page, maps)).not.toHaveAccessibleName(/overlap/);
+	await expect(row(page, radios)).toHaveAccessibleName(/30 of 60 min overpap/);
+	await expect(row(page, maps)).not.toHaveAccessibleName(/overpap/);
 	await expect(
 		row(page, radios).locator("[data-session]"),
-	).toHaveAccessibleDescription(/30 of 60 min overlap/);
+	).toHaveAccessibleDescription(/30 of 60 min overpap/);
 });
 
 test("the mark and the star stay inside the narrowest blocks of the Fahrplan grid", async ({
@@ -540,7 +540,7 @@ test("the mark and the star stay inside the narrowest blocks of the Fahrplan gri
 	const shares = ["30 of 60 min", "55 of 60 min", "All 40 min"];
 	for (const [index, one] of lanes.entries()) {
 		await expect(mark(page, one, "plan")).toHaveText(
-			`${shares[index]} overlap`,
+			`${shares[index]} overpap`,
 		);
 		const [words, button, body] = await Promise.all(
 			[".plan-block__overlap", ".star-button svg", ".plan-block__body"].map(
@@ -555,7 +555,7 @@ test("the mark and the star stay inside the narrowest blocks of the Fahrplan gri
 	}
 });
 
-test("the Table names the longest overlap in the tooltip when it counts several", async ({
+test("the Table names the longest overpap in the tooltip when it counts several", async ({
 	page,
 	viewport,
 }) => {
@@ -594,13 +594,13 @@ test("the Fahrplan lane counts saved sessions in every room, and says how many a
 	await expect(zone).toContainText("55 min");
 	await expect(zone).toContainText("up to 3 at once");
 	await expect(zone).toContainText("2 in another room");
-	await expect(mark(page, maps, "plan")).toHaveText("All 40 min overlap");
+	await expect(mark(page, maps, "plan")).toHaveText("All 40 min overpap");
 });
 
 const detailsHeading = (page: Page): Locator =>
 	page
 		.getByLabel("Session details")
-		.getByRole("heading", { name: "Overlaps a saved session" });
+		.getByRole("heading", { name: "Overpaps a saved session" });
 
 test("the details that stay beside an empty list keep the icon", async ({
 	page,
@@ -616,7 +616,7 @@ test("the details that stay beside an empty list keep the icon", async ({
 	await expect(detailsHeading(page).locator("svg")).toBeVisible();
 });
 
-test("the details show the same icon before what overlaps", async ({
+test("the details show the same icon before what overpaps", async ({
 	page,
 }) => {
 	await start(page, {

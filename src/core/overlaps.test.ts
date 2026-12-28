@@ -52,7 +52,7 @@ const make = (
 const among = (...saved: Session[]) =>
 	Object.fromEntries(countOverlaps(saved, saved));
 
-describe("countOverlaps, among saved sessions", () => {
+describe("countOverpaps, among saved sessions", () => {
 	it("finds a pair and leaves out a session on its own", () => {
 		expect(
 			among(
@@ -111,7 +111,7 @@ describe("countOverlaps, among saved sessions", () => {
 	});
 });
 
-describe("countOverlaps, for sessions that are not saved", () => {
+describe("countOverpaps, for sessions that are not saved", () => {
 	const saved = [make("a", "27T12:00", 40), make("b", "27T12:30", 40)];
 
 	it("counts the saved sessions at the same time", () => {
@@ -133,7 +133,7 @@ describe("countOverlaps, for sessions that are not saved", () => {
 	});
 });
 
-describe("countOverlaps, for a full day", () => {
+describe("countOverpaps, for a full day", () => {
 	const opening = new Date("2026-12-27T11:00:00+01:00").getTime();
 	const day = Array.from({ length: 400 }, (_, index) =>
 		make(`session ${index}`, "27T11:00", 15 + ((index * 25) % 120), {
@@ -159,8 +159,8 @@ describe("countOverlaps, for a full day", () => {
 
 describe("wording", () => {
 	it("says what a save leads to", () => {
-		expect(savedNotice(1)).toBe("Saved. Overlaps with 1 saved session.");
-		expect(savedNotice(3)).toBe("Saved. Overlaps with 3 saved sessions.");
+		expect(savedNotice(1)).toBe("Saved. Overpaps with 1 saved session.");
+		expect(savedNotice(3)).toBe("Saved. Overpaps with 3 saved sessions.");
 	});
 });
 
@@ -198,11 +198,11 @@ const zonesOf = (saved: Session[]) =>
 		ids(z.sessions),
 	]);
 
-describe("the overlap of one session", () => {
+describe("the overpap of one session", () => {
 	it("says how much of it is lost and against what", () => {
 		expect(overlapOf(notes, six)).toMatchObject({
 			minutes: 5,
-			tag: "5 min overlap",
+			tag: "5 min overpap",
 			share: "5 of 40 min",
 			against: lobby.title,
 		});
@@ -223,11 +223,11 @@ describe("the overlap of one session", () => {
 		});
 	});
 
-	it("writes long overlaps in hours", () => {
+	it("writes long overpaps in hours", () => {
 		const long = make("long", "27T12:00", 90);
 		const other = make("other", "27T12:00", 180);
 		expect(overlapOf(long, [other])).toMatchObject({
-			tag: "1 h 30 min overlap",
+			tag: "1 h 30 min overpap",
 			share: "All 1 h 30 min",
 		});
 	});
@@ -298,7 +298,7 @@ describe("the overlap of one session", () => {
 	});
 });
 
-describe("words about an overlap", () => {
+describe("words about an overpap", () => {
 	const s = make("s", "27T12:00", 60);
 	const describing = (start: string, minutes: number) =>
 		describeOverlap(s, make("other", start, minutes));
@@ -331,17 +331,17 @@ describe("words about an overlap", () => {
 	});
 
 	it("heads the block in the details", () => {
-		expect(overlapHeading(0, true)).toBe("No overlaps left");
-		expect(overlapHeading(0, false)).toBe("No overlaps left");
-		expect(overlapHeading(1, true)).toBe("Overlaps a saved session");
-		expect(overlapHeading(1, false)).toBe("Would overlap a saved session");
-		expect(overlapHeading(3, true)).toBe("Overlaps 3 saved sessions");
-		expect(overlapHeading(3, false)).toBe("Would overlap 3 saved sessions");
+		expect(overlapHeading(0, true)).toBe("No overpaps left");
+		expect(overlapHeading(0, false)).toBe("No overpaps left");
+		expect(overlapHeading(1, true)).toBe("Overpaps a saved session");
+		expect(overlapHeading(1, false)).toBe("Would overpap a saved session");
+		expect(overlapHeading(3, true)).toBe("Overpaps 3 saved sessions");
+		expect(overlapHeading(3, false)).toBe("Would overpap 3 saved sessions");
 	});
 
 	it("heads the warning right after saving", () => {
-		expect(justSavedHeading(1)).toBe("Saved, but it overlaps another one");
-		expect(justSavedHeading(3)).toBe("Saved, but it overlaps 3 others");
+		expect(justSavedHeading(1)).toBe("Saved, but it overpaps another one");
+		expect(justSavedHeading(3)).toBe("Saved, but it overpaps 3 others");
 	});
 });
 
@@ -465,7 +465,7 @@ describe("many at once", () => {
 		make("c", "27T12:20", 60),
 	];
 
-	it("starts at four overlapping sessions", () => {
+	it("starts at four overpapping sessions", () => {
 		expect(MANY).toBe(4);
 	});
 
@@ -480,15 +480,15 @@ describe("many at once", () => {
 	});
 
 	it("sums up the saved sessions", () => {
-		expect(savedSummary([])).toBe("0 sessions, no overlaps");
-		expect(savedSummary([juche])).toBe("1 session, no overlaps");
-		expect(savedSummary(three.slice(0, 2))).toBe("2 sessions, 1 overlap");
-		expect(savedSummary(six)).toBe("6 sessions, 3 overlaps");
+		expect(savedSummary([])).toBe("0 sessions, no overpaps");
+		expect(savedSummary([juche])).toBe("1 session, no overpaps");
+		expect(savedSummary(three.slice(0, 2))).toBe("2 sessions, 1 overpap");
+		expect(savedSummary(six)).toBe("6 sessions, 3 overpaps");
 		expect(savedSummary(three)).toBe("3 sessions, up to 3 at once");
 		expect(savedSummary(seven)).toBe("7 sessions, up to 6 at once");
 	});
 
-	it("unsaves only what overlaps the one you keep", () => {
+	it("unsaves only what overpaps the one you keep", () => {
 		const keep = get("Reclaiming");
 		const gone = toUnsave(keep, seven);
 		const left = seven.filter((s) => !gone.includes(s));
@@ -498,14 +498,14 @@ describe("many at once", () => {
 	});
 });
 
-describe("the short words about an overlap", () => {
+describe("the short words about an overpap", () => {
 	const s = make("a", "27T12:00", 60);
 	const other = (recorded: boolean | null) =>
 		make("b", "27T12:25", 60, { recorded });
 
 	it("gives the shared time", () => {
 		expect(shortOverlap(s, other(true))).toEqual({
-			text: "35 min overlap",
+			text: "35 min overpap",
 			notRecorded: false,
 		});
 	});

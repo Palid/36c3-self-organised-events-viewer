@@ -11,6 +11,7 @@ import { ResultStatus } from "../shared/result-status";
 import { SkippedDialog } from "../shared/skipped-dialog";
 import { DetailsPane, EmptyDetailsPane } from "./details-pane";
 import { ListView } from "./list-view";
+import { Peeker } from "./peeker";
 import { PlanGrid } from "./plan-grid";
 import { Sidebar } from "./sidebar";
 import { TableView } from "./table-view";
@@ -33,6 +34,7 @@ export function DesktopShell() {
 			class={`desktop-shell${detailsOpen.value || emptyPane ? " is-details-open" : ""}`}
 		>
 			<Sidebar />
+			<Peeker />
 			<main class="desktop-shell__main">
 				<Toolbar />
 				<ViewBar />

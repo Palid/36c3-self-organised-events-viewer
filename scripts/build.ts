@@ -15,7 +15,7 @@ await rm(outdir, { recursive: true, force: true });
 const stylesheetAssets: Bun.BunPlugin = {
 	name: "stylesheet-assets",
 	setup(build) {
-		build.onResolve({ filter: /\.(?:woff2|svg)$/ }, async (args) => {
+		build.onResolve({ filter: /\.(?:woff2|svg|webp)$/ }, async (args) => {
 			if (!args.importer.endsWith(".css")) return;
 			const file = Bun.file(resolve(dirname(args.importer), args.path));
 			const hash = new Bun.CryptoHasher("sha256")

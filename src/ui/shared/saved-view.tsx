@@ -194,15 +194,15 @@ function Section({ block, jumps }: SectionProps) {
 	const [first] = shown as [Session];
 	return (
 		<section class="saved-view__group" data-j={jumps.get(first.id)}>
-			{alone && <h3 class="saved-view__label">No overlap</h3>}
+			{alone && <h3 class="saved-view__label">No overpap</h3>}
 			{axis && (
 				<div class="saved-view__head overlap-block">
 					<div class="saved-view__about">
 						<h3 class="saved-view__heading" tabIndex={-1}>
 							<OverlapIcon />
 							{overlapping.length === 0
-								? "No overlaps left here"
-								: `${overlapping.length} ${overlapping.length === 1 ? "session overlaps" : "sessions overlap"}${most > 2 ? `, up to ${most} at once` : ""}`}
+								? "No overpaps left here"
+								: `${overlapping.length} ${overlapping.length === 1 ? "session overpaps" : "sessions overpap"}${most > 2 ? `, up to ${most} at once` : ""}`}
 						</h3>
 						{short && unrecorded > 0 && (
 							<div class="saved-view__missed">

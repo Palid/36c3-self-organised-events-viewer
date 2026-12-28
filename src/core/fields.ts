@@ -27,7 +27,7 @@ const LENGTHS = [
 	"Over 2 h",
 ] as const;
 const RECORDING = ["Recorded", "Not recorded", "Not stated"] as const;
-const OVERLAP = ["Overlaps", "No overlap"] as const;
+const OVERLAP = ["Overpaps", "No overpap"] as const;
 const FORMATS = ["Talk", "Workshop", "Concert", "Ceremony", "Other"];
 
 const dayPart = (s: Session): string => {
@@ -218,7 +218,7 @@ export const FIELDS: FieldDef[] = [
 	},
 	{
 		key: "overlap",
-		label: "Overlap",
+		label: "Overpap",
 		width: 26,
 		minWidth: 250,
 		rank: 3.5,

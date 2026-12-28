@@ -1374,7 +1374,7 @@ describe("the button of an empty screen", () => {
 	});
 });
 
-describe("overlaps with saved sessions", () => {
+describe("overpaps with saved sessions", () => {
 	const first = make("first", { start: at("13:00"), minutes: 60 });
 	const second = make("second", { start: at("13:30"), minutes: 60 });
 	const unsaved = make("unsaved", { start: at("13:45") });
@@ -1472,7 +1472,7 @@ describe("overlaps with saved sessions", () => {
 	});
 });
 
-describe("overlaps in the details", () => {
+describe("overpaps in the details", () => {
 	const rows = () => ids(store.detailsOverlaps.value);
 	const savedIds = () => sorted([...store.saved.value]);
 

@@ -68,7 +68,7 @@ export function PhoneCondensed() {
 											<span class="phone-condensed__overlap">
 												<OverlapIcon />
 												{overlap.share}
-												<span class="visually-hidden"> overlap</span>
+												<span class="visually-hidden"> overpap</span>
 											</span>
 										) : (
 											<span>{whenLabel(session, time)}</span>

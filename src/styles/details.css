@@ -176,3 +176,25 @@
 		right: 12px;
 	}
 }
+
+/* He leans in from behind the far edge of the pane that has no session. */
+.details-pane.is-empty {
+	overflow: hidden;
+}
+
+.details-pane.is-empty::after {
+	position: absolute;
+	right: -84px;
+	bottom: 18%;
+	width: 170px;
+	height: 144px;
+	background: url("./assets/wojtyla.webp") no-repeat center / contain;
+	content: "";
+	rotate: -24deg;
+	transition: translate 0.5s ease-out;
+	pointer-events: none;
+}
+
+.details-pane.is-empty:hover::after {
+	translate: -22px 0;
+}
