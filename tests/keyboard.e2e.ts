@@ -947,12 +947,13 @@ test.describe("messages lead back to the sessions", () => {
 		await expectFocus(sessionButtons(page).first());
 	});
 
-	test("Go to Day 1, then Show finished sessions", async ({ page }) => {
+	test("Go to Day 1 with finished sessions", async ({ page }) => {
 		await start(page, "", "empty-day");
-		await press(page, button(main(page), "Go to Day 1"), "Enter");
-		const finished = button(main(page), "Show finished sessions");
-		await expectFocus(finished);
-		await page.keyboard.press("Space");
+		await press(
+			page,
+			button(main(page), "Go to Day 1 with finished sessions"),
+			"Enter",
+		);
 
 		await expect(emptyHeading(page)).toHaveCount(0);
 		await expectFocus(sessionButtons(page).first());

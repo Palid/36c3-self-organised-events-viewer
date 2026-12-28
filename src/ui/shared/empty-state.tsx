@@ -1,35 +1,5 @@
-import { dayPhase, nearestDayWithSessions } from "../../core/days";
-import {
-	type EmptyFix,
-	type EmptyState as Message,
-	emptyState,
-} from "../../core/messages";
-import {
-	activeFilters,
-	day,
-	daySessions,
-	gridMatches,
-	layout,
-	listAddsFinished,
-	now,
-	planCardGroups,
-	planRooms,
-	query,
-	savedOnly,
-	schedule,
-	searchEveryField,
-	searchText,
-	selectDay,
-	sessions,
-	setShowFinished,
-	showAllFilters,
-	showEverything,
-	showList,
-	showMainHalls,
-	showsGrid,
-	timeline,
-	view,
-} from "../../state/store";
+import type { EmptyState as Message } from "../../core/messages";
+import { applyFix, emptyScreen, showsGrid, timeline } from "../../state/store";
 import { focusList } from "./list-focus";
 
 // A button that goes away with its message would drop focus to the page.
@@ -71,63 +41,21 @@ export async function revealSessions(
 	);
 }
 
-const otherDayWithSessions = () =>
-	nearestDayWithSessions(sessions.value, schedule.value?.days ?? [], day.value);
-
-const matches = () =>
-	showsGrid.value ? gridMatches.value : query.value.visible;
-
-const currentEmptyState = () =>
-	emptyState({
-		grid: showsGrid.value,
-		day: day.value,
-		phase: dayPhase(daySessions.value, now.value),
-		text: searchText.value,
-		savedOnly: savedOnly.value,
-		visible: matches().length,
-		hiddenByFilters: query.value.hiddenByFilters,
-		foundElsewhere: query.value.foundElsewhere,
-		gridHeight: timeline.value.height,
-		gridMatches: gridMatches.value.filter((s) =>
-			planRooms.value.includes(s.room),
-		).length,
-		listAddsFinished: listAddsFinished.value,
-		cardGroups:
-			layout.value === "phone" && view.value === "plan"
-				? planCardGroups.value.length
-				: null,
-		roomsChosen: (activeFilters.value.facets.room?.length ?? 0) > 0,
-		otherDay: otherDayWithSessions(),
-	});
-
 // The grid stays on screen as outlines, so its message goes above it instead of taking its place.
 const isAboveGrid = () => showsGrid.value && timeline.value.height > 0;
 
 export const emptyAnnouncement = (): string | undefined => {
-	const state = currentEmptyState();
+	const state = emptyScreen.value;
 	return isAboveGrid() ? state?.text : state?.head;
 };
 
 function FixButton({ state, look }: { state: Message; look: string }) {
-	const fixes: Record<EmptyFix, () => void> = {
-		"widen-filters": showAllFilters,
-		"search-every-field": searchEveryField,
-		"show-all": showEverything,
-		"show-finished": () => setShowFinished(true),
-		"go-to-day": () => {
-			const otherDay = otherDayWithSessions();
-			if (otherDay !== null) selectDay(otherDay);
-		},
-		"main-halls": showMainHalls,
-		"show-list": showList,
-	};
-
 	return (
 		<button
 			type="button"
 			class={look}
 			onClick={({ currentTarget }) =>
-				revealSessions(currentTarget, fixes[state.fix])
+				revealSessions(currentTarget, () => applyFix(state.fix))
 			}
 		>
 			{state.action}
@@ -136,7 +64,7 @@ function FixButton({ state, look }: { state: Message; look: string }) {
 }
 
 export function EmptyState() {
-	const state = currentEmptyState();
+	const state = emptyScreen.value;
 	if (state === null || isAboveGrid()) return null;
 	return (
 		<div class="empty-state">
@@ -148,7 +76,7 @@ export function EmptyState() {
 }
 
 export function GridNotice() {
-	const state = currentEmptyState();
+	const state = emptyScreen.value;
 	if (state === null || !isAboveGrid()) return null;
 	return (
 		<div class="hidden-banner">
