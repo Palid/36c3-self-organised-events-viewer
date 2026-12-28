@@ -292,6 +292,7 @@ for (const timezoneId of [
 			await expect(
 				details.getByRole("button", { name: late.title, exact: true }),
 			).toBeVisible();
+			await expect(details).toContainText("Mon 23:00 to 23:40");
 			await expect(row).toContainText("until Tue 00:30");
 
 			await openApp(page, "?view=plan");

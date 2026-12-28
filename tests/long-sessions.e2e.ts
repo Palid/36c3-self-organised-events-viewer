@@ -347,6 +347,8 @@ test("the details give the day of the end and what overlaps", async ({
 	await expect(shown).toContainText("11:00 to Mon 17:00");
 	await expect(shown).toContainText("1 day 4 h 55 min left");
 	await expect(shown).toContainText("Would overlap 2 saved sessions");
+	await expect(shown).toContainText("Sun 13:00 to Wed 21:00");
+	await expect(shown).toContainText("Mon 10:00 to 11:00");
 	await expect(shown).toContainText("Its first 28 h run during this one.");
 	await expect(shown).toContainText("All of it runs during this one.");
 	await expect(shown).not.toContainText("Next in this room");

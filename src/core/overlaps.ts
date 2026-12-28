@@ -1,5 +1,13 @@
 import { overlapsWith } from "./query";
-import { endOf, formatSpan, formatTime, formatWeekday } from "./time";
+import {
+	endOf,
+	endsOnLaterDay,
+	formatEnd,
+	formatSpan,
+	formatTime,
+	formatWeekday,
+	formatWithDay,
+} from "./time";
 import type { Session } from "./types";
 
 const ascending = (a: number, b: number) => a - b;
@@ -135,6 +143,12 @@ export const describeOverlap = (s: Session, other: Session): string => {
 		? `Its last ${span} run into this one.`
 		: `Its first ${span} run during this one.`;
 };
+
+// Over several days the bars do not tell when the other session is.
+export const otherTimes = (s: Session, other: Session): string =>
+	endsOnLaterDay(s) || endsOnLaterDay(other)
+		? `${formatWithDay(other.start)} to ${formatEnd(other)}`
+		: "";
 
 export const recordingNote = (s: Session): string => {
 	if (s.recorded === null) return "";
