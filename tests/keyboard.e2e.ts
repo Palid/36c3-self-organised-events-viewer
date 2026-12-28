@@ -1091,6 +1091,17 @@ const setClock = async (page: Page, time: string) => {
 	);
 };
 
+// The list follows the focus only when nobody has scrolled it just now.
+const rest = (page: Page) => page.waitForTimeout(300);
+
+const expectStarted = (page: Page) =>
+	expect(
+		main(page)
+			.locator("section")
+			.first()
+			.locator(`[data-session="${idOf(TALK)}"]`),
+	).toHaveCount(1);
+
 test.describe("when the clock moves on", () => {
 	for (const { name, find } of [
 		{ name: "button", find: sessionButton },
@@ -1112,6 +1123,7 @@ test.describe("when the clock moves on", () => {
 			await openLive(page);
 			const control = find(page, TALK);
 			await tabTo(page, control);
+			await rest(page);
 
 			await setClock(page, AT_12_12);
 
@@ -1147,33 +1159,30 @@ test.describe("when the clock moves on", () => {
 test.describe("a focused session that moves", () => {
 	const AT_12_06 = "2026-12-27T12:06:00+01:00";
 
+	// Day-long sessions would stand between the others and one that starts.
 	const withTalk = (change: { start?: string; minutes?: number }) =>
-		sample.sessions.map((session) =>
-			session.id === idOf(TALK) ? { ...session, ...change } : session,
-		);
+		sample.sessions
+			.filter(({ minutes }) => minutes < 120)
+			.map((session) =>
+				session.id === idOf(TALK) ? { ...session, ...change } : session,
+			);
 	// Enough sessions on now to fill more than one screen.
 	const live = sample.sessions.slice(0, 1).flatMap((session) =>
 		Array.from({ length: 40 }, (_, index) => ({
 			...session,
 			id: `live-${index}`,
 			title: `Workshop ${index}`,
+			languages: ["en"],
 			start: "2026-12-27T12:00:00+01:00",
 			minutes: 60,
 		})),
 	);
-
-	// Chromium adjusts the scroll position when rows above come or go, and may follow the focused row. Not every browser does.
-	const stopAnchoring = (page: Page) =>
-		sessionList(page).evaluate((list) => {
-			list.style.overflowAnchor = "none";
-		});
 
 	// The longer it lasts, the higher it stands in "On now".
 	const openBelowNow = async (page: Page, minutes: number) => {
 		await openLive(page, "", {
 			sessions: [...live, ...withTalk({ start: AT_12_06, minutes })],
 		});
-		await stopAnchoring(page);
 		await press(page, button(page, /^Show \d+ more on now$/), "Enter");
 		await expect(sessionButtons(page).nth(live.length)).toBeAttached();
 	};
@@ -1192,13 +1201,28 @@ test.describe("a focused session that moves", () => {
 			);
 		});
 
-	const expectStarted = (page: Page) =>
-		expect(
-			main(page)
-				.locator("section")
-				.first()
-				.locator(`[data-session="${idOf(TALK)}"]`),
-		).toHaveCount(1);
+	// The browser may change the scroll position to hold the content still, so this follows a row near the top of the screen instead.
+	const watchRow = async (page: Page) => {
+		const id = await sessionList(page).evaluate((list) => {
+			const { top, height } = list.getBoundingClientRect();
+			return [...list.querySelectorAll<HTMLElement>("[data-session]")].find(
+				(one) => one.getBoundingClientRect().top > top + height * 0.12,
+			)?.dataset.session;
+		});
+		const row = main(page).locator(`[data-session="${id}"]`);
+		const place = async () => {
+			const [list, box] = [
+				await sessionList(page).boundingBox(),
+				await row.boundingBox(),
+			];
+			if (!list || !box) throw new Error("The row is not in the list.");
+			return box.y - list.y;
+		};
+		const before = await place();
+		return async () => {
+			expect(Math.abs((await place()) - before)).toBeLessThanOrEqual(1);
+		};
+	};
 
 	for (const { name, find } of [
 		{ name: "button", find: sessionButton },
@@ -1210,6 +1234,7 @@ test.describe("a focused session that moves", () => {
 			await tabTo(page, control);
 			const before = await scrolled(page);
 			expect(before).toBeGreaterThan(300);
+			await rest(page);
 
 			await setClock(page, AT_12_06);
 
@@ -1225,15 +1250,15 @@ test.describe("a focused session that moves", () => {
 		const control = star(page, TALK);
 		await control.click();
 		await expect(control).toBeFocused();
-		const before = await scrolled(page);
-		expect(before).toBeGreaterThan(300);
+		await rest(page);
+		const expectStill = await watchRow(page);
 
 		await setClock(page, AT_12_06);
 
 		await expectStarted(page);
 		await expect(control).toBeFocused();
 		expect(await inView(control)).toBe(false);
-		expect(await scrolled(page)).toBe(before);
+		await expectStill();
 	});
 
 	test("does not move the list while it stays in view", async ({ page }) => {
@@ -1241,71 +1266,152 @@ test.describe("a focused session that moves", () => {
 		const control = sessionButton(page, TALK);
 		await tabTo(page, control);
 		await control.evaluate((one) => one.scrollIntoView({ block: "center" }));
-		const before = await scrolled(page);
-		expect(before).toBeGreaterThan(300);
+		await rest(page);
+		const expectStill = await watchRow(page);
 
 		await setClock(page, AT_12_06);
 
 		await expectStarted(page);
 		await expectFocus(control);
 		expect(await inView(control)).toBe(true);
-		expect(await scrolled(page)).toBe(before);
+		await expectStill();
 	});
 
-	test.describe("when new data moves it in the table view", () => {
-		const openAtTheEnd = async (page: Page) => {
-			await openLive(page, "?view=table", {
-				sessions: withTalk({ start: "2026-12-27T18:10:00+01:00" }),
+	test("does not move the list after the visitor scrolled away", async ({
+		page,
+	}) => {
+		await openBelowNow(page, 110);
+		const control = sessionButton(page, TALK);
+		await tabTo(page, control);
+		await sessionList(page).hover();
+		await page.mouse.wheel(0, 1200);
+		await expect.poll(() => inView(control)).toBe(false);
+		await rest(page);
+		const expectStill = await watchRow(page);
+
+		await setClock(page, AT_12_06);
+
+		await expectStarted(page);
+		await expect(control).toBeFocused();
+		await expectStill();
+	});
+
+	test("comes into view when new data moves it in the table view", async ({
+		page,
+	}) => {
+		await openLive(page, "?view=table", {
+			sessions: withTalk({ start: "2026-12-27T18:10:00+01:00" }),
+		});
+		const control = sessionButton(page, TALK);
+		await tabTo(page, control);
+		const before = await scrolled(page);
+		expect(before).toBeGreaterThan(300);
+		await rest(page);
+
+		await mockSessions(page, sample);
+		await setClock(page, "2026-12-27T12:07:00+01:00");
+
+		await expect.poll(() => scrolled(page)).toBeLessThan(before - 300);
+		await expectFocus(control);
+		expect(await inView(control)).toBe(true);
+	});
+
+	test("another session that starts above does not move the list", async ({
+		page,
+		hasTouch,
+	}) => {
+		await openBelowNow(page, 110);
+		const control = button(main(page), "Save: Workshop 25");
+		await (hasTouch ? control.tap() : control.click());
+		await expect(control).toBeFocused();
+		await rest(page);
+		const expectStill = await watchRow(page);
+
+		await setClock(page, AT_12_06);
+
+		await expectStarted(page);
+		await expect(control).toBeFocused();
+		await expectStill();
+	});
+
+	for (const view of ["list", "table"]) {
+		test(`another session that ends above does not move the list in a search in the ${view} view`, async ({
+			page,
+			viewport,
+			hasTouch,
+		}) => {
+			test.skip(
+				view === "table" && isPhone({ viewport }),
+				"the phone's rows have no star",
+			);
+			await openLive(page, `?view=${view}`, {
+				sessions: [
+					...live.map((session, index) => {
+						if (index === 0) return { ...session, minutes: 6 };
+						return index < 10
+							? session
+							: { ...session, start: "2026-12-27T13:00:00+01:00" };
+					}),
+					...sample.sessions,
+				],
 			});
-			await stopAnchoring(page);
-		};
-		const loadMoved = async (page: Page) => {
-			const place = () =>
-				sessionButtons(page).evaluateAll(
-					(all, id) =>
-						all.findIndex((one) => one.getAttribute("data-session") === id),
-					idOf(TALK),
-				);
-			const before = await place();
-			await mockSessions(page, sample);
-			await setClock(page, "2026-12-27T12:07:00+01:00");
-			await expect.poll(place).toBeLessThan(before - 10);
-		};
-
-		test("comes into view, just below the heading", async ({ page }) => {
-			await openAtTheEnd(page);
-			const control = sessionButton(page, TALK);
-			await tabTo(page, control);
-			const before = await scrolled(page);
-			expect(before).toBeGreaterThan(300);
-
-			await loadMoved(page);
-
-			await expect.poll(() => inView(control)).toBe(true);
-			await expectFocus(control);
-			expect(await scrolled(page)).toBeLessThan(before - 300);
-			const [list, box] = [
-				await sessionList(page).boundingBox(),
-				await control.boundingBox(),
-			];
-			expect((box?.y ?? 0) - (list?.y ?? 0)).toBeLessThan(100);
-		});
-
-		test("does not move the list after a click", async ({ page, viewport }) => {
-			test.skip(isPhone({ viewport }), "the phone's rows have no star");
-			await openAtTheEnd(page);
-			const control = star(page, TALK);
-			await control.click();
-			const before = await scrolled(page);
-			expect(before).toBeGreaterThan(300);
-
-			await loadMoved(page);
-
-			await expect.poll(() => scrolled(page)).toBe(before);
+			await searchBox(page).fill("workshop");
+			const control = button(main(page), "Save: Workshop 35");
+			await expect(control).toHaveCount(1);
+			await expect.poll(() => scrolled(page)).toBe(0);
+			await (hasTouch ? control.tap() : control.click());
 			await expect(control).toBeFocused();
-			expect(await inView(control)).toBe(false);
+			expect(await scrolled(page)).toBeGreaterThan(100);
+			await rest(page);
+			const expectStill = await watchRow(page);
+			const ending = main(page).locator('[data-session="live-0"]');
+			const handle = await ending.elementHandle();
+
+			await setClock(page, AT_12_06);
+
+			await expect
+				.poll(() => handle?.evaluate((one) => one.isConnected))
+				.toBe(false);
+			await expect(ending).toHaveCount(1);
+			await expect(control).toBeFocused();
+			await expectStill();
 		});
-	});
+	}
+
+	for (const { name, find } of [
+		{ name: "it", find: sessionButton },
+		{
+			name: "another session",
+			find: (page: Page) => sessionButtons(page).nth(25),
+		},
+	]) {
+		test(`a smooth scroll reaches its end when ${name} starts`, async ({
+			page,
+		}) => {
+			await openBelowNow(page, 110);
+			await tabTo(page, find(page, TALK));
+			await rest(page);
+			await fixClock(page, AT_12_06);
+
+			await sessionList(page).evaluate(async (list) => {
+				const start = list.scrollTop;
+				list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+				while (list.scrollTop === start) {
+					await new Promise((resolve) => requestAnimationFrame(resolve));
+				}
+				document.dispatchEvent(new Event("visibilitychange"));
+			});
+
+			await expectStarted(page);
+			await expect
+				.poll(() =>
+					sessionList(page).evaluate(
+						(list) => list.scrollHeight - list.clientHeight - list.scrollTop,
+					),
+				)
+				.toBeLessThanOrEqual(1);
+		});
+	}
 });
 
 test.describe("the place in the list", () => {
