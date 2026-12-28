@@ -150,6 +150,19 @@ export const overlapHeading = (count: number, isSaved: boolean): string => {
 	return `${isSaved ? "Overlaps" : "Would overlap"} ${what}`;
 };
 
+export const shortOverlap = (
+	s: Session,
+	other: Session,
+): { text: string; notRecorded: boolean } => ({
+	text: `${formatSpan(sharedMinutes(s, other))} overlap`,
+	notRecorded: other.recorded === false,
+});
+
+export const keepLabel = (count: number): string =>
+	`Keep this, unsave ${count}`;
+
+export const undoLabel = (count: number): string => `Undo, save ${count} again`;
+
 export const justSavedHeading = (count: number): string =>
 	`Saved, but it overlaps ${count === 1 ? "another one" : `${count} others`}`;
 

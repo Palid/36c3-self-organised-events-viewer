@@ -6,7 +6,6 @@ import {
 	languagesLabel,
 	nextRows,
 	otherDayRange,
-	overlapRows,
 	roomLabel,
 	saveLabel,
 	saveWord,
@@ -161,45 +160,6 @@ describe("facts", () => {
 
 describe("related sessions", () => {
 	const s = make("a");
-
-	it("lists saved sessions at the same time", () => {
-		const saved = [
-			s,
-			make("later", { start: at("12:30"), minutes: 30 }),
-			make("earlier", { start: at("12:00"), minutes: 20 }),
-			make("after", { start: at("12:50") }),
-		];
-		expect(overlapRows(s, saved)).toEqual([
-			{ id: "earlier", time: "12:00 to 12:20", title: "Title earlier" },
-			{ id: "later", time: "12:30 to 13:00", title: "Title later" },
-		]);
-	});
-
-	it("names the day of a saved session that starts on another day than a long one", () => {
-		const long = make("long", { minutes: 30 * 60 });
-		const today = make("today", { start: at("14:00") });
-		const tomorrow = make("tomorrow", {
-			start: new Date("2026-12-28T11:00:00+01:00"),
-			day: 2,
-		});
-		expect(overlapRows(long, [today, tomorrow])).toEqual([
-			{ id: "today", time: "14:00 to 14:40", title: "Title today" },
-			{ id: "tomorrow", time: "Mon 11:00 to 11:40", title: "Title tomorrow" },
-		]);
-		expect(overlapRows(tomorrow, [today, long])).toEqual([
-			{ id: "long", time: "Sun 12:10 to Mon 18:10", title: "Title long" },
-		]);
-		const after = { ...tomorrow, start: new Date("2026-12-28T18:10:00+01:00") };
-		expect(overlapRows(after, [long])).toEqual([]);
-	});
-
-	it("gives only the times of short sessions on both sides of 06:00", () => {
-		const early = make("early", { start: at("05:30"), minutes: 60, day: 0 });
-		const next = make("next", { start: at("06:00"), minutes: 60 });
-		expect(overlapRows(next, [early])).toEqual([
-			{ id: "early", time: "05:30 to 06:30", title: "Title early" },
-		]);
-	});
 
 	it("lists what follows a long session in its room only on the day it starts", () => {
 		const long = make("long", { minutes: 30 * 60 });

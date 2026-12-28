@@ -4,28 +4,29 @@ import {
 	hubLabel,
 	languagesLabel,
 	nextRows,
-	overlapRows,
 	roomLabel,
 	stateLabel,
 	timeRange,
 	titleIsLong,
 	typeName,
 } from "../../core/details";
+import { MANY } from "../../core/overlaps";
 import { textsOf } from "../../core/texts";
 import { endsOnLaterDay, formatLength, statusOf } from "../../core/time";
 import type { Session } from "../../core/types";
 import {
 	available,
 	day,
+	detailsOverlaps,
 	now,
 	openSession,
-	savedSessions,
 	sessions,
 } from "../../state/store";
 import { Citizen } from "./citizen";
 import { Disclosure } from "./disclosure";
-import { ArrowIcon, OverlapIcon } from "./icons";
+import { ArrowIcon } from "./icons";
 import { Markdown } from "./markdown";
+import { OverlapDetails } from "./overlap-details";
 
 interface DetailsBodyProps {
 	session: Session;
@@ -60,8 +61,22 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 	const namesDay = session.day !== day.value || endsOnLaterDay(session);
 	const { shown, more } = textsOf(session);
 	const known = facts(session, available.value);
-	const overlaps = overlapRows(session, savedSessions.value);
+	const overlapping = detailsOverlaps.value;
+	// Above many overlaps the link would otherwise end up far down.
+	const hubFirst = overlapping.length >= MANY;
 	const next = nextRows(session, sessions.value);
+	const hub = variant === "pane" && (
+		<a
+			class="details-body__hub button-main"
+			href={session.url}
+			target="_blank"
+			rel="noopener"
+			aria-label={hubLabel(session.title)}
+		>
+			Open on the hub
+			<ArrowIcon />
+		</a>
+	);
 
 	return (
 		<div class={`details-body is-${variant}`}>
@@ -97,18 +112,15 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 					<div class="details-body__note">{languagesLabel(session)}</div>
 				</div>
 			</div>
-			{variant === "pane" && (
-				<a
-					class="details-body__hub button-main"
-					href={session.url}
-					target="_blank"
-					rel="noopener"
-					aria-label={hubLabel(session.title)}
-				>
-					Open on the hub
-					<ArrowIcon />
-				</a>
+			{hubFirst && hub}
+			{overlapping.length > 0 && (
+				<OverlapDetails
+					session={session}
+					others={overlapping}
+					onOpen={openFromRow}
+				/>
 			)}
+			{!hubFirst && hub}
 			{shown.map((text) => (
 				<SessionText key={text} text={text} />
 			))}
@@ -128,25 +140,6 @@ export function DetailsBody({ session, variant }: DetailsBodyProps) {
 						</div>
 					))}
 				</dl>
-			)}
-			{overlaps.length > 0 && (
-				<>
-					<h3 class="details-body__heading">
-						<OverlapIcon />
-						Overlaps with what you saved
-					</h3>
-					{overlaps.map((row) => (
-						<button
-							type="button"
-							class="details-body__overlap hoverable"
-							key={row.id}
-							onClick={() => openFromRow(row.id)}
-						>
-							<span class="details-body__row-time">{row.time}</span>
-							<span class="details-body__row-title">{row.title}</span>
-						</button>
-					))}
-				</>
 			)}
 			{next.length > 0 && (
 				<>

@@ -6,6 +6,7 @@ import {
 	countOverlaps,
 	describeOverlap,
 	justSavedHeading,
+	keepLabel,
 	MANY,
 	mostAtOnce,
 	overlapAxis,
@@ -18,7 +19,9 @@ import {
 	savedNotice,
 	savedSummary,
 	sharedMinutes,
+	shortOverlap,
 	toUnsave,
+	undoLabel,
 } from "./overlaps";
 import { overlapsWith } from "./query";
 import { formatTime } from "./time";
@@ -494,5 +497,28 @@ describe("many at once", () => {
 		expect(gone).toHaveLength(5);
 		expect(left).toEqual([keep, silence]);
 		expect(countOverlapPairs(left)).toBe(0);
+	});
+});
+
+describe("the short words about an overlap", () => {
+	const s = make("a", "27T12:00", 60);
+	const other = (recorded: boolean | null) =>
+		make("b", "27T12:25", 60, { recorded });
+
+	it("gives the shared time", () => {
+		expect(shortOverlap(s, other(true))).toEqual({
+			text: "35 min overlap",
+			notRecorded: false,
+		});
+	});
+
+	it("adds the recording only for a session that is not recorded", () => {
+		expect(shortOverlap(s, other(false)).notRecorded).toBe(true);
+		expect(shortOverlap(s, other(null)).notRecorded).toBe(false);
+	});
+
+	it("counts what keeping and undoing change", () => {
+		expect(keepLabel(5)).toBe("Keep this, unsave 5");
+		expect(undoLabel(5)).toBe("Undo, save 5 again");
 	});
 });

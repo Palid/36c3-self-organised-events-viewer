@@ -1,9 +1,8 @@
 import { detailOf, TYPE_LABEL } from "./fields";
 import { languageName } from "./languages";
-import { nextInRoom, overlapsWith } from "./query";
+import { nextInRoom } from "./query";
 import {
 	endOf,
-	endsOnLaterDay,
 	formatEnd,
 	formatLength,
 	formatSpan,
@@ -67,18 +66,6 @@ export const facts = (
 		)
 		.map((f) => ({ label: f.label, value: detailOf(f, s) }))
 		.filter(({ value }) => value !== "");
-
-export const overlapRows = (
-	s: Session,
-	saved: Session[],
-): { id: string; time: string; title: string }[] =>
-	overlapsWith(s, saved).map((other) => {
-		const { from, to } = timeRange(other);
-		const spansDays = endsOnLaterDay(s) || endsOnLaterDay(other);
-		const start =
-			spansDays && other.day !== s.day ? formatWithDay(other.start) : from;
-		return { id: other.id, time: `${start} to ${to}`, title: other.title };
-	});
 
 export const nextRows = (
 	s: Session,
