@@ -1133,7 +1133,9 @@ test.describe("when the clock moves on", () => {
 					.first()
 					.getByRole("button", { name: TALK, exact: true }),
 			).toHaveCount(1);
-			await expectFocus(control);
+			// On the phone the list stays where it is, so the row may have moved out of sight.
+			if (isPhone({ viewport })) await expect(control).toBeFocused();
+			else await expectFocus(control);
 		});
 	}
 
@@ -1206,7 +1208,9 @@ test.describe("a focused session that moves", () => {
 		const id = await sessionList(page).evaluate((list) => {
 			const { top, height } = list.getBoundingClientRect();
 			return [...list.querySelectorAll<HTMLElement>("[data-session]")].find(
-				(one) => one.getBoundingClientRect().top > top + height * 0.12,
+				(one) =>
+					one.getBoundingClientRect().top > top + height * 0.12 &&
+					!one.closest("article, tr")?.contains(document.activeElement),
 			)?.dataset.session;
 		});
 		const row = main(page).locator(`[data-session="${id}"]`);
@@ -1228,7 +1232,11 @@ test.describe("a focused session that moves", () => {
 		{ name: "button", find: sessionButton },
 		{ name: "star", find: star },
 	]) {
-		test(`comes into view when it starts, on its ${name}`, async ({ page }) => {
+		test(`comes into view when it starts, on its ${name}`, async ({
+			page,
+			viewport,
+		}) => {
+			test.skip(isPhone({ viewport }), "the list stays on the phone");
 			await openBelowNow(page, 110);
 			const control = find(page, TALK);
 			await tabTo(page, control);
@@ -1242,6 +1250,25 @@ test.describe("a focused session that moves", () => {
 			await expectFocus(control);
 			await expect.poll(() => inView(control)).toBe(true);
 			expect(await scrolled(page)).toBeLessThan(before - 300);
+		});
+
+		test(`leaves the phone's list alone when it starts, on its ${name}`, async ({
+			page,
+			viewport,
+		}) => {
+			test.skip(isDesktop({ viewport }), "the list follows on the desktop");
+			await openBelowNow(page, 110);
+			const control = find(page, TALK);
+			await tabTo(page, control);
+			await rest(page);
+			const expectStill = await watchRow(page);
+
+			await setClock(page, AT_12_06);
+
+			await expectStarted(page);
+			await expect(control).toBeFocused();
+			await expectStill();
+			expect(await inView(control)).toBe(false);
 		});
 	}
 
@@ -1296,9 +1323,72 @@ test.describe("a focused session that moves", () => {
 		await expectStill();
 	});
 
+	for (const view of ["list", "table"]) {
+		test(`does not take the list to "Finished" when it ends in the ${view} view`, async ({
+			page,
+			viewport,
+		}) => {
+			test.skip(isPhone({ viewport }), "the phone's suite covers it");
+			await openLive(page, `?view=${view}`, {
+				sessions: [
+					...live.map((session, index) =>
+						index === 0
+							? { ...session, minutes: 6 }
+							: { ...session, start: "2026-12-27T13:00:00+01:00" },
+					),
+					...sample.sessions,
+				],
+			});
+			await searchBox(page).fill("workshop");
+			const control = main(page).locator('[data-session="live-0"]');
+			await tabTo(page, control);
+			await rest(page);
+			const expectStill = await watchRow(page);
+
+			await setClock(page, AT_12_06);
+
+			await expect(
+				main(page)
+					.locator("section, tbody")
+					.last()
+					.locator('[data-session="live-0"]'),
+			).toHaveCount(1);
+			await expect(control).toBeFocused();
+			await expectStill();
+			expect(await inView(control)).toBe(false);
+		});
+	}
+
+	test("comes into view when new data moves it to another group", async ({
+		page,
+		viewport,
+	}) => {
+		test.skip(isPhone({ viewport }), "the list stays on the phone");
+		await openLive(page, "", {
+			sessions: withTalk({ start: "2026-12-27T18:10:00+01:00" }),
+		});
+		const control = sessionButton(page, TALK);
+		await tabTo(page, control);
+		const before = await scrolled(page);
+		expect(before).toBeGreaterThan(300);
+		await rest(page);
+
+		await mockSessions(page, sample);
+		await setClock(page, "2026-12-27T12:07:00+01:00");
+
+		await expect.poll(() => scrolled(page)).toBeLessThan(before - 300);
+		await expectFocus(control);
+		expect(await inView(control)).toBe(true);
+	});
+
 	test("comes into view when new data moves it in the table view", async ({
 		page,
+		viewport,
 	}) => {
+		test.skip(
+			isPhone({ viewport }),
+			"on the phone this is left to the browser",
+		);
 		await openLive(page, "?view=table", {
 			sessions: withTalk({ start: "2026-12-27T18:10:00+01:00" }),
 		});

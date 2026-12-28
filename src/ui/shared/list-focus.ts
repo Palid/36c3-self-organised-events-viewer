@@ -1,4 +1,5 @@
 import { effect } from "@preact/signals";
+import { statusOf } from "../../core/time";
 import { now, schedule } from "../../state/store";
 
 // Without a scroll event for this long, in milliseconds, the list has come to rest.
@@ -34,6 +35,11 @@ function isInView(list: HTMLElement, control: Element): boolean {
 	);
 }
 
+const isOver = (id: string | undefined): boolean =>
+	schedule.value?.sessions.some(
+		(session) => session.id === id && statusOf(session, now.value) === "over",
+	) ?? false;
+
 function rememberFocus(
 	list: HTMLElement,
 	isScrolling: () => boolean,
@@ -54,8 +60,13 @@ function rememberFocus(
 		}))
 		.toSorted((a, b) => a.distance - b.distance || b.index - a.index);
 	const focusVisible = focused.matches(":focus-visible");
-	// A visitor who scrolled away, or is scrolling now, is left alone.
-	const follows = focusVisible && !isScrolling() && isInView(list, focused);
+	// A visitor who scrolled away, or is scrolling now, is left alone. So is one on a touch screen, where the search leaves a focus ring, and one whose session ended: its row may be at the end of the list.
+	const follows =
+		focusVisible &&
+		!isScrolling() &&
+		isInView(list, focused) &&
+		matchMedia("(hover: hover)").matches &&
+		!isOver(buttons[row]?.dataset.session);
 
 	return () => {
 		if (document.activeElement !== document.body) return;
