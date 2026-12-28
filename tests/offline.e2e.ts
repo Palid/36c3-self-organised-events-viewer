@@ -292,6 +292,20 @@ for (const [engine, engineTest] of [
 			await fixClock(page, NOON);
 		});
 
+		if (engine === "WebKit") {
+			engineTest(
+				"runs at the size of the phone",
+				async ({ page, viewport, deviceScaleFactor, hasTouch }) => {
+					const drawn = await page.evaluate(() => ({
+						viewport: { width: innerWidth, height: innerHeight },
+						deviceScaleFactor: devicePixelRatio,
+						hasTouch: "ontouchstart" in window,
+					}));
+					expect(drawn).toEqual({ viewport, deviceScaleFactor, hasTouch });
+				},
+			);
+		}
+
 		engineTest(
 			"one visit stores the page, every file it loads and the sessions",
 			async ({ page, site }) => {
