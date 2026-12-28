@@ -118,10 +118,6 @@
 	min-height: 44px;
 }
 
-.phone-list__meta .overlap-mark {
-	margin-right: 5px;
-}
-
 .phone-list__star {
 	margin-top: -8px;
 }
@@ -192,15 +188,22 @@
 	row-gap: 0;
 }
 
-/* Takes its room from the text before it, so that the row keeps its lines. */
-:is(.phone-condensed__meta, .phone-plan__meta) .overlap-mark {
-	flex: 9999 1 1.2em;
-	max-width: max-content;
-}
-
 .phone-condensed__room {
 	flex: 1;
 	min-width: 3em;
+}
+
+.phone-condensed__overlap {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--ink);
+	font-weight: 700;
+}
+
+.phone-condensed__overlap svg {
+	width: 16px;
+	height: 16px;
 }
 
 .phone-condensed__saved svg {
@@ -228,6 +231,15 @@
 	background: var(--c);
 	color: var(--near-black);
 	line-height: 1.25;
+}
+
+.phone-plan__card.is-overlapping .phone-plan__time {
+	position: relative;
+	padding-left: 20px;
+}
+
+.phone-plan__time .overlap-stripes {
+	width: 12px;
 }
 
 .phone-plan__start {
@@ -302,6 +314,11 @@
 
 .phone-plan__room {
 	min-width: 0;
+}
+
+.phone-plan__body .overlap-line {
+	grid-column: 1 / -1;
+	padding-right: 8px;
 }
 
 @media (max-height: 480px) {

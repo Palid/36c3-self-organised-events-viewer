@@ -9,10 +9,10 @@ import {
 	now,
 	openSession,
 	planCardGroups,
-	savedClashes,
+	savedOverlaps,
 } from "../../state/store";
 import { NoRecordingIcon } from "../shared/icons";
-import { OverlapMark } from "../shared/overlap-mark";
+import { OverlapLine, OverlapStripes } from "../shared/overlap-warning";
 import { StarButton } from "../shared/star-button";
 
 function Card({
@@ -24,12 +24,14 @@ function Card({
 	time: Date;
 	jump: string | undefined;
 }) {
+	const overlap = savedOverlaps.value.get(session.id);
 	return (
 		<article
-			class={`phone-plan__card ${colourClass(session, true)}`}
+			class={`phone-plan__card ${colourClass(session, true)}${overlap ? " is-overlapping" : ""}`}
 			data-j={jump}
 		>
 			<div class="phone-plan__time">
+				{overlap && <OverlapStripes parts={overlap.parts} />}
 				<strong class="phone-plan__start">
 					{startLabel(session, day.value)}
 				</strong>
@@ -61,11 +63,9 @@ function Card({
 				<div class="phone-plan__people">{session.speakers.join(", ")}</div>
 				<div class="phone-plan__meta">
 					<span class="phone-plan__track">{session.track}</span>
-					{savedClashes.value.has(session.id) && (
-						<OverlapMark session={session} />
-					)}
 					<strong class="phone-plan__room">{roomLabel(session)}</strong>
 				</div>
+				{overlap && <OverlapLine overlap={overlap} />}
 			</div>
 		</article>
 	);

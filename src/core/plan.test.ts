@@ -31,7 +31,8 @@ const block = (extra: Partial<Block> = {}): Block => ({
 	lanes: 1,
 	...extra,
 });
-const plain = { dimmed: false, selected: false };
+const plain = { dimmed: false, selected: false, overlapping: false };
+const overlapping = { ...plain, overlapping: true };
 const layout = (...list: Session[]): Block[] =>
 	layoutTimeline(list, ["x"]).rooms[0]?.blocks ?? [];
 
@@ -87,6 +88,30 @@ describe("blockView", () => {
 		]);
 	});
 
+	it("gives the track line to the overlap, at every height", () => {
+		expect(
+			[24, 56, 74, 75, 76, 110, 140, 156, 196, 236].map((height) => {
+				const view = blockView(block({ height }), now, overlapping);
+				return [height, view.lines, view.showTrack, view.overlapInHead];
+			}),
+		).toEqual([
+			[24, 1, false, true],
+			[56, 1, false, true],
+			[74, 1, false, true],
+			[75, 1, false, false],
+			[76, 1, false, false],
+			[110, 1, false, false],
+			[140, 3, false, false],
+			[156, 4, false, false],
+			[196, 6, false, false],
+			[236, 6, false, false],
+		]);
+		expect(blockView(block(), now, overlapping).className).toBe(
+			"plan-block type-official is-overlapping",
+		);
+		expect(blockView(block(), now, plain).overlapInHead).toBe(false);
+	});
+
 	it("takes the colour of the track, else of the type", () => {
 		const science = make("27T14:00", 40, { trackSlug: "science" });
 		expect(blockView(block({ session: science }), now, plain).className).toBe(
@@ -100,7 +125,7 @@ describe("blockView", () => {
 	it("marks finished, filtered and selected blocks", () => {
 		const over = block({ session: make("27T11:00", 30) });
 		const classes = (b: Block, dimmed: boolean, selected: boolean) =>
-			blockView(b, now, { dimmed, selected }).className;
+			blockView(b, now, { ...plain, dimmed, selected }).className;
 		expect(classes(over, false, false)).toBe(
 			"plan-block type-official is-past",
 		);

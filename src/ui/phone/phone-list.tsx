@@ -12,16 +12,18 @@ import {
 	now,
 	nowExpanded,
 	openSession,
+	savedOverlaps,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ChevronIcon } from "../shared/icons";
-import { OverlapMark } from "../shared/overlap-mark";
+import { OverlapLine } from "../shared/overlap-warning";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
 function Row({ session, time }: { session: Session; time: Date }) {
 	const status = statusOf(session, time);
 	const range = otherDayRange(session, day.value);
+	const overlap = savedOverlaps.value.get(session.id);
 	return (
 		<article class={`phone-list__row hoverable ${TYPE_CLASS[session.type]}`}>
 			<Citizen
@@ -46,11 +48,11 @@ function Row({ session, time }: { session: Session; time: Date }) {
 				<div class="phone-list__meta">
 					{status === "live" && <ProgressPie session={session} />}
 					<span class="phone-list__when">{whenLabel(session, time)}</span>
-					<OverlapMark session={session} />
 					<span>
 						{session.languages.map((code) => code.toUpperCase()).join(" ")}
 					</span>
 				</div>
+				{overlap && <OverlapLine overlap={overlap} />}
 			</div>
 			<div class="phone-list__star">
 				<StarButton session={session} />

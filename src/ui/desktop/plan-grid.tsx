@@ -1,5 +1,4 @@
 import { useId } from "preact/hooks";
-import { overlapSentence } from "../../core/overlaps";
 import { blockView, planWidth } from "../../core/plan";
 import { formatTime, statusOf } from "../../core/time";
 import { type Block, nowOffset } from "../../core/timeline";
@@ -9,11 +8,11 @@ import {
 	gridMatches,
 	now,
 	openSession,
-	savedClashes,
+	savedOverlaps,
 	timeline,
 } from "../../state/store";
 import { NoRecordingIcon } from "../shared/icons";
-import { OverlapMark } from "../shared/overlap-mark";
+import { OverlapStripes } from "../shared/overlap-warning";
 import { StarButton } from "../shared/star-button";
 
 // The sizes in the rules are pixels at this text size, and grow with the visitor's own.
@@ -45,11 +44,25 @@ interface PlanBlockProps {
 function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 	const id = useId();
 	const { session } = block;
-	const look = blockView(block, now.value, { dimmed, selected }, day.value);
+	const overlap = savedOverlaps.value.get(session.id);
+	const look = blockView(
+		block,
+		now.value,
+		{
+			dimmed,
+			selected,
+			overlapping: Boolean(overlap),
+		},
+		day.value,
+	);
 	const finished = statusOf(session, now.value) === "over" ? "Finished" : "";
 	const status = dimmed ? "Does not match your search or filters" : finished;
-	const clashes = savedClashes.value.get(session.id);
-	const words = `${id}-head ${id}-status${clashes ? ` ${id}-overlap` : ""} ${roomId}`;
+	const words = `${id}-head ${id}-status${overlap ? ` ${id}-overlap` : ""} ${roomId}`;
+	const overlapLine = overlap && (
+		<span id={`${id}-overlap`} class="plan-block__overlap">
+			{overlap.share} overlap
+		</span>
+	);
 	return (
 		<article
 			class={look.className}
@@ -61,10 +74,15 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 			aria-labelledby={`${id}-title ${words}`}
 		>
 			<div class="plan-block__body">
+				{overlap && <OverlapStripes parts={overlap.parts} />}
 				<div class="plan-block__head">
-					<span id={`${id}-head`} class="plan-block__when">
+					<span
+						id={`${id}-head`}
+						class={look.overlapInHead ? "visually-hidden" : "plan-block__when"}
+					>
 						{look.head}
 					</span>
+					{look.overlapInHead && overlapLine}
 					<span id={`${id}-status`} class="visually-hidden">
 						{status}
 					</span>
@@ -78,7 +96,6 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 							<NoRecordingIcon />
 						</span>
 					)}
-					{clashes && <OverlapMark session={session} id={`${id}-overlap`} />}
 					<StarButton session={session} hoverable={false} />
 				</div>
 				<h3 class="plan-block__title">
@@ -87,11 +104,7 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 						id={`${id}-title`}
 						class="cover"
 						data-session={session.id}
-						title={
-							clashes
-								? `${session.title}\n${overlapSentence(clashes)}`
-								: session.title
-						}
+						title={session.title}
 						aria-current={selected ? "true" : undefined}
 						aria-describedby={words}
 						onClick={() => openSession(session.id)}
@@ -103,6 +116,7 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 					<div class="plan-block__speakers">{session.speakers.join(", ")}</div>
 				)}
 				{look.showTrack && <div class="plan-block__track">{session.track}</div>}
+				{!look.overlapInHead && overlapLine}
 			</div>
 		</article>
 	);
