@@ -49,6 +49,8 @@ async function start(page: Page, extra = ""): Promise<void> {
 const main = (page: Page) => page.getByRole("main");
 const rows = (page: Page) => main(page).getByRole("article");
 const titles = (page: Page) => main(page).getByRole("heading", { level: 3 });
+const savedTitles = (page: Page) =>
+	main(page).getByRole("heading", { level: 4 });
 const search = (page: Page) =>
 	page.getByRole("search").getByRole("searchbox", { name: /^Search sessions/ });
 const viewButton = (page: Page) =>
@@ -164,28 +166,29 @@ test.describe("header", () => {
 
 		await savedToggle(page).tap();
 		await expect(savedToggle(page)).toHaveAttribute("aria-pressed", "true");
-		await expect(titles(page)).toHaveText([TALK]);
+		await expect(savedTitles(page)).toHaveText([TALK]);
 
 		await savedToggle(page).tap();
 		await expect(savedToggle(page)).toHaveAttribute("aria-pressed", "false");
 		await expect(rows(page)).toHaveCount(total);
 	});
 
-	test("keeps focus in the list when a star removes its row", async ({
-		page,
-	}) => {
+	test("keeps focus on a star that is removed in Saved", async ({ page }) => {
 		await start(page);
 		const star = (title: string) =>
 			main(page).getByRole("button", { name: `Save: ${title}` });
 		await star(TALK).tap();
 		await star(FURTHER_DOWN).tap();
+		// The two run at the same time, so saving the second one brings up the sheet.
+		await page.getByRole("button", { name: "Keep all" }).tap();
 		await savedToggle(page).tap();
-		await expect(titles(page)).toHaveText([TALK, FURTHER_DOWN]);
+		await expect(savedTitles(page)).toHaveText([TALK, FURTHER_DOWN]);
 
-		await star(TALK).tap();
-		await expect(star(FURTHER_DOWN)).toBeFocused();
-		await star(FURTHER_DOWN).tap();
-		await expect(savedToggle(page)).toBeFocused();
+		await star(TALK).press("Enter");
+		await expect(star(TALK)).toHaveAttribute("aria-pressed", "false");
+		await expect(star(TALK)).toBeFocused();
+		await expect(savedTitles(page)).toHaveText([TALK, FURTHER_DOWN]);
+		await expect(savedToggle(page)).toHaveAccessibleName(/\b1$/);
 	});
 
 	test("stays in place with the jump bar and bottom bar while the list scrolls", async ({

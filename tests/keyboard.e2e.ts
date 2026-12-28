@@ -124,11 +124,17 @@ function readStop(target: Node | null): Stop | null {
 
 	// The star and the link of a session lie above the button that covers its row.
 	const area = element.matches(".cover") ? positioned(element) : element;
+	// A Table with more columns than room scrolls sideways, and so does the button that covers a row.
+	const scroller = element.matches(".table-view__open")
+		? element.closest(".desktop-shell__list")?.getBoundingClientRect()
+		: undefined;
+	const left = Math.max(box.left, scroller?.left ?? box.left);
+	const width = Math.min(box.right, scroller?.right ?? box.right) - left;
 	const places = [0.25, 0.5, 0.75];
 	const covering = places.flatMap((x) =>
 		places.flatMap((y) => {
 			const hit = document.elementFromPoint(
-				box.left + box.width * x,
+				left + width * x,
 				box.top + box.height * y,
 			);
 			return hit && area.contains(hit) ? [] : [hit?.className ?? "the edge"];
@@ -787,31 +793,52 @@ test.describe("jump labels", () => {
 });
 
 test.describe("a control that goes away hands the focus on", () => {
+	const STARRED = [
+		TALK,
+		"Securing Future Railway Radio – What we can learn from GSM-R",
+		"Reclaiming handwriting: from AI politics to Calligraphy Hacking and Humanities Maker Labs",
+	] as const;
+
+	// The List keeps the row of a session that is unsaved in Saved, so only the other views take it away.
 	test("the star of a session that leaves Saved", async ({
 		page,
 		viewport,
 	}) => {
-		await start(page);
-		const kept = [
-			TALK,
-			"Securing Future Railway Radio – What we can learn from GSM-R",
-			"Reclaiming handwriting: from AI politics to Calligraphy Hacking and Humanities Maker Labs",
-		] as const;
-		for (const title of kept) await press(page, star(page, title), "Enter");
+		const view = isPhone({ viewport }) ? "plan" : "table";
+		await openLive(page, `?view=${view}`, { saved: STARRED.map(idOf) });
 		await press(page, savedToggle(page), "Enter", {
 			back: isDesktop({ viewport }),
 		});
 		await expect(sessionButtons(page)).toHaveCount(3);
 
-		await press(page, star(page, kept[1]), "Enter");
+		await press(page, star(page, STARRED[1]), "Enter");
 		await expect(sessionButtons(page)).toHaveCount(2);
-		await expectFocus(star(page, kept[2]));
+		await expectFocus(star(page, STARRED[2]));
 		await page.keyboard.press("Space");
 		await expect(sessionButtons(page)).toHaveCount(1);
-		await expectFocus(star(page, kept[0]));
+		await expectFocus(star(page, STARRED[0]));
 		await page.keyboard.press("Enter");
 		await expect(sessionButtons(page)).toHaveCount(0);
 		await expectFocus(savedToggle(page));
+	});
+
+	test("the star of a session unsaved in the Saved list keeps its row", async ({
+		page,
+		viewport,
+	}) => {
+		await openLive(page, "", { saved: STARRED.map(idOf) });
+		await press(page, savedToggle(page), "Enter", {
+			back: isDesktop({ viewport }),
+		});
+
+		await press(page, star(page, STARRED[1]), "Enter");
+
+		await expect(star(page, STARRED[1])).toHaveAttribute(
+			"aria-pressed",
+			"false",
+		);
+		await expect(sessionButtons(page)).toHaveCount(3);
+		await expectFocus(star(page, STARRED[1]));
 	});
 
 	for (const key of KEYS) {
@@ -1688,7 +1715,9 @@ test.describe("details of the first session in the List", () => {
 		await expectFocus(save);
 
 		await page.keyboard.press("Enter");
-		await expect(sessionButtons(page)).toHaveCount(2);
+		await expect(save).toHaveText("Save");
+		await expect(savedToggle(page)).toHaveAccessibleName(/ 2$/);
+		await expect(sessionButtons(page)).toHaveCount(3);
 		await expect(title(page)).toHaveText(TALK);
 		await expectFocus(save);
 	});
@@ -1780,7 +1809,12 @@ test.describe("Fields panel beside the sessions", () => {
 			await expectFocus(firstSwitch(page));
 			const last = fieldsPanel(page).getByRole("button").last();
 			if (!back) await tabTo(page, last);
-			const stop = await tab(page, { back });
+			let stop = await tab(page, { back });
+			// Chromium also stops at a dialog that scrolls.
+			const onDialog = await fieldsPanel(page).evaluateAll(
+				([dialog]) => dialog === document.activeElement,
+			);
+			if (onDialog) stop = await tab(page, { back });
 
 			expect(stop?.problems, stop?.name).toEqual([]);
 			await expect(fieldsPanel(page)).toBeHidden();

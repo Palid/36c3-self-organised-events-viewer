@@ -239,25 +239,8 @@ test.describe("with layout containment on every size container", () => {
 		await openContained(page, "");
 		await expect(openTalk(page)).toHaveCount(0);
 		const line = talkRow(page).locator(".list-view__line");
-		await expect(line.locator(".overlap-mark")).toBeVisible();
 		await line.click({ force: true });
 		await expect(openTalk(page)).toBeVisible();
-	});
-
-	test("the line under a title in the List has the tooltip of its row", async ({
-		page,
-	}) => {
-		test.skip(isPhone(page), "the phone has no tooltips");
-		await openContained(page, "");
-		await talkRow(page).locator(".list-view__line").hover({ force: true });
-		const tooltip = await page.evaluate(
-			() =>
-				[...document.querySelectorAll(":hover")]
-					.at(-1)
-					?.closest("[title]")
-					?.getAttribute("title") ?? "",
-		);
-		expect(tooltip).toMatch(/^Overlaps with \d+ saved sessions$/);
 	});
 
 	for (const [view, line] of [
@@ -269,7 +252,6 @@ test.describe("with layout containment on every size container", () => {
 			test.skip(!isPhone(page), "the desktop has its own rows");
 			await openContained(page, `?view=${view}`);
 			const target = talkRow(page).locator(line);
-			await expect(target.locator(".overlap-mark")).toBeVisible();
 			await target.tap({ force: true });
 			await expect(openTalk(page)).toBeVisible();
 		});

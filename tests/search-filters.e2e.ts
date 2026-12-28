@@ -1081,6 +1081,10 @@ test.describe("desktop", () => {
 				for (const field of SEARCH_FIELDS.slice(1)) {
 					await fieldSwitch(page, name(field)).uncheck();
 				}
+				// A table column with nothing to search in, so it is not among the search fields.
+				if (use === "table column") {
+					await fieldSwitch(page, name("Overlap")).uncheck();
+				}
 			};
 
 			test(`keeps the last ${use} on`, async ({ page }) => {

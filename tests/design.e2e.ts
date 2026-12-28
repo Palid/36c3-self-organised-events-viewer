@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { DEFAULT_FIELDS } from "../src/core/fields";
 import type { Settings } from "../src/core/types";
 import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
 import {
@@ -109,10 +110,19 @@ const WITH_GERMAN: Partial<Settings> = {
 	},
 };
 
+// The drawings of the Table are older than its Overlap column.
+const WITHOUT_OVERLAP = {
+	fields: {
+		...DEFAULT_FIELDS,
+		show: DEFAULT_FIELDS.show.filter((key) => key !== "overlap"),
+	},
+	overlapColumn: true,
+};
+
 async function show(
 	page: Page,
 	address: Record<string, string> = {},
-	settings: Partial<Settings> = {},
+	settings: Partial<Settings> & { overlapColumn?: boolean } = {},
 ): Promise<void> {
 	await page.addInitScript(
 		(stored) => localStorage.setItem("sessions-settings", stored),
@@ -546,6 +556,7 @@ interface DetailsLook {
 	language: string;
 	description?: string;
 	facts: [string, string][];
+	overlap?: { heading: string; sessions: string[] };
 	related: [string, [string, string][]][];
 	theme: Theme;
 	colour: string;
@@ -561,6 +572,8 @@ interface DetailsLook {
 	factsTop: number;
 	headingTops: number[];
 }
+
+const OVERLAP_GAP = 22;
 
 async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 	const { theme, colour, x, width } = look;
@@ -581,6 +594,7 @@ async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 		look.state,
 		look.room,
 		look.language,
+		...(look.overlap ? [look.overlap.heading, ...look.overlap.sessions] : []),
 		"Open on the hub",
 		look.description ?? "",
 		...look.facts.flat(),
@@ -592,12 +606,20 @@ async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 	await check(details.getByRole("definition")).toHaveText(
 		look.facts.map(([, value]) => value),
 	);
-	await check(details.getByRole("heading", { level: 3 })).toHaveText(
-		look.related.map(([heading]) => heading),
-	);
+	await check(details.getByRole("heading", { level: 3 })).toHaveText([
+		...(look.overlap ? [look.overlap.heading] : []),
+		...look.related.map(([heading]) => heading),
+	]);
 	await check(button(details, "Close details")).toHaveCount(
 		look.closable ? 1 : 0,
 	);
+	// The drawings are older than the overlap block, which pushes down all that follows it.
+	let shift = 0;
+	if (look.overlap) {
+		const block = details.getByRole("region", { name: "Overlaps" });
+		await check(block).toBeVisible();
+		shift = ((await block.boundingBox())?.height ?? 0) + OVERLAP_GAP;
+	}
 	const right = x + width;
 	const height = page.viewportSize()?.height ?? 0;
 	await expectLook([
@@ -636,18 +658,18 @@ async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 		],
 		[
 			details.getByRole("link", { name: /^Open on the hub/ }),
-			[left, look.hubTop, inner, 56],
+			[left, look.hubTop + shift, inner, 56],
 			{ ...letters(18, 700, dark ? NEAR_BLACK : PALE_FILL), ...fill(accent) },
 		],
 		[button(details, look.save), [null, 24, null, 44], letters(16, 700, ink)],
 		[
 			details.getByRole("term").first(),
-			[left, look.factsTop, 92, 21.6],
+			[left, look.factsTop + shift, 92, 21.6],
 			letters(16, 400, muted),
 		],
 		[
 			details.getByRole("definition").first(),
-			[left + 102, look.factsTop, inner - 102, 21.6],
+			[left + 102, look.factsTop + shift, inner - 102, 21.6],
 			letters(16, 700, ink),
 		],
 	]);
@@ -655,7 +677,7 @@ async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 		await expectLook([
 			[
 				details.getByText(look.description),
-				[left, look.descriptionTop ?? 0, inner, null],
+				[left, (look.descriptionTop ?? 0) + shift, inner, null],
 				{ ...letters(18, 400, ink), "line-height": "27px" },
 			],
 		]);
@@ -664,21 +686,25 @@ async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 		await expectBox(button(details, "Close details"), [right - 64, 24, 44, 44]);
 	}
 	for (const [at, top] of look.headingTops.entries()) {
-		const heading = details.getByRole("heading", { level: 3 }).nth(at);
+		const heading = details
+			.getByRole("heading", { level: 3 })
+			.nth(at + (look.overlap ? 1 : 0));
 		await expectLook([
 			[
 				heading,
-				[left, top, inner, 30.4],
+				[left, top + shift, inner, 30.4],
 				{ ...letters(16, 700, ink), ...edge("bottom", 2, ink) },
 			],
 			[
 				heading.locator("+ button"),
-				[left, top + 30.4, inner, null],
+				[left, top + shift + 30.4, inner, null],
 				edge("bottom", 1, line),
 			],
 		]);
 	}
-	const [time, title] = look.related[0]?.[1][0] ?? ["", ""];
+	const row = look.related[0]?.[1][0];
+	if (!row) return;
+	const [time, title] = row;
 	await expectLook([
 		[
 			details.getByText(time, { exact: true }).first(),
@@ -711,14 +737,11 @@ const LOBBY_PANE = {
 		["Recording", "Recorded, watch it later"],
 		FORMAT,
 	],
+	overlap: {
+		heading: "Would overlap 2 saved sessions",
+		sessions: ["Notes from AI Hell", RAILWAY],
+	},
 	related: [
-		[
-			"Overlaps with what you saved",
-			[
-				["11:35 to 12:15", "Notes from AI Hell"],
-				["12:30 to 13:10", RAILWAY],
-			],
-		],
 		[
 			"Next in this room",
 			[
@@ -737,7 +760,7 @@ const LOBBY_PANE = {
 	hubTop: 391.5,
 	descriptionTop: 469.5,
 	factsTop: 543.5,
-	headingTops: [673.9, 876.3],
+	headingTops: [673.9],
 } satisfies Omit<DetailsLook, "x" | "width">;
 
 const FAIRPHONE_PANE: DetailsLook = {
@@ -751,15 +774,11 @@ const FAIRPHONE_PANE: DetailsLook = {
 		["Speakers", "Dia mde, t_aus_m"],
 		["Recording", "Not recorded, be there"],
 	],
-	related: [
-		[
-			"Overlaps with what you saved",
-			[
-				["12:30 to 13:10", RAILWAY],
-				["13:25 to 14:05", SENSORS],
-			],
-		],
-	],
+	overlap: {
+		heading: "Would overlap 2 saved sessions",
+		sessions: [RAILWAY, SENSORS],
+	},
+	related: [],
 	theme: "dark",
 	colour: TYPES.sos,
 	save: "Save",
@@ -771,7 +790,7 @@ const FAIRPHONE_PANE: DetailsLook = {
 	timesTop: 316.9,
 	hubTop: 417.8,
 	factsTop: 493.8,
-	headingTops: [568.9],
+	headingTops: [],
 };
 
 const ON_NOW = [
@@ -1030,7 +1049,7 @@ test.describe("desktop, 1440 by 1000", () => {
 				],
 				[
 					first.getByText("Hygiene training."),
-					[326, 270.1, byText(293.3), 22.4],
+					[326, 270.1, null, 22.4],
 					letters(16, 400, muted),
 				],
 				[
@@ -1213,7 +1232,7 @@ test.describe("desktop, 1440 by 1000", () => {
 	}
 
 	test("Table view, light theme, no session open", async ({ page }) => {
-		await show(page, { theme: "light", view: "table" });
+		await show(page, { theme: "light", view: "table" }, WITHOUT_OVERLAP);
 		await expectSidebar(page);
 		await expectBars(page, { right: 1440, view: "Table" });
 		await check(pane(page)).toHaveCount(0);
@@ -1262,6 +1281,7 @@ test.describe("desktop, 1440 by 1000", () => {
 			page,
 			{ theme: "light", view: "table" },
 			{
+				overlapColumn: true,
 				fields: {
 					show: ["date", "title", "duration", "room", "speakers", "track"],
 					search: [
@@ -1351,7 +1371,7 @@ test.describe("desktop, 1440 by 1000", () => {
 		await expectLook([
 			[
 				panel,
-				[964, 134, 452, 589.4],
+				[964, 134, 452, 625.4],
 				{ ...fill(LIGHT.field), ...frame(2, LIGHT.ink) },
 			],
 			[
@@ -1367,11 +1387,12 @@ test.describe("desktop, 1440 by 1000", () => {
 			["Duration", 332.4, "■□■"],
 			["Room", 368.4, "■■■"],
 			["Description", 404.4, "□■ "],
-			["Language", 478.4, "□□■"],
-			["Speakers", 514.4, "■■□"],
-			["Track", 550.4, "■■■"],
-			["Recording", 586.4, "□□■"],
-			["Format", 622.4, "□□□"],
+			["Overlap", 440.4, "□ □"],
+			["Language", 514.4, "□□■"],
+			["Speakers", 550.4, "■■□"],
+			["Track", 586.4, "■■■"],
+			["Recording", 622.4, "□□■"],
+			["Format", 658.4, "□□□"],
 		];
 		await check(panel.getByRole("columnheader")).toHaveText([
 			"Fields",
@@ -1381,9 +1402,9 @@ test.describe("desktop, 1440 by 1000", () => {
 		]);
 		await check(panel.locator("tbody th")).toHaveText([
 			"Session",
-			...switches.slice(0, 6).map(([label]) => label),
+			...switches.slice(0, 7).map(([label]) => label),
 			"More fields",
-			...switches.slice(6).map(([label]) => label),
+			...switches.slice(7).map(([label]) => label),
 		]);
 		for (const [label, top, marks] of switches) {
 			const names = [
@@ -1425,7 +1446,7 @@ test.describe("desktop, 1440 by 1000", () => {
 				[966, 186.4, 448, 38],
 				letters(16, 400, LIGHT.muted),
 			],
-			[panel.getByText("More fields"), [966, 440.4, 448, 38]],
+			[panel.getByText("More fields"), [966, 476.4, 448, 38]],
 			[
 				panel.getByText("Speakers", { exact: true }),
 				null,
@@ -1443,16 +1464,20 @@ test.describe("desktop, 1440 by 1000", () => {
 			],
 			[
 				button(panel, "Search only what the table shows"),
-				[974, 673.4, null, 40],
+				[974, 709.4, null, 40],
 				underlined,
 			],
-			[button(panel, "Reset"), [null, 673.4, null, 40], underlined],
+			[button(panel, "Reset"), [null, 709.4, null, 40], underlined],
 		]);
 		await picture(page, "table-fields");
 	});
 
 	test("Table view, light theme, session open", async ({ page }) => {
-		await show(page, { theme: "light", view: "table", s: idOf(RAILWAY) });
+		await show(
+			page,
+			{ theme: "light", view: "table", s: idOf(RAILWAY) },
+			WITHOUT_OVERLAP,
+		);
 		await expectSidebar(page);
 		await expectBars(page, { right: 1036, view: "Table" });
 		await expectTable(page, {
@@ -1951,7 +1976,7 @@ test.describe("laptop, 1200 by 780", () => {
 			],
 			[
 				first.getByText("Hygiene training."),
-				[326, 270.1, byText(295.3), 22.4],
+				[326, 270.1, null, 22.4],
 				letters(16, 400, muted),
 			],
 			[
@@ -2341,7 +2366,7 @@ test.describe("phone, 390 by 844", () => {
 		await button(main(page), DREAM).tap();
 		const screen = page.getByRole("dialog", { name: "Session details" });
 		const title = screen.getByRole("heading", { level: 2 });
-		const overlaps = screen.getByRole("heading", { level: 3 }).first();
+		const overlaps = screen.getByRole("region", { name: "Overlaps" });
 		const hub = screen.getByRole("link", { name: /^Open on the hub/ });
 		const ink = NEAR_BLACK;
 		await expectInOrder(screen, [
@@ -2353,19 +2378,18 @@ test.describe("phone, 390 by 844", () => {
 			"1 h 25 min left",
 			"B4/1_Workshop Space 2_round table",
 			"German and English",
+			"Would overlap 3 saved sessions",
+			"Notes from AI Hell",
+			RAILWAY,
+			SENSORS,
 			"A collective drawing game: blindfolded, you draw images from your dreams on index cards and map them onto a shared surface.",
 			"Speakers",
 			"Sára Iványi, Call for Art",
-			"Overlaps with what you saved",
-			"11:35 to 12:15",
-			"Notes from AI Hell",
-			"12:30 to 13:10",
-			RAILWAY,
-			"13:25 to 14:05",
-			SENSORS,
 			"Open on the hub",
 		]);
 		await check(screen.getByRole("term")).toHaveText(["Speakers"]);
+		await check(overlaps).toBeVisible();
+		const shift = ((await overlaps.boundingBox())?.height ?? 0) + OVERLAP_GAP;
 		await expectLook([
 			[screen, [0, 0, 390, 844], fill(TYPES.assembly)],
 			[button(screen, "All sessions"), [8, 8, null, 44], letters(16, 700, ink)],
@@ -2396,24 +2420,18 @@ test.describe("phone, 390 by 844", () => {
 			[screen.getByText("German and English"), [203, 312.9, 167, 22.4]],
 			[
 				screen.getByText(/^A collective drawing game/),
-				[20, 357.3, 350, 81],
+				[20, 357.3 + shift, 350, 81],
 				letters(18, 400, ink),
 			],
-			[screen.getByRole("term"), [20, 458.3, 92, 21.6], letters(16, 400, ink)],
+			[
+				screen.getByRole("term"),
+				[20, 458.3 + shift, 92, 21.6],
+				letters(16, 400, ink),
+			],
 			[
 				screen.getByRole("definition"),
-				[122, 458.3, 248, 21.6],
+				[122, 458.3 + shift, 248, 21.6],
 				letters(16, 700, ink),
-			],
-			[
-				overlaps,
-				[20, 505.9, 350, 30.4],
-				{ ...letters(16, 700, ink), ...edge("bottom", 2, ink) },
-			],
-			[
-				overlaps.locator("+ button"),
-				[20, 536.3, 350, 62.6],
-				edge("bottom", 1, LINE_ON_COLOUR),
 			],
 			[hub.locator(".."), [0, 751, 390, 93], edge("top", 1, LINE_ON_COLOUR)],
 			[

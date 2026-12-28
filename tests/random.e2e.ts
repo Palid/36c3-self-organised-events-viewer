@@ -179,7 +179,10 @@ const look = (page: Page) =>
 			days: texts("fieldset[aria-label=Day] [aria-pressed=true]"),
 			views: texts("fieldset[aria-label=View] [aria-pressed=true]"),
 			phoneViews: ["list", "condensed", "plan"].filter((name) =>
-				count(`main > .phone-${name}`),
+				// Saved takes the place of the List.
+				count(
+					`main > .phone-${name}${name === "list" ? ", main > .saved-view" : ""}`,
+				),
 			),
 			typed: document.querySelector<HTMLInputElement>(
 				"input[aria-label^='Search sessions']",
@@ -201,7 +204,8 @@ const look = (page: Page) =>
 			top: top ? label(top) : null,
 			focus: active === document.body ? "page" : active?.tagName,
 			focusInTop: top?.contains(active) ?? true,
-			articles: count("main article"),
+			articles: count("main article:not(.saved-view__row.is-unsaved)"),
+			keptRows: count("main .saved-view__row.is-unsaved"),
 			tableRows: count("main [data-session]"),
 			folded: texts("main button")
 				.map((text) => Number(text.match(/^Show (\d+) more on now$/)?.[1] ?? 0))
@@ -265,7 +269,8 @@ function brokenProperties(screen: Screen, width: number): string[] {
 		same("session in the address", session?.id, address.session);
 	}
 	const list = !phone && view.value === "list";
-	if (list && address.session === null && shownCount.value === 0) {
+	const emptied = shownCount.value === 0 || screen.keptRows > 0;
+	if (list && address.session === null && emptied) {
 		// The session shown last stays beside an empty list. Which one depends on every letter typed on the way.
 		same("details pane", screen.details.length + screen.emptyPanes, 1);
 	} else {
@@ -279,15 +284,20 @@ function brokenProperties(screen: Screen, width: number): string[] {
 	const table = !phone && view.value === "table";
 	const shown = table ? screen.tableRows : screen.articles + screen.folded;
 	same("sessions shown", shown, wanted);
-	if (wanted === 0) {
+	// What was unsaved in Saved keeps its row, which no new page would have.
+	if (wanted === 0 && screen.keptRows === 0) {
 		same("messages on an empty screen", screen.emptyStates, 1);
 		same("buttons on an empty screen", screen.emptyFixes, 1);
 	}
 
 	const optional = ["Fields", "Sessions that could not be read"];
+	// Which save brought up the sheet is not in the address or in storage.
+	const dialogs = screen.dialogs.filter(
+		(name) => !name?.startsWith("Saved, but it overlaps "),
+	);
 	same(
 		"open dialogs",
-		[...screen.dialogs].sort(),
+		dialogs.sort(),
 		[
 			...(screen.layer === "filters" ? ["Filters"] : []),
 			...(phone && session ? ["Session details"] : []),
