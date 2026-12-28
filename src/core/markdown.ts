@@ -12,12 +12,15 @@ interface List {
 	items: { number: number | null; children: Inline[]; lists: List[] }[];
 }
 
+export type Align = "left" | "center" | "right";
+
 export type Block =
 	| { kind: "paragraph"; children: Inline[] }
 	| { kind: "heading"; depth: number; children: Inline[] }
 	| { kind: "code"; text: string }
 	| { kind: "quote"; blocks: Block[] }
 	| { kind: "rule" }
+	| { kind: "table"; aligns: Align[]; head: Inline[][]; rows: Inline[][][] }
 	| List;
 
 interface Run {
@@ -30,6 +33,11 @@ interface Run {
 
 // Anyone can write a session, so every loop here takes time in proportion to the text, and open marks beyond this number stay text.
 const MOST_OPEN = 8;
+
+// A browser lays out every row across every column, however short the row is, so a small text could keep it busy for seconds.
+const MOST_COLUMNS = 100;
+// For all tables of a text together. What comes after them stays text.
+const MOST_CELLS = 10_000;
 
 const TOKEN =
 	/\\([!-/:-@[-`{-~\n])|(`+)([^`]+)\2(?!`)|`+|!?\[|\]|<(https?:[^\s<>]+)>|(?<![\p{L}\p{N}])(https?:\/\/[^\s\p{Cc}<>()[\]"`]*(?:\([^\s\p{Cc}<>()[\]"`]*\)[^\s\p{Cc}<>()[\]"`]*)*)|\*+|_+|~+/giu;
@@ -180,6 +188,8 @@ const RULE = /^([-*_])(?:\s*\1){2,}$/;
 // ">18 only" is a comparison, not a quote.
 const QUOTE = /^(?:>(?:\s+|$))+/;
 const ITEM = /^(?:[-*+]|(\d{1,9})[.)])\s+/;
+// Dashes alone are a line below a heading in Markdown, so a table's second line needs a pipe or a colon.
+const DELIMITER = /^(?=.*[|:])\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
 const startsOther = (line: string): boolean =>
 	[FENCE, HEADING, RULE, QUOTE].some((start) => start.test(line));
@@ -189,6 +199,36 @@ const endsParagraph = (line: string): boolean => {
 	if (line === "" || startsOther(line)) return true;
 	const item = ITEM.exec(line);
 	return item !== null && Number(item[1] ?? 1) === 1;
+};
+
+// As on GitHub, a pipe splits a cell even inside code, unless a backslash is before it.
+const PIPE = /(?<!\\)\|/;
+
+const cellsOf = (row: string): string[] =>
+	row
+		.replace(/^\|/, "")
+		.replace(/(?<!\\)\|$/, "")
+		.split(PIPE);
+
+const alignOf = (cell: string): Align => {
+	const mark = cell.trim();
+	if (!mark.endsWith(":")) return "left";
+	return mark.startsWith(":") ? "center" : "right";
+};
+
+const readCell = (cell: string): Inline[] => {
+	const nodes = readInline(cell.trim().replaceAll("\\|", "|"));
+	return isVisible(nodes) ? nodes : [];
+};
+
+// GitHub drops the cells beyond the last column, but no word of a host may get lost.
+const readRow = (row: string, columns: number): Inline[][] => {
+	const all = cellsOf(row);
+	const filled = all.findLastIndex((cell) => cell.trim() !== "") + 1;
+	const cells = all.slice(0, Math.max(columns, filled));
+	const last = cells.splice(columns - 1);
+	if (last.length > 0) cells.push(last.join("|"));
+	return cells.map(readCell);
 };
 
 interface Line {
@@ -225,7 +265,11 @@ const listsOf = (entries: Entry[]): List[] => {
 	return lists;
 };
 
-const readBlocks = (lines: Line[], headings: number[]): Block[] => {
+const readBlocks = (
+	lines: Line[],
+	headings: number[],
+	room: { cells: number },
+): Block[] => {
 	const blocks: Block[] = [];
 	let at = 0;
 	const takeWhile = (wanted: (text: string) => boolean): Line[] => {
@@ -233,6 +277,16 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 		for (let line = lines[at]; line && wanted(line.text); line = lines[at])
 			at++;
 		return lines.slice(from, at);
+	};
+
+	const tableColumns = (header: string): Align[] | null => {
+		const next = lines[at + 1];
+		if (!next || !DELIMITER.test(next.text)) return null;
+		if (!PIPE.test(header)) return null;
+		if (ITEM.test(header) || ITEM.test(next.text)) return null;
+		const marks = cellsOf(next.text);
+		if (marks.length > Math.min(MOST_COLUMNS, room.cells)) return null;
+		return cellsOf(header).length === marks.length ? marks.map(alignOf) : null;
 	};
 
 	const takeEntries = (outer: number): Entry[] => {
@@ -266,6 +320,7 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 		const { text, indent } = line;
 		const fence = FENCE.exec(text)?.[1];
 		const marks = HEADING.exec(text)?.[1];
+		const aligns = tableColumns(text);
 		if (text === "") {
 			at++;
 		} else if (fence) {
@@ -291,13 +346,26 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 			const quoted = takeWhile((l) => QUOTE.test(l)).map((l) =>
 				readLine(l.text.replace(QUOTE, "")),
 			);
-			const inner = readBlocks(quoted, headings);
+			const inner = readBlocks(quoted, headings, room);
 			if (inner.length > 0) blocks.push({ kind: "quote", blocks: inner });
 		} else if (ITEM.test(text)) {
 			for (const list of listsOf(takeEntries(indent))) blocks.push(list);
+		} else if (aligns) {
+			const columns = aligns.length;
+			const end = at + 1 + Math.floor(room.cells / columns);
+			at += 2;
+			const rows = takeWhile(
+				(l) => at < end && l !== "" && !startsOther(l) && !ITEM.test(l),
+			).map((l) => readRow(l.text, columns));
+			room.cells -= columns * (rows.length + 1);
+			const head = readRow(text, columns);
+			if ([head, ...rows].flat(2).length > 0)
+				blocks.push({ kind: "table", aligns, head, rows });
 		} else {
 			at++;
-			const rest = takeWhile((l) => !endsParagraph(l)).map((l) => l.text);
+			const rest = takeWhile((l) => !endsParagraph(l) && !tableColumns(l)).map(
+				(l) => l.text,
+			);
 			const children = readInline([text, ...rest].join("\n"));
 			if (isVisible(children)) blocks.push({ kind: "paragraph", children });
 		}
@@ -306,7 +374,7 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 };
 
 export const readMarkdown = (text: string): Block[] =>
-	readBlocks(text.split(/\r\n?|\n/).map(readLine), []);
+	readBlocks(text.split(/\r\n?|\n/).map(readLine), [], { cells: MOST_CELLS });
 
 const plainList = ({ items }: List): string =>
 	items
@@ -328,6 +396,11 @@ const plainBlocks = (blocks: Block[]): string =>
 					return plainBlocks(block.blocks);
 				case "list":
 					return plainList(block);
+				case "table":
+					return [block.head, ...block.rows]
+						.map((row) => row.map(textOf).filter(Boolean).join(" "))
+						.filter((line) => line !== "")
+						.join("\n");
 				default:
 					return textOf(block.children);
 			}

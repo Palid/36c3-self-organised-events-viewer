@@ -1,7 +1,7 @@
 import { formatTime, TIME_ZONE } from "./time";
 import type { DataProblem } from "./types";
 
-export type EmptyFix =
+export type EmptyStep =
 	| "widen-filters"
 	| "search-every-field"
 	| "show-all"
@@ -10,11 +10,19 @@ export type EmptyFix =
 	| "main-halls"
 	| "show-list";
 
-export interface EmptyState {
-	head: string;
-	text: string;
+export type EmptyFix = readonly EmptyStep[];
+
+// What the screen shows after a fix: sessions, or sessions only once the finished ones are shown too, or none.
+export type Outcome = "sessions" | "finished" | null;
+
+interface Offer {
 	action: string;
 	fix: EmptyFix;
+}
+
+export interface EmptyState extends Offer {
+	head: string;
+	text: string;
 }
 
 export interface EmptyInput {
@@ -28,10 +36,11 @@ export interface EmptyInput {
 	foundElsewhere: number;
 	gridHeight: number;
 	gridMatches: number;
-	listAddsFinished: boolean;
+	matchesWithFinished: boolean;
 	cardGroups: number | null;
 	roomsChosen: boolean;
 	otherDay: number | null;
+	outcome: (fix: EmptyFix) => Outcome;
 }
 
 export const LOADING_TEXT = "Loading sessions";
@@ -49,92 +58,108 @@ const dayAndMonth = new Intl.DateTimeFormat("en-GB", {
 	timeZone: TIME_ZONE,
 });
 
-const nothing = (text: string, action: string, fix: EmptyFix): EmptyState => ({
-	head: "Nothing here",
-	text,
-	action,
-	fix,
-});
-
 export const emptyState = (input: EmptyInput): EmptyState | null => {
 	const { grid, day, visible, gridHeight, gridMatches, cardGroups } = input;
-	const { hiddenByFilters, foundElsewhere, otherDay } = input;
-	const showList = input.listAddsFinished
-		? "Show the list with finished sessions"
-		: "Show the list";
+	const { hiddenByFilters, foundElsewhere, otherDay, outcome } = input;
 	if ((cardGroups ?? (grid ? gridMatches : visible)) > 0) return null;
-	if (input.phase === "empty" && otherDay !== null)
+
+	const offer = (action: string, ...fix: EmptyStep[]): Offer => ({
+		action,
+		fix,
+	});
+	const offerAlsoFinished = (action: string, ...fix: EmptyStep[]): Offer =>
+		offer(
+			outcome(fix) === "finished" ? `${action} with finished sessions` : action,
+			...fix,
+		);
+	// The first offer changes the least. A later one takes its place only when that one would lead to another empty screen.
+	const nothing = (text: string, first: Offer, ...others: Offer[]) => ({
+		head: "Nothing here",
+		text,
+		...([first, ...others].find(({ fix }) => outcome(fix)) ?? first),
+	});
+	const showList = offerAlsoFinished("Show the list", "show-list");
+	const listOfAll = offer(
+		"Show the list with all sessions",
+		"show-list",
+		"show-all",
+	);
+	const showAll = [offer("Show all sessions", "show-all"), listOfAll] as const;
+	if (input.phase === "empty" && otherDay !== null) {
+		const go = `Go to Day ${otherDay}`;
+		const list = `Show the list on Day ${otherDay}`;
 		return nothing(
 			`The schedule has no sessions on Day ${day}.`,
-			`Go to Day ${otherDay}`,
-			"go-to-day",
+			offerAlsoFinished(go, "go-to-day"),
+			offerAlsoFinished(list, "go-to-day", "show-list"),
+			offer(`${go} with all sessions`, "go-to-day", "show-all"),
+			offer(`${list} with all sessions`, "go-to-day", "show-list", "show-all"),
 		);
+	}
 	if ((grid || cardGroups !== null) && gridHeight === 0)
 		return input.roomsChosen
 			? nothing(
 					`None of the rooms you chose has a session on Day ${day}.`,
-					"Show the main halls",
-					"main-halls",
+					offer("Show the main halls", "main-halls"),
+					offer(
+						"Show the main halls with all sessions",
+						"main-halls",
+						"show-all",
+					),
+					listOfAll,
 				)
 			: nothing(
 					`The main halls have no sessions on Day ${day}.`,
 					showList,
-					"show-list",
+					listOfAll,
 				);
 	const finishedElsewhere =
-		cardGroups !== null &&
-		input.phase === "over" &&
-		input.listAddsFinished &&
-		gridMatches === 0;
+		cardGroups !== null && input.matchesWithFinished && gridMatches === 0;
 	if (visible > 0 || finishedElsewhere)
 		return nothing(
 			"None of the sessions that match is in the main halls.",
 			showList,
-			"show-list",
 		);
 	if (hiddenByFilters > 0)
 		return nothing(
 			`${hiddenByFilters} ${hiddenByFilters === 1 ? "match is" : "matches are"} hidden by your filters.`,
-			"Show them",
-			"widen-filters",
+			offer("Show them", "widen-filters"),
+			offer("Show them in the list", "show-list", "widen-filters"),
 		);
-	if (foundElsewhere > 0)
+	if (foundElsewhere > 0) {
+		const search = "Search every field";
 		return nothing(
 			`Nothing in the fields you search, but ${foundElsewhere} ${foundElsewhere === 1 ? "session matches" : "sessions match"} in another field.`,
-			"Search every field",
-			"search-every-field",
+			offer(search, "search-every-field"),
+			offer(`${search} in the list`, "search-every-field", "show-list"),
+			offer(`${search} and show them`, "search-every-field", "widen-filters"),
+			offer(
+				`${search} and show them in the list`,
+				"search-every-field",
+				"show-list",
+				"widen-filters",
+			),
 		);
+	}
 	const text = input.text.trim();
 	if (text)
-		return nothing(
-			`No session on Day ${day} matches “${text}”.`,
-			"Show all sessions",
-			"show-all",
-		);
+		return nothing(`No session on Day ${day} matches “${text}”.`, ...showAll);
 	if (input.savedOnly)
 		return nothing(
 			`You have not saved any sessions on Day ${day} yet.`,
-			"Show all sessions",
-			"show-all",
+			...showAll,
 		);
-	if (input.listAddsFinished)
+	if (input.matchesWithFinished) {
+		const showFinished = offer("Show finished sessions", "show-finished");
 		return input.phase === "over"
 			? {
 					head: `Day ${day} is over`,
 					text: "All of its sessions have finished.",
-					action: "Show finished sessions",
-					fix: "show-finished",
+					...showFinished,
 				}
-			: nothing(
-					"Every session that matches has finished.",
-					"Show finished sessions",
-					"show-finished",
-				);
-	return nothing(
-		"Your filters hide every session.",
-		"Show all sessions",
-		"show-all",
-	);
+			: nothing("Every session that matches has finished.", showFinished);
+	}
+	return nothing("Your filters hide every session.", ...showAll);
 };
 
 export const hiddenNotice = (hidden: number): string =>

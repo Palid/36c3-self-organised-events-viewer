@@ -26,6 +26,12 @@ const outline = (blocks: Block[]): string[] =>
 				return `quote: ${outline(block.blocks).join(" / ")}`;
 			case "rule":
 				return "rule";
+			case "table": {
+				const rows = [block.head, ...block.rows].map((cells) =>
+					cells.map(inline).join("; "),
+				);
+				return `table ${block.aligns.join(" ")}: [${rows.join("] [")}]`;
+			}
 			default: {
 				const items = block.items.map(({ number, children, lists }) =>
 					[number ?? "-", inline(children), ...outline(lists)].join(" "),
@@ -402,8 +408,171 @@ describe("blocks", () => {
 	});
 });
 
+describe("tables", () => {
+	const LINE = "|---|---|";
+
+	test.each([
+		["| a | b |\n| --- | --- |\n| c | d |", "left left: [a; b] [c; d]"],
+		["a | b\n--- | ---\nc | d", "left left: [a; b] [c; d]"],
+		["| a | b\n--- | --- |\nc | d |", "left left: [a; b] [c; d]"],
+		["|a|b|\n|-|-|\n|c|d|", "left left: [a; b] [c; d]"],
+		["  | a | b |  \r\n |---|---| \r\n\t| c | d |", "left left: [a; b] [c; d]"],
+		["a | b | c\n:-- | :-: | --:", "left center right: [a; b; c]"],
+		["|a|b|c|\n|:--|:---:|--:|", "left center right: [a; b; c]"],
+		["|  a|b  |\n|  :-:  |  -:  |", "center right: [a; b]"],
+		["| a |\n| --- |\n| b |", "left: [a] [b]"],
+		["a |\n--- |\nb", "left: [a] [b]"],
+		["| a\n:-:", "center: [a]"],
+		[`| a | b |\n${LINE}\n| c |\nd`, "left left: [a; b] [c] [d]"],
+		[`| a | b |\n${LINE}\n| c | d | e |`, "left left: [a; b] [c; d | e]"],
+		[
+			"|a|b|\n|-|-|\n|c|d|secret room 5|",
+			"left left: [a; b] [c; d|secret room 5]",
+		],
+		[
+			`| a | b |\n${LINE}\n| c | d | e |  | f`,
+			"left left: [a; b] [c; d | e |  | f]",
+		],
+		[`| a | b |\n${LINE}\n| c | d | |  |`, "left left: [a; b] [c; d]"],
+		[
+			`| a | b |\n${LINE}\n| c | \`d|e\\|f\` |`,
+			"left left: [a; b] [c; {code d|e|f}]",
+		],
+		["| a |\n|---|\n| **b** | c", "left: [a] [{bold b} | c]"],
+		[`| a | |\n${LINE}\n| | b |\n||`, "left left: [a; ] [; b] []"],
+		[`| | |\n${LINE}\n| a | \u200b |`, "left left: [; ] [a; ]"],
+		[
+			`a \\| b | c \\|\n${LINE}\n\\| d | \\|\\|`,
+			"left left: [a | b; c |] [| d; ||]",
+		],
+		[
+			`| \`a|b\` |\n${LINE}\n| \`c\\|d\` | e |`,
+			"left left: [`a; b`] [{code c|d}; e]",
+		],
+		[
+			`| **a** | *b* |\n${LINE}\n| [c](${C3}) | ${C3} |`,
+			`left left: [{bold a}; {italic b}] [{link ${C3} c}; {link ${C3} ${C3}}]`,
+		],
+		[`| **a | b** |\n${LINE}`, "left left: [**a; b**]"],
+		["| - |\n| - |\n| - |", "left: [-] [-]"],
+	])("%j is a table", (text, expected) => {
+		expect(read(text)).toEqual([`table ${expected}`]);
+	});
+
+	const TABLE = `| a | b |\n${LINE}\n| c | d |`;
+	const READ = "table left left: [a; b] [c; d]";
+
+	test.each([
+		[`x\n\n${TABLE}\n\ny`, ["x", READ, "y"]],
+		[`x\ny\n${TABLE}`, ["x\ny", READ]],
+		[`${TABLE}\n\n${TABLE}`, [READ, READ]],
+		[`# x\n${TABLE}\n# y`, ["heading 1: x", READ, "heading 1: y"]],
+		[`- x\n\n${TABLE}\n- y`, ["ul: [- x]", READ, "ul: [- y]"]],
+		[`${TABLE}\n10. y`, [READ, "ol: [10 y]"]],
+		[`${TABLE}\n---`, [READ, "rule"]],
+		[`${TABLE}\n> y`, [READ, "quote: y"]],
+		[`${TABLE}\n\`\`\`\ny`, [READ, "code: y"]],
+		[`> ${TABLE.replaceAll("\n", "\n> ")}\ny`, [`quote: ${READ}`, "y"]],
+		["| [](x) |\n|---|\n| \u2800 |\n\ny", ["y"]],
+	])("%j has a table among other blocks", (text, expected) => {
+		expect(read(text)).toEqual(expected);
+	});
+
+	test.each([
+		"| a | b |",
+		"a | b\nc | d",
+		"|---|---|",
+		"|---|---|\n\na | b",
+		"| a | b |\n\n|---|---|",
+		"| a | b |\n|---|",
+		"| a |\n|---|---|\n| b | c |",
+		"a \\| b\n--- | ---",
+		"a \\| b\n|---|",
+		"See you there\n:-|",
+		"See you there\n-:",
+		"a\n| --- |\nb",
+		"a\n:-:",
+		"a | b\n--- | -x-",
+		"a | b\n--- | :",
+		"a | b\n--- | - -",
+		"a | b\n--- | ::--",
+		"a | b\nx--- | ---",
+		"a | b\n--- | ---x",
+		"a\n--",
+		"| a |\n--",
+		"x\n10. a | b\n--- | ---",
+	])("%j is no table", (text) => {
+		expect(read(text)).toEqual(text.replaceAll("\\|", "|").split("\n\n"));
+	});
+
+	const grid = (columns: number, rows: number, row = "a|".repeat(columns)) =>
+		[
+			"a|".repeat(columns),
+			"-|".repeat(columns),
+			...new Array<string>(rows).fill(row),
+		].join("\n");
+
+	const tablesIn = (blocks: Block[]): Extract<Block, { kind: "table" }>[] =>
+		blocks.flatMap((block) => {
+			if (block.kind === "quote") return tablesIn(block.blocks);
+			return block.kind === "table" ? [block] : [];
+		});
+
+	// As many as a browser lays out: a short row is as wide as the others.
+	const sizeOf = (text: string): number =>
+		tablesIn(readMarkdown(text))
+			.map(({ aligns, rows }) => aligns.length * (rows.length + 1))
+			.reduce((sum, size) => sum + size, 0);
+
+	test("has at most 100 columns", () => {
+		expect(sizeOf(grid(100, 3))).toBe(400);
+		const wide = grid(101, 3);
+		expect(readMarkdown(wide)).toEqual([
+			{ kind: "paragraph", children: [wide] },
+		]);
+	});
+
+	test.each([
+		["many columns", grid(5000, 5000, "a"), 0],
+		["short rows below 100 columns", grid(100, 50_000, "a"), 10_000],
+		["short rows below 3 columns", grid(3, 50_000, "a"), 9999],
+		["many tables", `${grid(100, 1, "a")}\n\n`.repeat(250), 10_000],
+		["many tables of one column", "|a\n-|\n\n".repeat(14_000), 10_000],
+		[
+			"tables in quotes",
+			`> ${grid(100, 60, "a").replaceAll("\n", "\n> ")}\n\n`.repeat(9),
+			10_000,
+		],
+	])("lays out at most 10,000 cells for %s", (_, text, size) => {
+		expect(sizeOf(text)).toBe(size);
+		expect(plainText(text).match(/a/g)).toHaveLength(
+			text.match(/a/g)?.length ?? 0,
+		);
+	});
+
+	test("the rows beyond 10,000 cells stay text", () => {
+		const [table, rest, ...others] = readMarkdown(grid(100, 101, "b|c"));
+		expect(table).toHaveProperty("rows.length", 99);
+		expect(rest).toEqual({ kind: "paragraph", children: ["b|c\nb|c"] });
+		expect(others).toEqual([]);
+	});
+
+	test.each([
+		["a | b\n- | -", ["a | b", "ul: [- | -]"]],
+		[`- x\n${TABLE}`, [`ul: [- x\n${TABLE}]`]],
+		[`\`\`\`\n${TABLE}\n\`\`\``, [`code: ${TABLE}`]],
+		["`a | b`\nc", ["{code a | b}\nc"]],
+	])("%j keeps its pipes", (text, expected) => {
+		expect(read(text)).toEqual(expected);
+	});
+});
+
 describe("plain text", () => {
 	test.each([
+		[
+			"x\n| **a** | b |\n|---|:-:|\n| | [c](/d) |\n| | |\n| e\\|f |\n\ny",
+			"x\n\na b\nc\ne|f\n\ny",
+		],
 		["**bold** and *italic*", "bold and italic"],
 		[`[text](${C3})`, "text"],
 		[`![alt](${C3})`, "alt"],
@@ -452,6 +621,22 @@ describe("hostile texts", () => {
 		["spaces after a rule mark", `-${" ".repeat(LENGTH)}a-`],
 		["brackets in an address", `[a](${C3}${"(a)".repeat(LENGTH / 3)}`],
 		["spaces after an address", `[a](${C3}${" ".repeat(LENGTH)}a`],
+		["pipes", "|".repeat(LENGTH)],
+		["escaped pipes", "\\|".repeat(LENGTH / 2)],
+		["pipes in a table's first row", `${"|".repeat(LENGTH)}\n|-|`],
+		["pipes in a table's later row", `|a\n|-|\n${"|".repeat(LENGTH)}`],
+		[
+			"empty cells after a table's last column",
+			`|a\n|-|\n${"|".repeat(LENGTH)}b`,
+		],
+		["dashes below a table's first row", `|a\n|${"-".repeat(LENGTH)}a`],
+		["columns", `|a\n${"|-".repeat(LENGTH / 2)}a`],
+		["spaces between columns", `|a\n|-${" ".repeat(LENGTH)}a`],
+		[
+			"columns above many short rows",
+			`${"|".repeat(LENGTH / 4)}|\n${"|-".repeat(LENGTH / 4)}|\n${"a\n".repeat(LENGTH / 8)}`,
+		],
+		["lines that could each start a table", "|a\n|-|-|\n".repeat(LENGTH / 9)],
 	])("reads a line of %s in good time", (_, text) => {
 		for (const read of [readMarkdown, plainText]) {
 			const start = performance.now();

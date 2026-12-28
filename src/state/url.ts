@@ -54,7 +54,7 @@ export const dayToWrite = (
 	today: number,
 	sessionDay = shown,
 ): number | null => {
-	// An address without a day opens the day of its session.
+	// An address without a day opens the current day if that lists its session, else the session's own day.
 	if (sessionDay !== shown) return shown;
 	return shown === today || shown === leftOut ? null : shown;
 };

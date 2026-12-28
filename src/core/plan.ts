@@ -1,7 +1,7 @@
 import { colourClass } from "./colours";
+import { timeRange } from "./details";
 import {
 	endsOnLaterDay,
-	formatEnd,
 	formatSpan,
 	formatTime,
 	statusOf,
@@ -21,7 +21,7 @@ export interface BlockView {
 	head: string;
 }
 
-// The start and the end of a session cut off at the end of the grid take up to four lines in a narrow lane.
+// The start and the end of a session cut off at an edge of the grid take up to four lines in a narrow lane.
 const LONG_HEAD = 60;
 
 export const planWidth = (rooms: number): number => GUTTER + rooms * ROOM_WIDTH;
@@ -30,12 +30,13 @@ export const blockView = (
 	block: Block,
 	now: Date,
 	state: { dimmed: boolean; selected: boolean },
+	shownDay = block.session.day,
 ): BlockView => {
 	const { session: s, height, lane, lanes } = block;
 	const status = statusOf(s, now);
 	const showSpeakers = height >= 110;
 	const showTrack = height >= 140;
-	const isCut = endsOnLaterDay(s);
+	const isCut = s.day !== shownDay || endsOnLaterDay(s);
 	const room =
 		height -
 		38 -
@@ -47,6 +48,7 @@ export const blockView = (
 	else if (status === "over") classes.push("is-past");
 	if (state.selected) classes.push("is-selected");
 	if (isCut) classes.push("is-cut");
+	const { from, to } = timeRange(s, shownDay);
 	const length = status === "live" ? whenLabel(s, now) : formatSpan(s.minutes);
 
 	return {
@@ -60,8 +62,6 @@ export const blockView = (
 		lines: Math.max(1, Math.min(6, Math.floor(room / 19))),
 		showSpeakers,
 		showTrack,
-		head: isCut
-			? `${formatTime(s.start)} to ${formatEnd(s)}`
-			: `${formatTime(s.start)}, ${length}`,
+		head: isCut ? `${from} to ${to}` : `${formatTime(s.start)}, ${length}`,
 	};
 };

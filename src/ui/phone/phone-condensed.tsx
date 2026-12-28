@@ -1,11 +1,12 @@
 import { TYPE_CLASS } from "../../core/colours";
-import { roomLabel, saveWord } from "../../core/details";
+import { roomLabel, saveWord, startLabel } from "../../core/details";
 import { TYPE_LABEL } from "../../core/fields";
 import { rowJumps } from "../../core/jump";
 import { startRepeats } from "../../core/table";
-import { formatTime, statusOf, whenLabel } from "../../core/time";
+import { statusOf, whenLabel } from "../../core/time";
 import {
 	activeSort,
+	day,
 	now,
 	openSession,
 	saved,
@@ -38,7 +39,7 @@ export function PhoneCondensed() {
 										: "start-time"
 								}
 							>
-								{formatTime(session.start)}
+								{startLabel(session, day.value)}
 							</span>
 							<Citizen
 								type={session.type}

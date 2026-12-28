@@ -1,13 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import {
-	type EmptyFix,
 	type EmptyInput,
+	type EmptyStep,
 	emptyState,
 	failedState,
 	footerParts,
 	formatDataTime,
 	hiddenNotice,
 	LOADING_TEXT,
+	type Outcome,
 	partialNotice,
 	SKIPPED_INTRO,
 	SKIPPED_TITLE,
@@ -30,14 +31,19 @@ const nothingVisible: EmptyInput = {
 	foundElsewhere: 0,
 	gridHeight: 0,
 	gridMatches: 0,
-	listAddsFinished: false,
+	matchesWithFinished: false,
 	cardGroups: null,
 	roomsChosen: false,
 	otherDay: 3,
+	outcome: () => "sessions",
+};
+const onlyFinished: Partial<EmptyInput> = {
+	matchesWithFinished: true,
+	outcome: () => "finished",
 };
 const empty = (over: Partial<EmptyInput> = {}) =>
 	emptyState({ ...nothingVisible, ...over });
-const nothing = (text: string, action: string, fix: EmptyFix) => ({
+const nothing = (text: string, action: string, ...fix: EmptyStep[]) => ({
 	head: "Nothing here",
 	text,
 	action,
@@ -83,10 +89,12 @@ describe("emptyState", () => {
 		expect(empty({ ...grid, visible: 1, savedOnly: true })).toEqual(
 			noMatchInMainHalls,
 		);
-		expect(empty({ ...grid, hiddenByFilters: 1 })?.fix).toBe("widen-filters");
-		expect(empty({ ...grid, foundElsewhere: 1 })?.fix).toBe(
+		expect(empty({ ...grid, hiddenByFilters: 1 })?.fix).toEqual([
+			"widen-filters",
+		]);
+		expect(empty({ ...grid, foundElsewhere: 1 })?.fix).toEqual([
 			"search-every-field",
-		);
+		]);
 		expect(empty({ ...grid, text: "owl" })?.text).toBe(
 			"No session on Day 2 matches “owl”.",
 		);
@@ -129,7 +137,7 @@ describe("emptyState", () => {
 	});
 
 	it("says when the list will also show finished sessions", () => {
-		const grid = { grid: true, listAddsFinished: true };
+		const grid = { ...onlyFinished, grid: true };
 		const action = "Show the list with finished sessions";
 		expect(empty(grid)).toEqual({ ...noneInMainHalls, action });
 		expect(empty({ ...grid, gridHeight: 100, visible: 1 })).toEqual({
@@ -160,8 +168,10 @@ describe("emptyState", () => {
 	it("explains a phone's Fahrplan without any match like the list", () => {
 		const cards = { cardGroups: 0, gridHeight: 100 };
 		expect(empty(cards)).toEqual(hidesEverything);
-		expect(empty({ ...cards, hiddenByFilters: 1 })?.fix).toBe("widen-filters");
-		expect(empty({ ...cards, phase: "empty" })?.fix).toBe("go-to-day");
+		expect(empty({ ...cards, hiddenByFilters: 1 })?.fix).toEqual([
+			"widen-filters",
+		]);
+		expect(empty({ ...cards, phase: "empty" })?.fix).toEqual(["go-to-day"]);
 	});
 
 	it("counts the matches that the filters hide", () => {
@@ -214,11 +224,11 @@ describe("emptyState", () => {
 	});
 
 	it("offers finished sessions once the day is over", () => {
-		expect(empty({ phase: "over", listAddsFinished: true })).toEqual({
+		expect(empty({ ...onlyFinished, phase: "over" })).toEqual({
 			head: "Day 2 is over",
 			text: "All of its sessions have finished.",
 			action: "Show finished sessions",
-			fix: "show-finished",
+			fix: ["show-finished"],
 		});
 		expect(empty({ phase: "ahead" })).toEqual(hidesEverything);
 	});
@@ -230,87 +240,138 @@ describe("emptyState", () => {
 		);
 	});
 
-	it("shows a session after every 'Show finished sessions' in a list", () => {
-		const phases = ["empty", "ahead", "running", "over"] as const;
-		const cases = phases.flatMap((phase) =>
-			[true, false].flatMap((listAddsFinished) =>
-				[
-					{},
-					{ text: "owl" },
-					{ savedOnly: true },
-					{ hiddenByFilters: 1 },
-					{ foundElsewhere: 1 },
-					{ roomsChosen: true },
-					{ otherDay: null },
-				].map((over) => ({ phase, listAddsFinished, ...over })),
-			),
-		);
-		const offered = cases.filter(
-			(input) => empty(input)?.action === "Show finished sessions",
-		);
-		expect(offered).not.toBeEmpty();
-		for (const input of offered) {
-			const visible = input.listAddsFinished ? 1 : 0;
-			expect(empty({ ...input, listAddsFinished: false, visible })).toBeNull();
-		}
-	});
-
 	it("offers finished sessions when no other session passes the filters", () => {
-		const finished = { listAddsFinished: true };
+		const finished = onlyFinished;
 		const expected = nothing(
 			"Every session that matches has finished.",
 			"Show finished sessions",
 			"show-finished",
 		);
 		expect(empty(finished)).toEqual(expected);
-		expect(empty({ ...finished, cardGroups: 0, gridHeight: 100 })).toEqual(
-			expected,
-		);
+		expect(
+			empty({ ...finished, cardGroups: 0, gridHeight: 100, gridMatches: 1 }),
+		).toEqual(expected);
 		expect(empty({ ...finished, phase: "over" })?.head).toBe("Day 2 is over");
 	});
 
 	it("names the main halls when every finished match is outside them", () => {
-		const cards = { cardGroups: 0, gridHeight: 100, listAddsFinished: true };
-		expect(empty({ ...cards, phase: "over" })).toEqual({
-			...noMatchInMainHalls,
-			action: "Show the list with finished sessions",
-		});
+		const cards = { ...onlyFinished, cardGroups: 0, gridHeight: 100 };
+		for (const phase of ["running", "over"] as const) {
+			expect(empty({ ...cards, phase })).toEqual({
+				...noMatchInMainHalls,
+				action: "Show the list with finished sessions",
+			});
+		}
 		expect(empty({ ...cards, phase: "over", gridMatches: 1 })?.head).toBe(
 			"Day 2 is over",
 		);
-		expect(empty({ ...cards, phase: "over", listAddsFinished: false })).toEqual(
-			hidesEverything,
-		);
+		expect(
+			empty({ ...cards, phase: "over", matchesWithFinished: false }),
+		).toEqual(hidesEverything);
 	});
 
-	it("shows a session after one press on a day that is over", () => {
+	describe("when the usual button would lead to another empty screen", () => {
 		const cards = { cardGroups: 0, gridHeight: 100 };
-		const cases: Partial<EmptyInput>[] = [
-			{ listAddsFinished: true },
-			{ ...cards, listAddsFinished: true },
-			{ ...cards, listAddsFinished: true, gridMatches: 1 },
-			{ ...cards, visible: 1 },
-			{ cardGroups: 0, visible: 1 },
-			{ cardGroups: 0, listAddsFinished: true },
-			{ grid: true, gridHeight: 100, visible: 1 },
-			{ grid: true, gridHeight: 100, visible: 1, listAddsFinished: true },
-			{ grid: true, visible: 1, listAddsFinished: true },
+		// Each offer in turn, as if all earlier ones led to nothing.
+		const offers = (over: Partial<EmptyInput>) => {
+			const found: string[][] = [];
+			const failed: string[] = [];
+			for (;;) {
+				const state = empty({
+					...over,
+					outcome: (fix) => (failed.includes(fix.join()) ? null : "sessions"),
+				});
+				const { action = "", fix = [] } = state ?? {};
+				if (failed.includes(fix.join())) {
+					expect([action, ...fix]).toEqual(found[0] as string[]);
+					return found;
+				}
+				found.push([action, ...fix]);
+				failed.push(fix.join());
+			}
+		};
+		const allSessions = [
+			["Show all sessions", "show-all"],
+			["Show the list with all sessions", "show-list", "show-all"],
 		];
-		for (const one of cases) {
-			const input: EmptyInput = { ...nothingVisible, phase: "over", ...one };
-			const fix = emptyState(input)?.fix as EmptyFix;
-			expect(["show-finished", "show-list"]).toContain(fix);
-			const inCards = fix === "show-finished" && input.cardGroups !== null;
-			expect(
-				emptyState({
-					...input,
-					grid: false,
-					listAddsFinished: false,
-					visible: input.visible + Number(input.listAddsFinished),
-					cardGroups: inCards ? input.gridMatches : null,
-				}),
-			).toBeNull();
-		}
+
+		it("goes to the other day in the list, or with all its sessions", () => {
+			expect(offers({ phase: "empty" })).toEqual([
+				["Go to Day 3", "go-to-day"],
+				["Show the list on Day 3", "go-to-day", "show-list"],
+				["Go to Day 3 with all sessions", "go-to-day", "show-all"],
+				[
+					"Show the list on Day 3 with all sessions",
+					"go-to-day",
+					"show-list",
+					"show-all",
+				],
+			]);
+		});
+
+		it("says when the other day has only finished sessions", () => {
+			const outcomes = (first: Outcome) =>
+				empty({
+					phase: "empty",
+					outcome: (fix) => (fix.length === 1 ? first : "finished"),
+				})?.action;
+			expect(outcomes("finished")).toBe("Go to Day 3 with finished sessions");
+			expect(outcomes(null)).toBe(
+				"Show the list on Day 3 with finished sessions",
+			);
+		});
+
+		it("shows the main halls or the list with all sessions", () => {
+			expect(offers({ ...cards, gridHeight: 0, roomsChosen: true })).toEqual([
+				["Show the main halls", "main-halls"],
+				["Show the main halls with all sessions", "main-halls", "show-all"],
+				["Show the list with all sessions", "show-list", "show-all"],
+			]);
+			expect(offers({ ...cards, gridHeight: 0 })).toEqual([
+				["Show the list", "show-list"],
+				["Show the list with all sessions", "show-list", "show-all"],
+			]);
+		});
+
+		it("shows hidden matches in the list", () => {
+			expect(offers({ hiddenByFilters: 1 })).toEqual([
+				["Show them", "widen-filters"],
+				["Show them in the list", "show-list", "widen-filters"],
+			]);
+		});
+
+		it("searches every field in the list, and shows the hidden matches", () => {
+			expect(offers({ foundElsewhere: 1 })).toEqual([
+				["Search every field", "search-every-field"],
+				["Search every field in the list", "search-every-field", "show-list"],
+				[
+					"Search every field and show them",
+					"search-every-field",
+					"widen-filters",
+				],
+				[
+					"Search every field and show them in the list",
+					"search-every-field",
+					"show-list",
+					"widen-filters",
+				],
+			]);
+		});
+
+		it("shows all sessions in the list", () => {
+			for (const over of [{}, { text: "owl" }, { savedOnly: true }]) {
+				expect(offers(over)).toEqual(allSessions);
+			}
+		});
+
+		it("has one offer when the matches are known", () => {
+			expect(offers({ ...cards, visible: 1 })).toEqual([
+				["Show the list", "show-list"],
+			]);
+			expect(offers({ matchesWithFinished: true })).toEqual([
+				["Show finished sessions", "show-finished"],
+			]);
+		});
 	});
 
 	it("does not deny a finished match of a search", () => {

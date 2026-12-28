@@ -1,6 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
-import { DEBUG_URL, expect, mockSessions, test } from "./support/app";
+import {
+	DEBUG_URL,
+	expect,
+	fixClock,
+	mockSessions,
+	openApp,
+	test,
+} from "./support/app";
 
 const NOW = "2026-12-27T12:05";
 const HALLS = ["access", "distribute", "fork", "inspect", "modify"];
@@ -968,4 +975,82 @@ test.describe("a tap", () => {
 		liftAgain();
 		await expect(page.locator("button:active")).toHaveCount(0);
 	});
+});
+
+test.describe("a session found with the search", () => {
+	const at = (time: string) => `2026-12-27T${time}:00+01:00`;
+	// The first one stands alone in its group.
+	const workshops = (start: string, minutes: number) =>
+		sample.sessions.slice(0, 1).flatMap((session) =>
+			Array.from({ length: 40 }, (_, index) => ({
+				...session,
+				id: `workshop-${index}`,
+				title: `Workshop ${index}`,
+				languages: ["en"],
+				start: index === 0 ? start : at("13:00"),
+				minutes: index === 0 ? minutes : 30,
+			})),
+		);
+	const CHANGES = [
+		{ name: "it ends", minutes: 6, after: workshops(at("12:00"), 6) },
+		{
+			name: "new data moves it",
+			minutes: 60,
+			after: workshops(at("18:00"), 60),
+		},
+	];
+
+	for (const { name, minutes, after } of CHANGES) {
+		for (const opened of [false, true]) {
+			test(`does not move the list when ${name}${opened ? ", after a look at its details" : ""}`, async ({
+				page,
+			}) => {
+				await page.unroute("**/api/sessions");
+				await mockSessions(page, {
+					...sample,
+					sessions: workshops(at("12:00"), minutes),
+				});
+				await fixClock(page, at("12:05"));
+				await openApp(page);
+				await search(page).tap();
+				await page.keyboard.type("workshop");
+				await page.keyboard.press("Enter");
+				const first = page.locator('[data-session="workshop-0"]');
+				await expect(first).toBeFocused();
+				if (opened) {
+					await first.tap();
+					await expect(details(page)).toBeVisible();
+					await page.goBack();
+					await expect(details(page)).toBeHidden();
+					await expect(first).toBeFocused();
+				}
+				// The app takes a list that moved just now for one that is being scrolled.
+				await page.waitForTimeout(300);
+				const group = await first.evaluate(
+					(one) => one.closest("section")?.clientHeight ?? 0,
+				);
+				const second = page.locator('[data-session="workshop-1"]');
+				const place = async () => (await second.boundingBox())?.y ?? Infinity;
+				const before = await place();
+
+				await mockSessions(page, { ...sample, sessions: after });
+				await fixClock(page, at("12:07"));
+				await page.evaluate(() =>
+					document.dispatchEvent(new Event("visibilitychange")),
+				);
+
+				await expect(
+					main(page)
+						.locator("section")
+						.last()
+						.locator('[data-session="workshop-0"]'),
+				).toHaveCount(1);
+				await expect(first).toBeFocused();
+				const moved = Math.abs((await place()) - before);
+				// The content closes up by the group that goes away.
+				expect(moved).toBeLessThanOrEqual(group + 1);
+				expect(await scrollTop(page)).toBe(0);
+			});
+		}
+	}
 });

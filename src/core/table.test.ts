@@ -3,6 +3,7 @@ import { fieldByKey } from "./fields";
 import { BY_TIME, type Sort } from "./query";
 import {
 	ariaSort,
+	cellText,
 	cellTitle,
 	sortNote,
 	startRepeats,
@@ -109,6 +110,19 @@ describe("startRepeats", () => {
 	});
 });
 
+describe("cellText", () => {
+	it("names the day of a start on another day", () => {
+		const date = fieldByKey("date");
+		expect(cellText(date, bare)).toBe("11:50");
+		expect(cellText(date, bare, 1)).toBe("11:50");
+		expect(cellText(date, bare, 2)).toBe("Sun 11:50");
+	});
+
+	it("is the cell in every other column", () => {
+		expect(cellText(fieldByKey("room"), bare, 2)).toBe("x");
+	});
+});
+
 describe("cellTitle", () => {
 	const duration = fieldByKey("duration");
 
@@ -129,5 +143,11 @@ describe("cellTitle", () => {
 
 	it("is the cell in every other column", () => {
 		expect(cellTitle(fieldByKey("room"), bare, now)).toBe("x");
+	});
+
+	it("gives the start and the end of a session from another day", () => {
+		const date = fieldByKey("date");
+		expect(cellTitle(date, bare, now)).toBe("11:50");
+		expect(cellTitle(date, bare, now, 2)).toBe("Day 1, Sun 11:50 to 12:30");
 	});
 });

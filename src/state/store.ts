@@ -6,6 +6,7 @@ import {
 	type Signal,
 	signal,
 } from "@preact/signals";
+import { dayPhase, nearestDayWithSessions, sessionsOnDay } from "../core/days";
 import {
 	activeFieldState,
 	availableFields,
@@ -15,6 +16,13 @@ import {
 	toggleField,
 } from "../core/fields";
 import { readsGerman } from "../core/languages";
+import {
+	type EmptyFix,
+	type EmptyState,
+	type EmptyStep,
+	emptyState,
+	type Outcome,
+} from "../core/messages";
 import { countOverlaps } from "../core/overlaps";
 import {
 	BY_TIME,
@@ -97,10 +105,12 @@ export const available: ReadonlySignal<FieldDef[]> = computed(() =>
 export const activeFields: ReadonlySignal<FieldState> = computed(() =>
 	activeFieldState(fields.value, available.value),
 );
-export const activeFilters: ReadonlySignal<Filters> = computed(() =>
+const filtersInUse = (all: Filters): Filters =>
 	FIELDS.filter(
 		(f) => f.values && !activeFields.value.filter.includes(f.key),
-	).reduce((narrowed, f) => clearFilter(narrowed, f.key), filters.value),
+	).reduce((narrowed, f) => clearFilter(narrowed, f.key), all);
+const activeFilters: ReadonlySignal<Filters> = computed(() =>
+	filtersInUse(filters.value),
 );
 export const filtersMoved: ReadonlySignal<boolean> = computed(() => {
 	const keys = activeFields.value.filter;
@@ -116,8 +126,10 @@ export const filtersMoved: ReadonlySignal<boolean> = computed(() => {
 		startLanguages.value,
 	);
 });
+const sessionsOn = (index: number): Session[] =>
+	schedule.value ? sessionsOnDay(schedule.value, index, now.value) : [];
 export const daySessions: ReadonlySignal<Session[]> = computed(() =>
-	sessions.value.filter((s) => s.day === day.value),
+	sessionsOn(day.value),
 );
 export const looking: ReadonlySignal<boolean> = computed(
 	() => searchText.value.trim() !== "" || savedOnly.value,
@@ -153,21 +165,23 @@ export const activeSort: ReadonlySignal<Sort> = computed(() =>
 export const tableGroups: ReadonlySignal<Group[]> = computed(() =>
 	groupForTable(query.value.visible, now.value, activeSort.value),
 );
+const roomsIn = (chosen: Filters): string[] =>
+	timelineRooms(chosen.facets.room ?? []);
 export const planRooms: ReadonlySignal<string[]> = computed(() =>
-	timelineRooms(activeFilters.value.facets.room ?? []),
+	roomsIn(activeFilters.value),
 );
 export const timeline: ReadonlySignal<Timeline> = computed(() =>
-	layoutTimeline(daySessions.value, planRooms.value),
+	layoutTimeline(
+		daySessions.value,
+		planRooms.value,
+		schedule.value?.days.find(({ index }) => index === day.value)?.start,
+	),
 );
 // While browsing, the query also leaves out finished sessions. No filter excludes those, so the grid counts them as matches.
 export const gridMatches: ReadonlySignal<Session[]> = computed(() =>
 	looking.value
 		? query.value.visible
 		: daySessions.value.filter((s) => passesFilters(s, activeFilters.value)),
-);
-// The grid counts finished sessions as matches, and the List would hide them.
-export const listAddsFinished: ReadonlySignal<boolean> = computed(
-	() => gridMatches.value.length > 0 && query.value.visible.length === 0,
 );
 export const showsGrid: ReadonlySignal<boolean> = computed(
 	() => layout.value === "desktop" && view.value === "plan",
@@ -177,6 +191,97 @@ export const planCardGroups: ReadonlySignal<Group[]> = computed(() =>
 		query.value.visible.filter((s) => planRooms.value.includes(s.room)),
 		now.value,
 	),
+);
+const otherDay: ReadonlySignal<number | null> = computed(() =>
+	schedule.value
+		? nearestDayWithSessions(sessions.value, schedule.value.days, day.value)
+		: null,
+);
+
+interface Choices {
+	day: number;
+	view: View;
+	searchText: string;
+	savedOnly: boolean;
+	searchFields: string[];
+	filters: Filters;
+}
+
+const STEPS: Record<EmptyStep, (choices: Choices) => Choices> = {
+	"go-to-day": (c) => ({ ...c, day: otherDay.value ?? c.day }),
+	"show-list": (c) => ({ ...c, view: "list" }),
+	"main-halls": (c) => ({ ...c, filters: clearFilter(c.filters, "room") }),
+	"search-every-field": (c) => ({
+		...c,
+		searchFields: available.value.map((f) => f.key),
+	}),
+	"widen-filters": (c) => ({ ...c, filters: widenFilters(c.filters) }),
+	"show-all": (c) => ({
+		...c,
+		searchText: "",
+		savedOnly: false,
+		filters: widenFilters(c.filters),
+	}),
+	"show-finished": (c) => ({
+		...c,
+		filters: { ...c.filters, showFinished: true },
+	}),
+};
+
+const choicesAfter = (fix: EmptyFix): Choices =>
+	fix.reduce((choices, step) => STEPS[step](choices), {
+		day: day.value,
+		view: view.value,
+		searchText: searchText.value,
+		savedOnly: savedOnly.value,
+		searchFields: activeFields.value.search,
+		filters: filters.value,
+	});
+
+const outcomeOf = (fix: EmptyFix): Outcome => {
+	const next = choicesAfter(fix);
+	const inUse = filtersInUse(next.filters);
+	const plan = next.view === "plan";
+	const rooms = roomsIn(inUse);
+	const shows = (showFinished: boolean) =>
+		runQuery({
+			sessions: sessionsOn(next.day),
+			now: now.value,
+			text: next.searchText,
+			searchFields: next.searchFields,
+			allFields: next.searchFields,
+			filters: { ...inUse, showFinished },
+			...(next.savedOnly && { savedOnly: saved.value }),
+		}).visible.some((s) => !plan || rooms.includes(s.room));
+	// The grid shows finished sessions without being asked.
+	const grid = plan && layout.value === "desktop";
+	if (shows(grid || inUse.showFinished)) return "sessions";
+	return shows(true) ? "finished" : null;
+};
+
+export const emptyScreen: ReadonlySignal<EmptyState | null> = computed(() =>
+	emptyState({
+		grid: showsGrid.value,
+		day: day.value,
+		phase: dayPhase(daySessions.value, now.value),
+		text: searchText.value,
+		savedOnly: savedOnly.value,
+		visible: (showsGrid.value ? gridMatches.value : query.value.visible).length,
+		hiddenByFilters: query.value.hiddenByFilters,
+		foundElsewhere: query.value.foundElsewhere,
+		gridHeight: timeline.value.height,
+		gridMatches: gridMatches.value.filter((s) =>
+			planRooms.value.includes(s.room),
+		).length,
+		matchesWithFinished: gridMatches.value.length > 0,
+		cardGroups:
+			layout.value === "phone" && view.value === "plan"
+				? planCardGroups.value.length
+				: null,
+		roomsChosen: (activeFilters.value.facets.room?.length ?? 0) > 0,
+		otherDay: otherDay.value,
+		outcome: outcomeOf,
+	}),
 );
 export const shownCount: ReadonlySignal<number> = computed(() =>
 	view.value === "plan"
@@ -283,13 +388,6 @@ export function setView(next: View): void {
 	});
 }
 
-export function showList(): void {
-	batch(() => {
-		if (listAddsFinished.value) setShowFinished(true);
-		setView("list");
-	});
-}
-
 export function setSearch(text: string): void {
 	searchText.value = text;
 }
@@ -298,7 +396,9 @@ export function openSession(id: string): void {
 	batch(() => {
 		selectedId.value = id;
 		const session = sessions.value.find((s) => s.id === id);
-		if (session) day.value = session.day;
+		if (session && !daySessions.value.includes(session)) {
+			day.value = session.day;
+		}
 	});
 }
 
@@ -365,10 +465,6 @@ export function toggleFacetValue(key: string, value: string): void {
 	};
 }
 
-export function clearFacet(key: string): void {
-	filters.value = clearFilter(filters.value, key);
-}
-
 export function setShowFinished(on: boolean): void {
 	filters.value = { ...filters.value, showFinished: on };
 }
@@ -380,22 +476,36 @@ export function resetFilters(): void {
 	});
 }
 
-export function showAllFilters(): void {
+function chooseFilters(next: Filters): void {
+	const { languages } = filters.value;
 	batch(() => {
-		if (Object.values(filters.value.languages).includes(false)) {
+		if (
+			(Object.keys(languages) as LanguageGroup[]).some(
+				(group) => languages[group] !== next.languages[group],
+			)
+		) {
 			languagesChosen.value = true;
 		}
-		filters.value = widenFilters(filters.value);
+		filters.value = next;
 	});
 }
 
-export function showEverything(): void {
+export function showAllFilters(): void {
+	chooseFilters(widenFilters(filters.value));
+}
+
+export function applyFix(fix: EmptyFix): void {
+	const next = choicesAfter(fix);
+	const finished = outcomeOf(fix) === "finished";
 	batch(() => {
-		searchText.value = "";
-		savedOnly.value = false;
-		showAllFilters();
-		// The grid shows finished sessions without being asked.
-		if (listAddsFinished.value && !showsGrid.value) setShowFinished(true);
+		if (next.day !== day.value) selectDay(next.day);
+		if (next.view !== view.value) setView(next.view);
+		if (fix.includes("search-every-field")) searchEveryField();
+		searchText.value = next.searchText;
+		savedOnly.value = next.savedOnly;
+		chooseFilters(
+			finished ? { ...next.filters, showFinished: true } : next.filters,
+		);
 	});
 }
 

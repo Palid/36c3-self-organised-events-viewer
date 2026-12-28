@@ -27,6 +27,17 @@
 	overflow: visible;
 }
 
+/* As narrow as its longer word, so the day and the time always take two lines and every such row has the same height. */
+.names-day .is-date {
+	line-height: 1.1;
+}
+
+.table-view__day-and-time {
+	display: inline-block;
+	width: min-content;
+	white-space: normal;
+}
+
 .table-view td:is(.is-subtitle, .is-description) {
 	color: var(--muted);
 }
@@ -164,6 +175,10 @@
 	left: 0;
 	width: 100%;
 	height: max(35px, 1.3em + 1px);
+}
+
+.names-day .table-view__open {
+	height: max(35px, 2.2em + 1px);
 }
 
 .table-view__actions > div > :not(.table-view__open) {

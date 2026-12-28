@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import type { Payload, WireSession } from "../src/core/types";
 import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
 import {
+	DEBUG_URL,
 	expect,
 	fixClock,
 	mockSessions,
@@ -102,14 +103,217 @@ test("the list says when a long session ends or how long it lasts", async ({
 	expect(await pageExcess(page)).toBe(0);
 });
 
-test("a long session stays on the day it starts", async ({ page }) => {
-	await open(page, "?day=1", { time: "2026-12-28T16:35:00+01:00" });
-	await expect(entry(page, night)).toContainText("25 min left");
-	await expect(entry(page, lounge)).toContainText("until Wed 21:00");
+async function openMonday(
+	page: Page,
+	time: string,
+	search = "",
+): Promise<void> {
+	await mockSessions(page, payload);
+	await page.goto(`${DEBUG_URL}/?now=2026-12-28T${time}${search}`);
+	await expect(page.getByRole("button", { name: /^Day 2/ })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+}
 
-	await page.getByRole("button", { name: /^Day 2/ }).click();
-	await expect(main(page)).toContainText("Day 2 is over");
-	await expect(opener(page, lounge)).toHaveCount(0);
+test("a long session is on now on a later day until it ends", async ({
+	page,
+}) => {
+	await openMonday(page, "16:35");
+	const onNow = main(page)
+		.locator("section")
+		.filter({ has: page.getByRole("heading", { name: "On now" }) });
+	await expect(onNow.getByRole("article")).toHaveCount(2);
+	await expect(entry(page, night)).toContainText(
+		"Day 1, Sun 11:00 to Mon 17:00",
+	);
+	await expect(entry(page, night)).toContainText("25 min left");
+	await expect(entry(page, lounge)).toContainText(
+		"Day 1, Sun 13:00 to Wed 21:00",
+	);
+	await expect(entry(page, lounge)).toContainText("until Wed 21:00");
+	expect(await pageExcess(page)).toBe(0);
+
+	await openMonday(page, "17:00");
+	await expect(opener(page, lounge)).toBeVisible();
+	await expect(opener(page, night)).toHaveCount(0);
+
+	await page.getByRole("button", { name: /^Day 1/ }).click();
+	await page.goto(`${DEBUG_URL}/?now=2026-12-28T17:00&day=1&q=through`);
+	await expect(entry(page, night)).toContainText("over since Mon 17:00");
+	await expect(entry(page, night)).not.toContainText("Day 1,");
+});
+
+test("a long session appears on no day but its own and the current one", async ({
+	page,
+}) => {
+	await openMonday(page, "12:05");
+	await expect(opener(page, night)).toBeVisible();
+	await page.getByRole("button", { name: /^Day 3/ }).click();
+	await expect(opener(page, night)).toHaveCount(0);
+	await page.getByRole("button", { name: /^Day 1/ }).click();
+	await expect(entry(page, night)).toContainText("until Mon 17:00");
+	await expect(entry(page, night)).not.toContainText("Day 1,");
+});
+
+test("a long session opens on the later day, also from its address", async ({
+	page,
+}) => {
+	await openMonday(page, "12:05");
+	await opener(page, night).click();
+	const expectOpen = async () => {
+		await expect(details(page)).toContainText("Day 1, Sun 11:00 to Mon 17:00");
+		await expect(
+			page.locator(".day-buttons__day", { hasText: "Day 2" }),
+		).toHaveAttribute("aria-pressed", "true");
+	};
+	await expectOpen();
+	await expect
+		.poll(() => new URL(page.url()).searchParams.get("s"))
+		.toBe(night.id);
+	await page.reload();
+	await expectOpen();
+});
+
+test("the address of a session still running leads to its start day once it has ended", async ({
+	page,
+}) => {
+	await openMonday(page, "12:05");
+	await opener(page, night).click();
+	await expect(details(page)).toContainText("Day 1, Sun 11:00 to Mon 17:00");
+	const address = () => new URL(page.url()).searchParams;
+	await expect.poll(() => address().get("s")).toBe(night.id);
+	expect(address().get("day")).toBeNull();
+
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"sessions-settings",
+			JSON.stringify({
+				version: 1,
+				filters: {
+					languages: { en: true, de: true, other: true },
+					types: { official: true, assembly: true, sos: true, other: true },
+					facets: {},
+					showFinished: true,
+				},
+			}),
+		),
+	);
+	const link = new URL(page.url());
+	link.searchParams.set("now", "2026-12-28T18:00");
+	await page.goto(link.href);
+	await expect(details(page)).toContainText("11:00 to Mon 17:00");
+	await expect(details(page)).not.toContainText("Day 1,");
+	await expect(
+		page.locator(".day-buttons__day", { hasText: "Day 1" }),
+	).toHaveAttribute("aria-pressed", "true");
+	await expect(entry(page, night)).toContainText("over since Mon 17:00");
+
+	if (isPhone(page)) {
+		await details(page).getByRole("button", { name: "All sessions" }).click();
+		await expect(details(page)).toHaveCount(0);
+	} else {
+		await details(page).getByRole("heading", { level: 2 }).focus();
+		await page.keyboard.press("Escape");
+	}
+	await expect(opener(page, night)).toBeFocused();
+	await expect(opener(page, night)).toBeInViewport();
+});
+
+test("the button of a row that names its day is no higher than the row", async ({
+	page,
+}) => {
+	test.skip(isPhone(page), "the phone has no table");
+	const devtools = await page.context().newCDPSession(page);
+	await devtools.send("Page.enable");
+	for (const size of [16, 24, 32]) {
+		await devtools.send("Page.setFontSizes", { fontSizes: { standard: size } });
+		await openMonday(page, "12:05", "&view=table");
+		await expect(page.locator("html")).toHaveCSS("font-size", `${size}px`);
+		const row = await entry(page, night).boundingBox();
+		const button = await opener(page, night).boundingBox();
+		if (!row || !button) throw new Error("not on screen");
+		// The browser rounds the height of a row to whole pixels.
+		expect(Math.abs(button.height - row.height)).toBeLessThan(1);
+
+		const start = await entry(page, night)
+			.locator(".is-date")
+			.evaluate((cell) => {
+				const text = document.createRange();
+				text.selectNodeContents(
+					cell.querySelector(".table-view__day-and-time") ?? cell,
+				);
+				const tops = [...text.getClientRects()].map(({ top }) => top);
+				return {
+					lines: new Set(tops).size,
+					right: text.getBoundingClientRect().right,
+					cellRight: cell.getBoundingClientRect().right,
+					nextLeft: cell.nextElementSibling?.getBoundingClientRect().left,
+				};
+			});
+		expect(start.lines).toBe(2);
+		expect(start.right).toBeLessThanOrEqual(start.cellRight);
+		expect(start.right).toBeLessThanOrEqual(Number(start.nextLeft));
+	}
+});
+
+test("without the Date column a long session has the row of any other", async ({
+	page,
+}) => {
+	test.skip(isPhone(page), "the phone has no table");
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			"sessions-settings",
+			JSON.stringify({ version: 1, fields: { show: ["title", "room"] } }),
+		),
+	);
+	await openMonday(page, "10:30", "&view=table");
+	await expect(entry(page, night)).toContainText(night.title);
+	await expect(entry(page, night)).not.toContainText("11:00");
+	await expect(entry(page, night).locator(".is-date")).toHaveCount(0);
+	const usual = await opener(page, monday).boundingBox();
+	const button = await opener(page, night).boundingBox();
+	expect(button?.height).toBeGreaterThan(0);
+	expect(button?.height).toBe(usual?.height);
+});
+
+test("the other views name the day a long session started", async ({
+	page,
+}) => {
+	await openMonday(page, "10:30", "&view=table");
+	await expect(entry(page, night)).toContainText("Sun 11:00");
+	await expect(entry(page, lounge)).toContainText("Sun 13:00");
+	if (!isPhone(page)) {
+		await expect(
+			entry(page, night).getByRole("cell", { name: "Sun 11:00" }),
+		).toHaveAttribute("title", "Day 1, Sun 11:00 to Mon 17:00");
+		const start = entry(page, night).locator(".is-date");
+		const excess = await start.evaluate((cell) => {
+			const text = document.createRange();
+			text.selectNodeContents(cell);
+			return (
+				text.getBoundingClientRect().right - cell.getBoundingClientRect().right
+			);
+		});
+		expect(excess).toBeLessThanOrEqual(0);
+		expect((await start.boundingBox())?.height).toBe(
+			(await entry(page, monday).locator(".is-date").boundingBox())?.height,
+		);
+	}
+	expect(await pageExcess(page)).toBe(0);
+
+	await openMonday(page, "12:05", "&view=plan");
+	if (isPhone(page)) {
+		await expect(entry(page, night)).toContainText("Sun 11:00");
+	} else {
+		await expect(
+			main(page).getByRole("article", {
+				name: `${night.title} Day 1, Sun 11:00 to Mon 17:00 fork`,
+			}),
+		).toBeVisible();
+		await expect(main(page).locator("[data-j]").first()).toHaveText("10:00");
+	}
+	expect(await pageExcess(page)).toBe(0);
 });
 
 test("a finished long session names the day it ended", async ({ page }) => {

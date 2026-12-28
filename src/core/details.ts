@@ -30,6 +30,15 @@ export const timeRange = (
 	to: formatEnd(s),
 });
 
+export const startLabel = (s: Session, shownDay: number): string =>
+	s.day === shownDay ? formatTime(s.start) : formatWithDay(s.start);
+
+export const otherDayRange = (s: Session, shownDay: number): string => {
+	if (s.day === shownDay) return "";
+	const { from, to } = timeRange(s, shownDay);
+	return `${from} to ${to}`;
+};
+
 export const stateLabel = (s: Session, now: Date): string => {
 	const status = statusOf(s, now);
 	if (status === "over") return "Finished";

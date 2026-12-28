@@ -8,6 +8,7 @@ import {
 	closeSkipped,
 	dataStatus,
 	day,
+	daySessions,
 	fieldsPanelOpen,
 	filtersOpen,
 	layout,
@@ -50,6 +51,7 @@ export function startHistory(page: Page = window): void {
 	let linkedId: string | null = null;
 	let dayWithoutLink: number | null = null;
 	let leftOutDay: number | null = null;
+	let runningId: string | null = null;
 
 	const layer = (): Layer | null => history.state?.sessions ?? null;
 
@@ -121,11 +123,28 @@ export function startHistory(page: Page = window): void {
 		settle();
 	};
 
+	// The day to compare with the day shown, for the session that is open.
+	const dayOfOpenSession = () => {
+		const session = find(selectedId.value);
+		if (session === undefined || session.day === day.value) {
+			runningId = null;
+			return session?.day;
+		}
+		if (daySessions.value.includes(session)) runningId = session.id;
+		// Stays as it is when the session ends, because a link that names this day would not find the session there.
+		else if (day.value !== leftOutDay) runningId = null;
+		return runningId === session.id ? day.value : session.day;
+	};
+
 	const writtenDay = () => {
 		if (schedule.value === null) return parseUrl(location.search).day;
 		const today = currentDay(schedule.value.days, now.value);
-		const sessionDay = find(selectedId.value)?.day;
-		const written = dayToWrite(day.value, leftOutDay, today, sessionDay);
+		const written = dayToWrite(
+			day.value,
+			leftOutDay,
+			today,
+			dayOfOpenSession(),
+		);
 		leftOutDay = written === null ? day.value : null;
 		return written;
 	};

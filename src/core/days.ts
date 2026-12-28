@@ -1,5 +1,5 @@
 import { statusOf } from "./time";
-import type { Day, Session } from "./types";
+import type { Day, Schedule, Session } from "./types";
 
 export const currentDay = (days: Day[], now: Date): number =>
 	(days.find((day) => now < day.end) ?? days.at(-1))?.index ?? 1;
@@ -11,6 +11,18 @@ export const dayLabels = (
 	const [weekday, , month] = date.toUTCString().split(/,? /);
 	const short = `${weekday} ${date.getUTCDate()}`;
 	return { label: `Day ${day.index}`, short, long: `${short} ${month}` };
+};
+
+// A session that still runs from an earlier day belongs to today too, because visitors can still join it.
+export const sessionsOnDay = (
+	{ days, sessions }: Pick<Schedule, "days" | "sessions">,
+	shownDay: number,
+	now: Date,
+): Session[] => {
+	const isToday = shownDay === currentDay(days, now);
+	return sessions.filter(
+		(s) => s.day === shownDay || (isToday && statusOf(s, now) === "live"),
+	);
 };
 
 export const dayPhase = (

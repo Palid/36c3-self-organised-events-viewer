@@ -175,10 +175,11 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
 			page.getByText("The schedule has no sessions on Day 4."),
 		).toBeVisible();
 		await expect(page.getByRole("article")).toHaveCount(0);
-		await button(page, "Go to Day 1").click();
+		await button(page, "Go to Day 1 with finished sessions").click();
 		await expect(
 			page.getByRole("button", { name: "Day 1", pressed: true }),
 		).toBeVisible();
+		await expect(button(page, FIRST)).toBeVisible();
 	},
 };
 

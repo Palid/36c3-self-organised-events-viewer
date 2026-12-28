@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { effect, type Signal } from "@preact/signals";
+import { batch, effect, type Signal } from "@preact/signals";
 import { DEFAULT_FIELDS, FIELDS, MAIN_HALLS } from "../core/fields";
 import { ALL_LANGUAGES, ALL_TYPES, DEFAULT_FILTERS } from "../core/query";
 import type { FieldState, Payload, Session, Settings } from "../core/types";
@@ -131,6 +131,8 @@ describe("schedule", () => {
 	test("has no sessions and tracks, but every field, before the data is there", () => {
 		store.schedule.value = null;
 		expect(store.sessions.value).toEqual([]);
+		expect(store.daySessions.value).toEqual([]);
+		expect(store.timeline.value.height).toBe(0);
 		expect(store.fieldContext.value).toEqual({ tracks: [] });
 		expect(store.available.value).toEqual(FIELDS);
 		expect(store.current.value).toBeNull();
@@ -155,6 +157,76 @@ describe("schedule", () => {
 		expect(store.daySessions.value).toEqual([talk]);
 		store.selectDay(2);
 		expect(store.daySessions.value).toEqual([tomorrow]);
+	});
+});
+
+describe("a session that still runs from an earlier day", () => {
+	const night = make("night", {
+		title: "Workshop through the night",
+		start: at("11:00"),
+		minutes: 30 * 60,
+		type: "assembly",
+	});
+	const noon = (date: string) => at("12:05", date);
+
+	beforeEach(() => {
+		load([night, tomorrow]);
+		store.now.value = noon("2026-12-28");
+		store.day.value = 2;
+	});
+
+	test("is on now today, until it ends", () => {
+		expect(store.listGroups.value).toMatchObject([
+			{ id: "now", sessions: [tomorrow, night] },
+		]);
+		expect(store.tableGroups.value).toMatchObject([
+			{ id: "now", sessions: [night, tomorrow] },
+		]);
+		store.now.value = at("17:00", "2026-12-28");
+		store.setShowFinished(true);
+		expect(ids(visible())).toEqual(["tomorrow"]);
+		store.selectDay(1);
+		expect(ids(visible())).toEqual(["night"]);
+	});
+
+	test("follows the search, the filters and Saved", () => {
+		expect(ids(store.countPool.value)).toEqual(["night", "tomorrow"]);
+		store.setSearch("through the night");
+		expect(ids(visible())).toEqual(["night"]);
+		store.setSearch("");
+		store.toggleType("assembly");
+		expect(ids(visible())).toEqual(["tomorrow"]);
+		store.toggleType("assembly");
+		store.toggleSaved("night");
+		store.toggleSaved("tomorrow");
+		store.toggleSavedOnly();
+		expect(ids(visible())).toEqual(["night", "tomorrow"]);
+		expect(store.shownClashes.value).toBe(2);
+	});
+
+	test("opens on the day shown when that day has it, else on its own day", () => {
+		store.openSession("night");
+		expect(store.current.value).toBe(night);
+		expect(store.day.value).toBe(2);
+		store.selectDay(3);
+		store.openSession("night");
+		expect(store.day.value).toBe(1);
+	});
+
+	test("is on no day that the schedule does not hold", () => {
+		store.day.value = 9;
+		expect(store.daySessions.value).toEqual([]);
+		expect(store.timeline.value.height).toBe(0);
+	});
+
+	test("starts at the top of the Fahrplan grid", () => {
+		const { from, rooms } = store.timeline.value;
+		expect(from).toEqual(at("12:00", "2026-12-28"));
+		const blocks = rooms.flatMap((room) => room.blocks);
+		expect(blocks.map((b) => [b.session.id, b.top])).toEqual([
+			["night", 0],
+			["tomorrow", 0],
+		]);
 	});
 });
 
@@ -403,16 +475,6 @@ describe("filter actions", () => {
 		});
 	});
 
-	test("clearFacet clears one filter", () => {
-		store.toggleFacetValue("room", "access");
-		store.toggleFacetValue("track", "Science");
-		store.clearFacet("room");
-		expect(store.filters.value.facets).toEqual({
-			room: [],
-			track: ["Science"],
-		});
-	});
-
 	test("setShowFinished changes nothing else", () => {
 		store.toggleType("sos");
 		const before = store.filters.value;
@@ -452,10 +514,10 @@ describe("filter actions", () => {
 			expect(store.savedOnly.value).toBe(true);
 		});
 
-		test("showEverything, which also ends the search and Saved", () => {
+		test("the fix show-all, which also ends the search and Saved", () => {
 			store.setSearch("signal");
 			store.toggleSavedOnly();
-			store.showEverything();
+			store.applyFix(["show-all"]);
 			expect(store.filters.value).toEqual(widened);
 			expect(store.searchText.value).toBe("");
 			expect(store.savedOnly.value).toBe(false);
@@ -729,7 +791,7 @@ describe("Fahrplan", () => {
 		test("the cards follow the search and the chosen rooms", () => {
 			store.toggleFacetValue("room", "Bar");
 			expect(cards()).toEqual([["now", ["elsewhere"]]]);
-			store.clearFacet("room");
+			store.toggleFacetValue("room", "Bar");
 			store.setSearch("parallel");
 			expect(cards()).toEqual([["now", ["parallel"]]]);
 		});
@@ -980,33 +1042,74 @@ describe("showing the list instead of the Fahrplan", () => {
 
 	test("includes finished sessions when every match is finished", () => {
 		load([lounge]);
-		expect(store.listAddsFinished.value).toBe(true);
-		store.showList();
-		expect(store.listAddsFinished.value).toBe(false);
+		store.applyFix(["show-list"]);
 		expect(shown()).toEqual(["list", true, ["lounge"]]);
 	});
 
 	test("keeps finished sessions hidden while another one matches", () => {
 		load([lounge, make("next", { room: "lounge", start: at("13:00") })]);
-		expect(store.listAddsFinished.value).toBe(false);
-		store.showList();
+		store.applyFix(["show-list"]);
 		expect(shown()).toEqual(["list", false, ["next"]]);
 	});
 
 	test("adds them when the filters hide the rest, but not for a search, which shows them anyway", () => {
 		load([lounge, make("next", { type: "sos", start: at("13:00") })]);
 		store.toggleType("sos");
-		expect(store.listAddsFinished.value).toBe(true);
+		expect(store.emptyScreen.value?.action).toBe(
+			"Show the list with finished sessions",
+		);
 		store.setSearch("lounge");
-		expect(store.listAddsFinished.value).toBe(false);
-		expect(ids(visible())).toEqual(["lounge"]);
+		expect(store.emptyScreen.value?.action).toBe("Show the list");
+		store.applyFix(["show-list"]);
+		expect(shown()).toEqual(["list", false, ["lounge"]]);
 	});
 
 	test("changes no filter when nothing matches", () => {
 		load([{ ...lounge, languages: ["de"] }]);
-		expect(store.listAddsFinished.value).toBe(false);
-		store.showList();
+		store.applyFix(["show-list"]);
 		expect(shown()).toEqual(["list", false, []]);
+	});
+});
+
+describe("showing the main halls instead of the chosen rooms", () => {
+	const over = make("over", { minutes: 5 });
+	const next = make("next", { start: at("13:00") });
+	const upstairs = make("upstairs", {
+		room: "attic",
+		day: 2,
+		start: at("13:00", "2026-12-28"),
+	});
+	const press = (sessions: Session[], layout: "desktop" | "phone") => {
+		load([...sessions, upstairs]);
+		store.layout.value = layout;
+		store.setView("plan");
+		store.toggleFacetValue("room", "attic");
+		expect(store.timeline.value.height).toBe(0);
+		const count = updates(
+			() => store.filters.value,
+			() => store.applyFix(["main-halls"]),
+		);
+		expect(count).toBe(1);
+		expect(store.planRooms.value).toEqual(MAIN_HALLS);
+		return [store.filters.value.showFinished, store.shownCount.value];
+	};
+
+	test("includes finished sessions once the day is over", () => {
+		expect(press([over], "phone")).toEqual([true, 1]);
+	});
+
+	test("changes nothing about finished ones while another session is to come", () => {
+		expect(press([over, next], "phone")).toEqual([false, 1]);
+	});
+
+	test("leaves finished ones off when none of them is in the main halls", () => {
+		const cellar = make("cellar", { minutes: 5, room: "cellar" });
+		expect(press([cellar], "phone")).toEqual([false, 0]);
+	});
+
+	test("changes nothing about finished ones in the grid, which shows them", () => {
+		expect(press([over], "desktop")[0]).toBe(false);
+		expect(ids(store.gridMatches.value)).toEqual(["over"]);
 	});
 });
 
@@ -1021,7 +1124,7 @@ describe("showing all sessions of a day", () => {
 	const press = (hide: () => void) => {
 		hide();
 		expect(ids(visible())).toEqual([]);
-		store.showEverything();
+		store.applyFix(["show-all"]);
 		return [store.filters.value.showFinished, ids(visible())];
 	};
 
@@ -1050,6 +1153,220 @@ describe("showing all sessions of a day", () => {
 		store.setView("plan");
 		expect(press(hideAll.filters)).toEqual([false, []]);
 		expect(ids(store.gridMatches.value)).toEqual(["over"]);
+	});
+});
+
+describe("the button of an empty screen", () => {
+	const over = { minutes: 5 };
+	const next = { start: at("13:00") };
+	const onDay2 = { day: 2, start: at("13:00", "2026-12-28") };
+	const screen = () => {
+		const { text, action } = store.emptyScreen.value ?? {};
+		return [text, action];
+	};
+	const press = () => store.applyFix(store.emptyScreen.value?.fix ?? []);
+	const onScreen = () => {
+		if (!store.showsGrid.value) return store.shownCount.value;
+		return store.gridMatches.value.filter((s) =>
+			store.planRooms.value.includes(s.room),
+		).length;
+	};
+
+	test("goes to another day with all sessions when the filters hide them", () => {
+		load([make("next", next)]);
+		store.selectDay(2);
+		store.toggleType("official");
+		expect(screen()).toEqual([
+			"The schedule has no sessions on Day 2.",
+			"Go to Day 1 with all sessions",
+		]);
+		press();
+		expect(store.day.value).toBe(1);
+		expect(store.filters.value.types).toEqual(ALL_TYPES);
+		expect(onScreen()).toBe(1);
+	});
+
+	test("goes to another day with its finished sessions", () => {
+		load([make("over", over)]);
+		store.selectDay(2);
+		expect(screen()[1]).toBe("Go to Day 1 with finished sessions");
+		press();
+		expect(store.filters.value).toEqual({
+			...DEFAULT_FILTERS,
+			showFinished: true,
+		});
+		expect(onScreen()).toBe(1);
+	});
+
+	test("shows hidden matches outside the main halls in the list", () => {
+		load([
+			make("owl", { ...next, room: "attic", languages: ["de"] }),
+			make("hall", next),
+		]);
+		store.setView("plan");
+		store.setSearch("owl");
+		expect(screen()).toEqual([
+			"1 match is hidden by your filters.",
+			"Show them in the list",
+		]);
+		press();
+		expect(store.view.value).toBe("list");
+		expect(store.searchText.value).toBe("owl");
+		expect(store.languagesChosen.value).toBe(true);
+		expect(ids(visible())).toEqual(["owl"]);
+	});
+
+	test("searches every field and shows the hidden matches", () => {
+		load([
+			make("german", { ...next, speakers: ["Owl"], languages: ["de"] }),
+			make("next", next),
+		]);
+		setFields({ search: ["title"] });
+		store.setSearch("owl");
+		expect(screen()).toEqual([
+			"Nothing in the fields you search, but 1 session matches in another field.",
+			"Search every field and show them",
+		]);
+		press();
+		expect(store.activeFields.value.search).toContain("speakers");
+		expect(ids(visible())).toEqual(["german"]);
+	});
+
+	test("shows the list with all sessions when the main halls have none", () => {
+		load([make("next", { ...next, room: "attic" })]);
+		store.setView("plan");
+		store.toggleType("official");
+		expect(screen()).toEqual([
+			"The main halls have no sessions on Day 1.",
+			"Show the list with all sessions",
+		]);
+		press();
+		expect(store.view.value).toBe("list");
+		expect(ids(visible())).toEqual(["next"]);
+	});
+
+	test("leaves the main halls out when they have no session either", () => {
+		load([
+			make("upstairs", { ...next, room: "attic" }),
+			make("later", { ...onDay2, room: "cellar" }),
+		]);
+		store.setView("plan");
+		store.toggleFacetValue("room", "cellar");
+		expect(screen()).toEqual([
+			"None of the rooms you chose has a session on Day 1.",
+			"Show the list with all sessions",
+		]);
+		press();
+		expect(store.view.value).toBe("list");
+		expect(ids(visible())).toEqual(["upstairs"]);
+	});
+
+	test("shows finished sessions when only those match", () => {
+		load([make("over", over), make("next", { ...next, type: "sos" })]);
+		store.toggleType("sos");
+		expect(screen()).toEqual([
+			"Every session that matches has finished.",
+			"Show finished sessions",
+		]);
+		press();
+		expect(ids(visible())).toEqual(["over"]);
+		expect(store.filters.value.types.sos).toBe(false);
+	});
+
+	test("shows finished sessions beside the others when asked to", () => {
+		load([make("over", over), make("next", next)]);
+		store.applyFix(["show-finished"]);
+		expect(ids(visible())).toEqual(["over", "next"]);
+	});
+
+	test("leaves everything else as it is", () => {
+		load([make("next", next)]);
+		store.setSearch("zeppelin");
+		store.expandNow();
+		store.toggleFieldsPanel();
+		const chosen = store.fields.value;
+		press();
+		expect(ids(visible())).toEqual(["next"]);
+		expect(store.nowExpanded.value).toBe(true);
+		expect(store.fieldsPanelOpen.value).toBe(true);
+		expect(store.fields.value).toBe(chosen);
+	});
+
+	test("leads to sessions with one press from every state", () => {
+		const attic = { room: "attic" };
+		const schedules = [
+			[make("owl", over)],
+			[make("owl", next)],
+			[make("a", { ...over, ...attic, speakers: ["Owl"] })],
+			[make("a", { ...next, ...attic, type: "sos", speakers: ["Owl"] })],
+			[make("a", over), make("owl", { ...next, ...attic, type: "sos" })],
+			[make("owl", { ...over, ...attic }), make("b", { ...onDay2, ...attic })],
+			[make("a", onDay2)],
+		];
+		const screens = [
+			["desktop", "list"],
+			["desktop", "table"],
+			["desktop", "plan"],
+			["phone", "list"],
+			["phone", "table"],
+			["phone", "plan"],
+		] as const;
+		let empty = 0;
+		setFields({ search: ["title"] });
+		for (const sessions of schedules) {
+			load(sessions);
+			for (const [layout, view] of screens) {
+				for (const day of [1, 2]) {
+					for (const text of ["", "owl", "zeppelin"]) {
+						for (const saved of [null, [], [sessions[0]?.id as string]]) {
+							for (const room of [[], ["attic"], ["cellar"]]) {
+								for (const official of [true, false]) {
+									batch(() => {
+										setFields({ search: ["title"] });
+										store.layout.value = layout;
+										store.view.value = view;
+										store.day.value = day;
+										store.searchText.value = text;
+										store.savedOnly.value = saved !== null;
+										store.saved.value = new Set(saved);
+										store.filters.value = {
+											...DEFAULT_FILTERS,
+											types: { ...ALL_TYPES, official },
+											facets: { room },
+										};
+									});
+									expect(store.emptyScreen.value === null).toBe(onScreen() > 0);
+									if (onScreen() > 0) continue;
+									empty++;
+									press();
+									expect(onScreen()).toBeGreaterThan(0);
+									expect(store.emptyScreen.value).toBeNull();
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		expect(empty).toBeGreaterThan(1000);
+	});
+
+	test.each([
+		["an empty schedule", () => load([])],
+		[
+			"no schedule",
+			() => {
+				store.schedule.value = null;
+			},
+		],
+	])("has nothing to lead to with %s", (_, start) => {
+		start();
+		expect(screen()).toEqual([
+			"Your filters hide every session.",
+			"Show all sessions",
+		]);
+		press();
+		expect(onScreen()).toBe(0);
 	});
 });
 

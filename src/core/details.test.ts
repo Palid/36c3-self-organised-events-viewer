@@ -5,10 +5,12 @@ import {
 	hubLabel,
 	languagesLabel,
 	nextRows,
+	otherDayRange,
 	overlapRows,
 	roomLabel,
 	saveLabel,
 	saveWord,
+	startLabel,
 	stateLabel,
 	timeRange,
 	titleIsLong,
@@ -76,6 +78,14 @@ describe("the headline", () => {
 			from: "Day 1, Mon 00:15",
 			to: "00:45",
 		});
+	});
+
+	it("tells the start only as a time on its own day", () => {
+		const long = make("a", { minutes: 30 * 60 });
+		expect(startLabel(long, 1)).toBe("12:10");
+		expect(startLabel(long, 2)).toBe("Sun 12:10");
+		expect(otherDayRange(long, 1)).toBe("");
+		expect(otherDayRange(long, 2)).toBe("Day 1, Sun 12:10 to Mon 18:10");
 	});
 
 	it("says where the session stands", () => {

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { TYPE_CLASS } from "../../core/colours";
-import { roomLabel } from "../../core/details";
+import { otherDayRange, roomLabel } from "../../core/details";
 import { TYPE_LABEL } from "../../core/fields";
 import { groupJump } from "../../core/jump";
 import { statusOf, whenLabel } from "../../core/time";
 import type { Session } from "../../core/types";
 import {
+	day,
 	expandNow,
 	listGroups,
 	now,
@@ -20,6 +21,7 @@ import { StarButton } from "../shared/star-button";
 
 function Row({ session, time }: { session: Session; time: Date }) {
 	const status = statusOf(session, time);
+	const range = otherDayRange(session, day.value);
 	return (
 		<article class={`phone-list__row hoverable ${TYPE_CLASS[session.type]}`}>
 			<Citizen
@@ -39,6 +41,7 @@ function Row({ session, time }: { session: Session; time: Date }) {
 						{session.title}
 					</button>
 				</h3>
+				{range !== "" && <div class="phone-list__note">{range}</div>}
 				<div class="phone-list__room">{roomLabel(session)}</div>
 				<div class="phone-list__meta">
 					{status === "live" && <ProgressPie session={session} />}

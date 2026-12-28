@@ -1,10 +1,11 @@
 import { colourClass } from "../../core/colours";
-import { roomLabel } from "../../core/details";
+import { roomLabel, startLabel } from "../../core/details";
 import { rowJumps } from "../../core/jump";
 import { BY_TIME } from "../../core/query";
-import { formatTime, whenLabel } from "../../core/time";
+import { whenLabel } from "../../core/time";
 import type { Session } from "../../core/types";
 import {
+	day,
 	now,
 	openSession,
 	planCardGroups,
@@ -29,7 +30,9 @@ function Card({
 			data-j={jump}
 		>
 			<div class="phone-plan__time">
-				<strong class="phone-plan__start">{formatTime(session.start)}</strong>
+				<strong class="phone-plan__start">
+					{startLabel(session, day.value)}
+				</strong>
 				<span class="phone-plan__when">{whenLabel(session, time)}</span>
 				{session.recorded === false && (
 					<span
