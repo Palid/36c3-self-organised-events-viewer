@@ -25,7 +25,6 @@ const nothingVisible: EmptyInput = {
 	phase: "running",
 	text: "",
 	savedOnly: false,
-	showFinished: false,
 	visible: 0,
 	hiddenByFilters: 0,
 	foundElsewhere: 0,
@@ -215,16 +214,45 @@ describe("emptyState", () => {
 	});
 
 	it("offers finished sessions once the day is over", () => {
-		expect(empty({ phase: "over" })).toEqual({
+		expect(empty({ phase: "over", listAddsFinished: true })).toEqual({
 			head: "Day 2 is over",
 			text: "All of its sessions have finished.",
 			action: "Show finished sessions",
 			fix: "show-finished",
 		});
-		expect(empty({ phase: "over", showFinished: true })).toEqual(
+		expect(empty({ phase: "ahead" })).toEqual(hidesEverything);
+	});
+
+	it("says at once when the filters also hide every finished session", () => {
+		expect(empty({ phase: "over" })).toEqual(hidesEverything);
+		expect(empty({ phase: "over", cardGroups: 0, gridHeight: 100 })).toEqual(
 			hidesEverything,
 		);
-		expect(empty({ phase: "ahead" })).toEqual(hidesEverything);
+	});
+
+	it("shows a session after every 'Show finished sessions' in a list", () => {
+		const phases = ["empty", "ahead", "running", "over"] as const;
+		const cases = phases.flatMap((phase) =>
+			[true, false].flatMap((listAddsFinished) =>
+				[
+					{},
+					{ text: "owl" },
+					{ savedOnly: true },
+					{ hiddenByFilters: 1 },
+					{ foundElsewhere: 1 },
+					{ roomsChosen: true },
+					{ otherDay: null },
+				].map((over) => ({ phase, listAddsFinished, ...over })),
+			),
+		);
+		const offered = cases.filter(
+			(input) => empty(input)?.action === "Show finished sessions",
+		);
+		expect(offered).not.toBeEmpty();
+		for (const input of offered) {
+			const visible = input.listAddsFinished ? 1 : 0;
+			expect(empty({ ...input, listAddsFinished: false, visible })).toBeNull();
+		}
 	});
 
 	it("offers finished sessions when no other session passes the filters", () => {
@@ -239,7 +267,6 @@ describe("emptyState", () => {
 			expected,
 		);
 		expect(empty({ ...finished, phase: "over" })?.head).toBe("Day 2 is over");
-		expect(empty({ showFinished: true })).toEqual(hidesEverything);
 	});
 
 	it("does not deny a finished match of a search", () => {

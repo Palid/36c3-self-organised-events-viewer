@@ -84,7 +84,6 @@ const currentEmptyState = () =>
 		phase: dayPhase(daySessions.value, now.value),
 		text: searchText.value,
 		savedOnly: savedOnly.value,
-		showFinished: activeFilters.value.showFinished,
 		visible: matches().length,
 		hiddenByFilters: query.value.hiddenByFilters,
 		foundElsewhere: query.value.foundElsewhere,

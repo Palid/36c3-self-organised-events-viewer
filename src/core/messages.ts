@@ -23,7 +23,6 @@ export interface EmptyInput {
 	phase: "empty" | "ahead" | "running" | "over";
 	text: string;
 	savedOnly: boolean;
-	showFinished: boolean;
 	visible: number;
 	hiddenByFilters: number;
 	foundElsewhere: number;
@@ -113,20 +112,19 @@ export const emptyState = (input: EmptyInput): EmptyState | null => {
 			"Show all sessions",
 			"show-all",
 		);
-	// The grid shows finished sessions without being asked.
-	if (!grid && input.phase === "over" && !input.showFinished)
-		return {
-			head: `Day ${day} is over`,
-			text: "All of its sessions have finished.",
-			action: "Show finished sessions",
-			fix: "show-finished",
-		};
 	if (input.listAddsFinished)
-		return nothing(
-			"Every session that matches has finished.",
-			"Show finished sessions",
-			"show-finished",
-		);
+		return input.phase === "over"
+			? {
+					head: `Day ${day} is over`,
+					text: "All of its sessions have finished.",
+					action: "Show finished sessions",
+					fix: "show-finished",
+				}
+			: nothing(
+					"Every session that matches has finished.",
+					"Show finished sessions",
+					"show-finished",
+				);
 	return nothing(
 		"Your filters hide every session.",
 		"Show all sessions",

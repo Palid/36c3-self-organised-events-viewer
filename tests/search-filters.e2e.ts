@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import sample from "../src/fixtures/sample-payload.json" with { type: "json" };
 import {
+	DEBUG_URL,
 	expect,
 	fixClock,
 	mockSessions,
@@ -250,6 +251,36 @@ async function searchOnly(page: Page, label: string) {
 
 test.beforeEach(async ({ page }) => {
 	await fixClock(page, NOON);
+});
+
+test("offers finished sessions only when one passes the filters", async ({
+	page,
+	viewport,
+}) => {
+	const phone = (viewport?.width ?? 0) < 1080;
+	const type = (phone ? sheet(page) : sidebar(page)).getByRole("group", {
+		name: "Type",
+	});
+	const setTypes = async (names: string[], on: boolean) => {
+		if (phone) await button(page, "Filters").click();
+		for (const name of names) await option(type, name).setChecked(on);
+		if (!phone) return;
+		await page.keyboard.press("Escape");
+		await expect(sheet(page)).toBeHidden();
+	};
+	const finished = button(page.getByRole("main"), "Show finished sessions");
+	await page.goto(`${DEBUG_URL}/?debug=day-over`);
+	await expect(emptyHeading(page)).toHaveText("Day 1 is over");
+
+	await setTypes(["Official", "Assembly", "Self-organized", "Other"], false);
+	await expect(emptyHeading(page)).toHaveText("Nothing here");
+	await message(page, "Your filters hide every session.");
+	await expect(finished).toHaveCount(0);
+
+	await setTypes(["Other"], true);
+	await expect(emptyHeading(page)).toHaveText("Day 1 is over");
+	await finished.click();
+	await expect(titles(page)).toHaveText(["Miniatur Wunderland"]);
 });
 
 test.describe("desktop", () => {
