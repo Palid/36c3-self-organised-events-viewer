@@ -13,12 +13,14 @@ import {
 	listGroups,
 	now,
 	openSession,
+	savedOnly,
 	savedOverlaps,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon, ChevronIcon } from "../shared/icons";
 import { OverlapLine } from "../shared/overlap-warning";
 import { ProgressPie } from "../shared/progress-pie";
+import { SavedView } from "../shared/saved-view";
 import { StarButton } from "../shared/star-button";
 
 interface RowProps {
@@ -109,6 +111,7 @@ function showMore({ currentTarget }: TargetedMouseEvent<HTMLButtonElement>) {
 export function ListView() {
 	const time = now.value;
 	const selectedId = current.value?.id;
+	if (savedOnly.value) return <SavedView />;
 	return (
 		<>
 			{listGroups.value.map((group) => (
