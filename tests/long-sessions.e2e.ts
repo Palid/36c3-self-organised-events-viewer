@@ -235,7 +235,46 @@ test("the button of a row that names its day is no higher than the row", async (
 		if (!row || !button) throw new Error("not on screen");
 		// The browser rounds the height of a row to whole pixels.
 		expect(Math.abs(button.height - row.height)).toBeLessThan(1);
+
+		const start = await entry(page, night)
+			.locator(".is-date")
+			.evaluate((cell) => {
+				const text = document.createRange();
+				text.selectNodeContents(
+					cell.querySelector(".table-view__day-and-time") ?? cell,
+				);
+				const tops = [...text.getClientRects()].map(({ top }) => top);
+				return {
+					lines: new Set(tops).size,
+					right: text.getBoundingClientRect().right,
+					cellRight: cell.getBoundingClientRect().right,
+					nextLeft: cell.nextElementSibling?.getBoundingClientRect().left,
+				};
+			});
+		expect(start.lines).toBe(2);
+		expect(start.right).toBeLessThanOrEqual(start.cellRight);
+		expect(start.right).toBeLessThanOrEqual(Number(start.nextLeft));
 	}
+});
+
+test("without the Date column a long session has the row of any other", async ({
+	page,
+}) => {
+	test.skip(isPhone(page), "the phone has no table");
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			"sessions-settings",
+			JSON.stringify({ version: 1, fields: { show: ["title", "room"] } }),
+		),
+	);
+	await openMonday(page, "10:30", "&view=table");
+	await expect(entry(page, night)).toContainText(night.title);
+	await expect(entry(page, night)).not.toContainText("11:00");
+	await expect(entry(page, night).locator(".is-date")).toHaveCount(0);
+	const usual = await opener(page, monday).boundingBox();
+	const button = await opener(page, night).boundingBox();
+	expect(button?.height).toBeGreaterThan(0);
+	expect(button?.height).toBe(usual?.height);
 });
 
 test("the other views name the day a long session started", async ({

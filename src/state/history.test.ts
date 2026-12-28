@@ -171,10 +171,12 @@ test("the address stays as it is when the next day begins while the session is o
 test("a day that the visitor chose stays in the address of a session still running", () => {
 	const page = visit("", "28T12:05");
 	store.openSession("night");
-	store.selectDay(3);
-	expect(page.address()).toEqual({ day: "3", s: "night" });
 	store.selectDay(1);
 	expect(page.address()).toEqual({ day: "1", s: "night" });
+	store.selectDay(2);
+	expect(page.address()).toEqual({ s: "night" });
+	store.selectDay(3);
+	expect(page.address()).toEqual({ day: "3", s: "night" });
 	store.now.value = at("28T17:00");
 	store.selectDay(2);
 	expect(page.address()).toEqual({ day: "2", s: "night" });
