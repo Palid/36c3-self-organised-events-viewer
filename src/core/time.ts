@@ -23,6 +23,8 @@ const DAY_CHANGE_MS = 6 * 3_600_000;
 
 export const formatTime = (date: Date): string => clock.format(date);
 
+export const formatWeekday = (date: Date): string => weekday.format(date);
+
 export const formatIsoDate = (date: Date): string => isoDate.format(date);
 
 // The offset has the sign of getTimezoneOffset: minutes, negative east of UTC.

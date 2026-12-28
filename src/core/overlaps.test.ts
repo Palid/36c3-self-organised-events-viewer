@@ -519,3 +519,24 @@ describe("the short words about an overlap", () => {
 		expect(undoLabel(5)).toBe("Undo, save 5 again");
 	});
 });
+
+describe("the hour labels of a long axis", () => {
+	const spanning = (hours: number) => labels(hours).length;
+	const labels = (hours: number) =>
+		overlapAxis([
+			{
+				id: "long",
+				start: new Date("2026-12-27T12:00:00+01:00"),
+				minutes: hours * 60,
+			} as Session,
+		]).ticks.map((tick) => tick.label);
+
+	it("name the day when the ticks are days apart", () => {
+		expect(labels(80)).toEqual(["Mon", "Tue", "Wed"]);
+	});
+
+	it.each([3, 6, 8, 30, 80, 400])("stay few over %i hours", (hours) => {
+		expect(spanning(hours)).toBeGreaterThan(1);
+		expect(spanning(hours)).toBeLessThanOrEqual(7);
+	});
+});

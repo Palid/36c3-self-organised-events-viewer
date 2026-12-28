@@ -1,5 +1,5 @@
 import { overlapsWith } from "./query";
-import { endOf, formatSpan, formatTime } from "./time";
+import { endOf, formatSpan, formatTime, formatWeekday } from "./time";
 import type { Session } from "./types";
 
 const ascending = (a: number, b: number) => a - b;
@@ -168,15 +168,28 @@ export interface Axis {
 	bar: (s: Session) => Part;
 }
 
+const MOST_TICKS = 6;
+
+const tickStep = (span: number): number => {
+	const hour = 60 * MINUTE;
+	if (span <= 2 * hour) return 30 * MINUTE;
+	const step = [1, 2, 3, 6, 12]
+		.map((hours) => hours * hour)
+		.find((step) => span / step <= MOST_TICKS);
+	return step ?? Math.ceil(span / (MOST_TICKS * 24 * hour)) * 24 * hour;
+};
+
 export const overlapAxis = (sessions: Session[]): Axis => {
 	const half = 30 * MINUTE;
 	const low = Math.floor(Math.min(...sessions.map(from)) / half) * half;
 	const high = Math.ceil(Math.max(...sessions.map(to)) / half) * half;
-	const step = high - low > 120 * MINUTE ? 60 * MINUTE : half;
+	const step = tickStep(high - low);
 	const at = (time: number) => ((time - low) / (high - low)) * 100;
 	const ticks: Axis["ticks"] = [];
 	for (let t = Math.ceil(low / step) * step; t < high; t += step) {
-		ticks.push({ label: formatTime(new Date(t)), at: at(t) });
+		// Days apart, the time of day says nothing about where a label is.
+		const name = step < 24 * 60 * MINUTE ? formatTime : formatWeekday;
+		ticks.push({ label: name(new Date(t)), at: at(t) });
 	}
 	return {
 		ticks,
