@@ -24,6 +24,7 @@ const writable = {
 	filters: store.filters,
 	languagesChosen: store.languagesChosen,
 	saved: store.saved,
+	detailsUndo: store.detailsUndo,
 	day: store.day,
 	searchText: store.searchText,
 	selectedId: store.selectedId,
@@ -111,6 +112,7 @@ test("starts in the List view of Day 1 without data", () => {
 		filters: DEFAULT_FILTERS,
 		languagesChosen: false,
 		saved: new Set(),
+		detailsUndo: [],
 		day: 1,
 		searchText: "",
 		selectedId: null,
@@ -1493,6 +1495,85 @@ describe("overlaps with saved sessions", () => {
 		store.toggleSaved("second");
 		store.toggleSaved("touching");
 		expect(store.newClash.value).toBeNull();
+	});
+});
+
+describe("overlaps in the details", () => {
+	const rows = () => ids(store.detailsOverlaps.value);
+	const savedIds = () => sorted([...store.saved.value]);
+
+	beforeEach(() => {
+		load([
+			make("open", { start: at("12:00"), minutes: 60 }),
+			make("early", { start: at("11:45") }),
+			make("late", { start: at("12:30") }),
+			make("apart", { start: at("14:00") }),
+		]);
+		for (const id of ["open", "late", "early", "apart"]) store.toggleSaved(id);
+		store.openSession("open");
+	});
+
+	test("are the saved sessions at the same time, in order of start", () => {
+		expect(rows()).toEqual(["early", "late"]);
+		store.toggleSaved("open");
+		expect(rows()).toEqual(["early", "late"]);
+		store.closeSession();
+		store.layout.value = "phone";
+		expect(rows()).toEqual([]);
+	});
+
+	test("keep a session that was unsaved there until it is saved again", () => {
+		store.toggleSavedInDetails("early");
+		expect(savedIds()).toEqual(["apart", "late", "open"]);
+		expect(rows()).toEqual(["early", "late"]);
+		store.toggleSavedInDetails("early");
+		expect(savedIds()).toEqual(["apart", "early", "late", "open"]);
+		store.toggleSaved("early");
+		expect(rows()).toEqual(["late"]);
+	});
+
+	test("do not keep a session that another star removes", () => {
+		store.toggleSaved("early");
+		expect(rows()).toEqual(["late"]);
+		store.toggleSavedInDetails("late");
+		store.toggleSaved("late");
+		store.toggleSaved("late");
+		expect(rows()).toEqual([]);
+	});
+
+	test.each([
+		["another session is opened", () => store.openSession("apart")],
+		[
+			"the details are closed",
+			() => {
+				store.setView("table");
+				store.closeSession();
+			},
+		],
+	])("forget what they kept when %s", (_, leave) => {
+		store.unsaveInDetails(["early", "late"]);
+		leave();
+		expect(store.detailsUndo.value).toEqual([]);
+		store.openSession("open");
+		expect(rows()).toEqual([]);
+	});
+
+	test("save exactly the unsaved sessions again on undo", () => {
+		store.toggleSaved("late");
+		store.unsaveInDetails(["early"]);
+		expect(savedIds()).toEqual(["apart", "open"]);
+		expect(rows()).toEqual(["early"]);
+		store.undoInDetails();
+		expect(savedIds()).toEqual(["apart", "early", "open"]);
+		expect(store.detailsUndo.value).toEqual([]);
+	});
+
+	test("offer the undo for all of them until all are saved again", () => {
+		store.unsaveInDetails(["early", "late"]);
+		store.toggleSavedInDetails("early");
+		expect(store.detailsUndo.value).toEqual(["early", "late"]);
+		store.toggleSavedInDetails("late");
+		expect(store.detailsUndo.value).toEqual([]);
 	});
 });
 

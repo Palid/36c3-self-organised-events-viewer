@@ -1,5 +1,4 @@
-.clash-notice svg,
-.details-body__heading svg {
+.clash-notice svg {
 	width: 1.1em;
 	height: 1.1em;
 	margin-right: 0.3em;
@@ -58,10 +57,209 @@
 	);
 }
 
+/* A near-black area in both themes, on whatever colour surrounds it. */
+.overlap-block {
+	color-scheme: dark;
+	--bg: var(--near-black);
+	--ink: #eef5e9;
+	--muted: #a9b8a2;
+	--line: #2f4726;
+	--hover: #1a2e14;
+	--focus: #fab93e;
+	background: var(--near-black);
+	color: var(--ink);
+}
+
+.overlap-bar {
+	position: relative;
+	padding: var(--bar-space, 6px) 0;
+}
+
+.overlap-bar__tick {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-left: 1px solid var(--line);
+}
+
+.overlap-bar__row {
+	position: relative;
+	height: var(--bar-height, 22px);
+}
+
+.overlap-bar__bar {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	background: var(--c);
+}
+
+.overlap-bar__bar.is-pale {
+	background: var(--pale);
+}
+
+.overlap-bar .overlap-stripes {
+	top: 0;
+	bottom: 0;
+}
+
+.overlap-details {
+	margin: 22px -32px 0;
+	padding: 18px 32px 12px;
+}
+
+.overlap-details.is-short {
+	--bar-space: 5px;
+	--bar-height: 18px;
+	padding-bottom: 20px;
+}
+
+.overlap-details__heading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0 0 14px;
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.overlap-details__heading svg {
+	flex: none;
+	width: 26px;
+	height: 26px;
+}
+
+.overlap-details__own {
+	margin-bottom: 4px;
+	font-weight: 700;
+}
+
+.overlap-details__hours {
+	position: relative;
+	height: 1.25rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+
+.overlap-details__hours span {
+	position: absolute;
+	padding-left: 4px;
+	white-space: nowrap;
+}
+
+.overlap-details__row {
+	margin-top: 12px;
+	padding: 12px 0 10px;
+	border-top: 1px solid var(--line);
+}
+
+.overlap-details__line {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+	column-gap: 16px;
+}
+
+.overlap-details__title {
+	font-weight: 700;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.overlap-details__swap {
+	height: var(--control);
+	margin: -11px 0;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	white-space: nowrap;
+}
+
+.overlap-details__row .overlap-bar {
+	margin-top: 8px;
+}
+
+.overlap-details__sentence {
+	margin: 6px 0 0;
+	line-height: 1.35;
+}
+
+.overlap-details__recording {
+	color: var(--muted);
+}
+
+.overlap-details.is-short .overlap-details__rows {
+	margin-top: 8px;
+}
+
+.overlap-details.is-short .overlap-details__row {
+	--bar-space: 4px;
+	--bar-height: 12px;
+	margin-top: 0;
+	padding: 9px 0 7px;
+}
+
+.overlap-details.is-short .overlap-details__title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.overlap-details__short {
+	color: var(--muted);
+	font-size: 0.9375rem;
+	line-height: 1.35;
+}
+
+.overlap-details__short strong {
+	color: var(--ink);
+}
+
+.overlap-details.is-short .overlap-details__row .overlap-bar {
+	margin-top: 3px;
+}
+
+.overlap-details__row.is-unsaved .overlap-details__title {
+	text-decoration: line-through;
+	opacity: 0.55;
+}
+
+.overlap-details__row.is-unsaved .overlap-details__rest {
+	opacity: 0.55;
+}
+
+.overlap-details__keep {
+	width: 100%;
+	min-height: 50px;
+	margin-top: 10px;
+	border: 2px solid var(--ink);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	text-align: center;
+}
+
+.details-body.is-screen .overlap-details {
+	margin-inline: -20px;
+	padding-inline: 20px;
+}
+
+@media (max-width: 1340px) {
+	.details-body.is-pane .overlap-details {
+		margin-inline: -24px;
+		padding-inline: 24px;
+	}
+}
+
 /* The fills are gone, and near-black stripes would be lost on a dark page. */
 @media (forced-colors: active) {
 	.overlap-stripes,
 	:root .plan-block .overlap-stripes {
 		--stripe: CanvasText;
+	}
+
+	.overlap-bar__bar {
+		outline: 1px solid CanvasText;
+		outline-offset: -1px;
 	}
 }

@@ -32,6 +32,7 @@ import {
 	groupForList,
 	groupForTable,
 	nextSort,
+	overlapsWith,
 	passesFilters,
 	type QueryResult,
 	runQuery,
@@ -77,6 +78,9 @@ export const startLanguages: Signal<Filters["languages"]> = signal(
 export const filters: Signal<Filters> = signal(DEFAULT_FILTERS);
 export const languagesChosen: Signal<boolean> = signal(false);
 export const saved: Signal<ReadonlySet<string>> = signal(new Set());
+// Unsaved from the overlaps in the details, where their rows stay until the details show something else.
+const unsavedInDetails: Signal<ReadonlySet<string>> = signal(new Set());
+export const detailsUndo: Signal<readonly string[]> = signal([]);
 
 export const day: Signal<number> = signal(1);
 export const searchText: Signal<string> = signal("");
@@ -339,6 +343,16 @@ export const savedOverlaps: ReadonlySignal<ReadonlyMap<string, Overlap>> =
 					.filter(([, overlap]) => overlap.others.length),
 			),
 	);
+export const detailsOverlaps: ReadonlySignal<Session[]> = computed(() => {
+	const session = current.value;
+	if (!session) return [];
+	return overlapsWith(
+		session,
+		sessions.value.filter(
+			(s) => saved.value.has(s.id) || unsavedInDetails.value.has(s.id),
+		),
+	);
+});
 export const savedClashes: ReadonlySignal<ReadonlyMap<string, number>> =
 	computed(() => countOverlaps(savedSessions.value, savedSessions.value));
 // The desktop grid also shows the sessions that do not match, as outlines.
@@ -365,8 +379,24 @@ export const countIsNews: ReadonlySignal<boolean> = computed(
 countIsNews.subscribe((isNews) => {
 	if (isNews) shownBeforeSave.value = null;
 });
-saved.subscribe(() => {
+saved.subscribe((ids) => {
 	newClash.value = null;
+	// A session that is saved again stops being a kept row, so that a star elsewhere cannot bring the row back.
+	const kept = [...unsavedInDetails.peek()].filter((id) => !ids.has(id));
+	if (kept.length < unsavedInDetails.peek().size) {
+		unsavedInDetails.value = new Set(kept);
+	}
+	const undo = detailsUndo.peek();
+	if (undo.length && undo.every((id) => ids.has(id))) detailsUndo.value = [];
+});
+const currentId: ReadonlySignal<string | undefined> = computed(
+	() => current.value?.id,
+);
+currentId.subscribe(() => {
+	batch(() => {
+		unsavedInDetails.value = new Set();
+		detailsUndo.value = [];
+	});
 });
 listChoices.subscribe(() => {
 	newClash.value = null;
@@ -420,6 +450,27 @@ export function toggleSaved(id: string): void {
 	saved.value = next;
 	const count = savedClashes.value.get(id);
 	if (count) newClash.value = { id, count };
+}
+
+export function toggleSavedInDetails(id: string): void {
+	if (saved.value.has(id)) {
+		unsavedInDetails.value = new Set([...unsavedInDetails.value, id]);
+	}
+	toggleSaved(id);
+}
+
+export function unsaveInDetails(ids: string[]): void {
+	batch(() => {
+		detailsUndo.value = ids;
+		unsavedInDetails.value = new Set([...unsavedInDetails.value, ...ids]);
+		shownBeforeSave.value = shownCount.value;
+		saved.value = new Set([...saved.value].filter((id) => !ids.includes(id)));
+	});
+}
+
+export function undoInDetails(): void {
+	shownBeforeSave.value = shownCount.value;
+	saved.value = new Set([...saved.value, ...detailsUndo.value]);
 }
 
 export function toggleSavedOnly(): void {
