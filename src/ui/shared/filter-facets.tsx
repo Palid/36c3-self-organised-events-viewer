@@ -11,6 +11,7 @@ import {
 	fieldContext,
 	filters,
 	openFacet,
+	savedSessions,
 	setFacetSearch,
 	toggleFacet,
 	toggleFacetValue,
@@ -46,6 +47,7 @@ function FacetOptions({
 		key,
 		fieldContext.value,
 		chosen,
+		savedSessions.value,
 	);
 	const long = options.length > LONG_LIST;
 	const typed = facetSearch.value[key] ?? "";

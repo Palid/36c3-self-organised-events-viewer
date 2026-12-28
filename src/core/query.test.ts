@@ -559,3 +559,47 @@ describe("details", () => {
 		expect(finds("station")).toBe(false);
 	});
 });
+
+describe("the Overlap filter", () => {
+	const kept = make("kept", { start: at("12:00") });
+	const clashing = make("clashing", { start: at("12:15") });
+	const free = make("free", { start: at("14:00") });
+	const list = [kept, clashing, free];
+	const chosen = (value: string) =>
+		ids(
+			runQuery({
+				sessions: list,
+				now,
+				text: "",
+				searchFields: ["title"],
+				allFields: ["title"],
+				filters: { ...NO_FILTERS, facets: { overlap: [value] } },
+				saved: [kept],
+			}).visible,
+		);
+
+	it("splits the sessions by whether they overlap a saved one", () => {
+		expect(chosen("Overlaps")).toEqual(["clashing"]);
+		expect(chosen("No overlap")).toEqual(["kept", "free"]);
+	});
+
+	it("counts both options against the saved sessions", () => {
+		expect(
+			facetOptions(list, "overlap", { tracks }, [], [kept]).map(
+				({ value, count }) => [value, count],
+			),
+		).toEqual([
+			["Overlaps", 1],
+			["No overlap", 2],
+		]);
+	});
+
+	it("sorts by overlap with the most lost first, then the other way", () => {
+		const first = nextSort(BY_TIME, "overlap");
+		expect(first).toEqual({ key: "overlap", direction: -1 });
+		expect(nextSort(first, "overlap")).toEqual({
+			key: "overlap",
+			direction: 1,
+		});
+	});
+});
