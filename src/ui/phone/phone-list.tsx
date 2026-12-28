@@ -41,7 +41,7 @@ function Row({ session, time }: { session: Session; time: Date }) {
 						{session.title}
 					</button>
 				</h3>
-				{range && <div class="phone-list__note">{range}</div>}
+				{range !== "" && <div class="phone-list__note">{range}</div>}
 				<div class="phone-list__room">{roomLabel(session)}</div>
 				<div class="phone-list__meta">
 					{status === "live" && <ProgressPie session={session} />}

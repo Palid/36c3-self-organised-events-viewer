@@ -175,6 +175,69 @@ test("a long session opens on the later day, also from its address", async ({
 	await expectOpen();
 });
 
+test("the address of a session still running leads to its start day once it has ended", async ({
+	page,
+}) => {
+	await openMonday(page, "12:05");
+	await opener(page, night).click();
+	await expect(details(page)).toContainText("Day 1, Sun 11:00 to Mon 17:00");
+	const address = () => new URL(page.url()).searchParams;
+	await expect.poll(() => address().get("s")).toBe(night.id);
+	expect(address().get("day")).toBeNull();
+
+	await page.evaluate(() =>
+		localStorage.setItem(
+			"sessions-settings",
+			JSON.stringify({
+				version: 1,
+				filters: {
+					languages: { en: true, de: true, other: true },
+					types: { official: true, assembly: true, sos: true, other: true },
+					facets: {},
+					showFinished: true,
+				},
+			}),
+		),
+	);
+	const link = new URL(page.url());
+	link.searchParams.set("now", "2026-12-28T18:00");
+	await page.goto(link.href);
+	await expect(details(page)).toContainText("11:00 to Mon 17:00");
+	await expect(details(page)).not.toContainText("Day 1,");
+	await expect(
+		page.locator(".day-buttons__day", { hasText: "Day 1" }),
+	).toHaveAttribute("aria-pressed", "true");
+	await expect(entry(page, night)).toContainText("over since Mon 17:00");
+
+	if (isPhone(page)) {
+		await details(page).getByRole("button", { name: "All sessions" }).click();
+		await expect(details(page)).toHaveCount(0);
+	} else {
+		await details(page).getByRole("heading", { level: 2 }).focus();
+		await page.keyboard.press("Escape");
+	}
+	await expect(opener(page, night)).toBeFocused();
+	await expect(opener(page, night)).toBeInViewport();
+});
+
+test("the button of a row that names its day is no higher than the row", async ({
+	page,
+}) => {
+	test.skip(isPhone(page), "the phone has no table");
+	const devtools = await page.context().newCDPSession(page);
+	await devtools.send("Page.enable");
+	for (const size of [16, 24, 32]) {
+		await devtools.send("Page.setFontSizes", { fontSizes: { standard: size } });
+		await openMonday(page, "12:05", "&view=table");
+		await expect(page.locator("html")).toHaveCSS("font-size", `${size}px`);
+		const row = await entry(page, night).boundingBox();
+		const button = await opener(page, night).boundingBox();
+		if (!row || !button) throw new Error("not on screen");
+		// The browser rounds the height of a row to whole pixels.
+		expect(Math.abs(button.height - row.height)).toBeLessThan(1);
+	}
+});
+
 test("the other views name the day a long session started", async ({
 	page,
 }) => {

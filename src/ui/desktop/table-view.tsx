@@ -50,11 +50,12 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 	const time = now.value;
 	const status = statusOf(session, time);
 	const overlaps = savedOverlaps.value.get(session.id);
-	const isOtherDay = session.day !== day.value;
-	const showsTitle = columns.some(({ key }) => key === "title");
+	const shows = (name: string) => columns.some(({ key }) => key === name);
+	const showsTitle = shows("title");
+	const namesDay = shows("date") && session.day !== day.value;
 	return (
 		<tr
-			class={`table-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}${isOtherDay ? " is-other-day" : ""}`}
+			class={`table-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}${namesDay ? " names-day" : ""}`}
 			data-j={jump}
 		>
 			{columns.map((field, index) => {
@@ -94,7 +95,11 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 						class={`is-${key}${key === "date" ? ` ${start}` : ""}`}
 						title={title}
 					>
-						{text}
+						{key === "date" && namesDay ? (
+							<span class="table-view__day-and-time">{text}</span>
+						) : (
+							text
+						)}
 						{!showsTitle && index === 0 && <OverlapMark session={session} />}
 					</td>
 				);

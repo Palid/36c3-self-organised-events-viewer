@@ -27,9 +27,14 @@
 	overflow: visible;
 }
 
-/* The start names its day too. In a narrow column it takes two lines, which fit the height of the row. */
-.is-other-day .is-date {
+/* As narrow as its longer word, so the day and the time always take two lines and every such row has the same height. */
+.names-day .is-date {
 	line-height: 1.1;
+}
+
+.table-view__day-and-time {
+	display: inline-block;
+	width: min-content;
 	white-space: normal;
 }
 
@@ -172,7 +177,7 @@
 	height: max(35px, 1.3em + 1px);
 }
 
-.is-other-day .table-view__open {
+.names-day .table-view__open {
 	height: max(35px, 2.2em + 1px);
 }
 

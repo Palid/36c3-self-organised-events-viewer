@@ -57,7 +57,7 @@ function Row({ session, status, when, selected }: RowProps) {
 						{session.title}
 					</button>
 				</h3>
-				{range && (
+				{range !== "" && (
 					<div class="list-view__line">
 						<span class="list-view__about">{range}</span>
 					</div>
