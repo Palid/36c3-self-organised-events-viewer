@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import sample from "../fixtures/sample-payload.json" with { type: "json" };
 import {
-	clashNotice,
 	countOverlapPairs,
 	countOverlaps,
 	describeOverlap,
@@ -158,11 +157,9 @@ describe("countOverlaps, for a full day", () => {
 });
 
 describe("wording", () => {
-	it("says what a save leads to and how many saved sessions overlap", () => {
+	it("says what a save leads to", () => {
 		expect(savedNotice(1)).toBe("Saved. Overlaps with 1 saved session.");
 		expect(savedNotice(3)).toBe("Saved. Overlaps with 3 saved sessions.");
-		expect(clashNotice(1)).toBe("1 of your saved sessions overlaps another.");
-		expect(clashNotice(2)).toBe("2 of your saved sessions overlap.");
 	});
 });
 

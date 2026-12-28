@@ -1,6 +1,12 @@
+import { Fragment } from "preact";
 import { useId } from "preact/hooks";
 import { blockView, planWidth } from "../../core/plan";
-import { formatTime, statusOf } from "../../core/time";
+import {
+	formatSpan,
+	formatTime,
+	minutesBetween,
+	statusOf,
+} from "../../core/time";
 import { type Block, nowOffset } from "../../core/timeline";
 import {
 	current,
@@ -8,10 +14,11 @@ import {
 	gridMatches,
 	now,
 	openSession,
+	planZones,
 	savedOverlaps,
 	timeline,
 } from "../../state/store";
-import { NoRecordingIcon } from "../shared/icons";
+import { NoRecordingIcon, OverlapIcon } from "../shared/icons";
 import { OverlapStripes } from "../shared/overlap-warning";
 import { StarButton } from "../shared/star-button";
 
@@ -65,9 +72,10 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 	);
 	return (
 		<article
-			class={look.className}
+			class={`${look.className}${look.narrowLines ? " can-wrap" : ""}`}
 			style={{
 				...look.style,
+				"--narrow-lines": look.narrowLines,
 				top: inRem(Number.parseFloat(look.style.top)),
 				height: inRem(Number.parseFloat(look.style.height)),
 			}}
@@ -122,6 +130,48 @@ function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 	);
 }
 
+// From this length on, a block of the lane has room for more than the length.
+const LONG_ZONE = 15;
+
+function OverlapLane() {
+	const { rooms, height, from, pxPerMinute } = timeline.value;
+	const columns = new Set(rooms.map(({ room }) => room));
+	return planZones.value.map((zone) => {
+		const start = minutesBetween(from, zone.start) * pxPerMinute;
+		// Sessions in rooms without a column can overlap before the grid starts or after it ends.
+		const top = Math.max(start, 0);
+		const bottom = Math.min(start + zone.minutes * pxPerMinute, height);
+		if (bottom <= top) return null;
+		const place = { top: inRem(top), height: inRem(bottom - top) };
+		const long = zone.minutes >= LONG_ZONE;
+		const elsewhere = zone.sessions.filter((s) => !columns.has(s.room)).length;
+		const end = new Date(zone.start.getTime() + zone.minutes * 60_000);
+		return (
+			<Fragment key={zone.start.getTime()}>
+				<div class="plan-grid__band" aria-hidden="true" style={place} />
+				<div class={`plan-grid__zone${long ? " is-long" : ""}`} style={place}>
+					<strong class="plan-grid__length">{formatSpan(zone.minutes)}</strong>
+					{long && (
+						<>
+							{zone.atOnce > 2 && (
+								<strong class="plan-grid__at-once">
+									up to {zone.atOnce} at once
+								</strong>
+							)}
+							<div class="plan-grid__times">
+								{formatTime(zone.start)} to {formatTime(end)}
+							</div>
+							{elsewhere > 0 && (
+								<div class="plan-grid__times">{elsewhere} in another room</div>
+							)}
+						</>
+					)}
+				</div>
+			</Fragment>
+		);
+	});
+}
+
 export function PlanGrid() {
 	const id = useId();
 	const { rooms, marks, height } = timeline.value;
@@ -130,9 +180,19 @@ export function PlanGrid() {
 	const selectedId = current.value?.id;
 	const nowTop = nowOffset(timeline.value, now.value);
 	const showsNow = nowTop >= 0 && nowTop <= height;
+	const hasLane = planZones.value.length > 0;
 	return (
-		<div class="plan-grid" style={{ minWidth: inRem(planWidth(rooms.length)) }}>
+		<div
+			class={`plan-grid${hasLane ? " has-lane" : ""}`}
+			style={{ minWidth: inRem(planWidth(rooms.length, hasLane)) }}
+		>
 			<div class="plan-grid__rooms">
+				{hasLane && (
+					<div class="plan-grid__lane-name">
+						<OverlapIcon />
+						Overlap
+					</div>
+				)}
 				{rooms.map(({ room }, index) => (
 					<div key={room} class="plan-grid__room">
 						<h2
@@ -168,6 +228,7 @@ export function PlanGrid() {
 						</span>
 					</div>
 				))}
+				<OverlapLane />
 				{showsNow && (
 					<div class="plan-grid__now" data-now style={{ top: inRem(nowTop) }}>
 						<span>{formatTime(now.value)}</span>
