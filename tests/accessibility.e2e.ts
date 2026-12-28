@@ -72,18 +72,28 @@ const sessionId = (find: (typeof sample.sessions)[number] | undefined) => {
 const idOf = (title: string) =>
 	sessionId(sample.sessions.find((session) => session.title.includes(title)));
 
-interface TextColours {
-	text: string;
+interface Contrast {
+	part: string;
 	pair: string;
 	ratio: number;
 	needed: number;
 }
 
-// axe leaves text undecided when anything overlaps or clips it, which here is most of what lies below the fold.
-const textColours = (selectors: string[]): TextColours[] => {
+interface Part {
+	name: string;
+	selector: string;
+	// Of several properties, the one that stands out most counts.
+	colour: string[];
+	pseudo?: string;
+	// The property with the colour next to the part. Without it, whatever is behind the element counts.
+	on?: string;
+}
+
+// Runs in the page and stays there, so that every check measures in the same way.
+const colourTools = () => {
 	type Colour = [number, number, number, number];
 	const parse = (value: string): Colour => {
-		const parts = /^rgba?\((.+)\)$/.exec(value)?.[1]?.match(/[\d.]+/g);
+		const parts = /rgba?\(([^)]+)\)/.exec(value)?.[1]?.match(/[\d.]+/g);
 		if (!parts) throw new Error(`Cannot read the colour ${value}`);
 		const [r = 0, g = 0, b = 0, alpha = 1] = parts.map(Number);
 		return [r, g, b, alpha];
@@ -93,6 +103,11 @@ const textColours = (selectors: string[]): TextColours[] => {
 			top[index] * top[3] + below[index] * (1 - top[3]);
 		return [mix(0), mix(1), mix(2), 1];
 	};
+	const flatten = (layers: Colour[]): Colour =>
+		layers.reduceRight<Colour>(
+			(below, layer) => over(layer, below),
+			[255, 255, 255, 1],
+		);
 	const luminance = ([r, g, b]: Colour) => {
 		const linear = (channel: number) => {
 			const share = channel / 255;
@@ -108,43 +123,290 @@ const textColours = (selectors: string[]): TextColours[] => {
 			.map((channel) => Math.round(channel).toString(16).padStart(2, "0"))
 			.join("")}`;
 
-	return selectors.map((selector) => {
-		const element = document.querySelector(selector);
-		if (!element) throw new Error(`Nothing matches ${selector}`);
-		const layers: Colour[] = [];
+	const opacityOf = (element: Element): number => {
 		let opacity = 1;
 		for (let at: Element | null = element; at; at = at.parentElement) {
-			const style = getComputedStyle(at);
-			opacity *= Number(style.opacity);
-			if (layers.at(-1)?.[3] === 1) continue;
-			if (style.backgroundImage !== "none") {
-				throw new Error(`Text on a picture: ${element.outerHTML}`);
-			}
-			layers.push(parse(style.backgroundColor));
+			opacity *= Number(getComputedStyle(at).opacity);
 		}
-		const background = layers.reduceRight<Colour>(
-			(below, layer) => over(layer, below),
-			[255, 255, 255, 1],
-		);
+		return opacity;
+	};
+	const borderAt = (element: Element, x: number, y: number): Colour[] => {
 		const style = getComputedStyle(element);
-		const [r, g, b, alpha] = parse(style.color);
-		const colour = over([r, g, b, alpha * opacity], background);
-
+		const box = element.getBoundingClientRect();
+		const depths = {
+			Top: y - box.top,
+			Right: box.right - x,
+			Bottom: box.bottom - y,
+			Left: x - box.left,
+		};
+		return (["Top", "Right", "Bottom", "Left"] as const)
+			.filter(
+				(side) =>
+					depths[side] >= 0 &&
+					depths[side] < Number.parseFloat(style[`border${side}Width`]),
+			)
+			.map((side) => parse(style[`border${side}Color`]));
+	};
+	const behind = (
+		element: Element | null,
+		borders: (element: Element) => Colour[] = () => [],
+	): Colour => {
+		const layers: Colour[] = [];
+		for (let at = element; at; at = at.parentElement) {
+			if (layers.at(-1)?.[3] === 1) break;
+			const style = getComputedStyle(at);
+			if (style.backgroundImage !== "none") {
+				throw new Error(`On a picture: ${element?.outerHTML}`);
+			}
+			layers.push(...borders(at), parse(style.backgroundColor));
+		}
+		return flatten(layers);
+	};
+	const at = (x: number, y: number): Colour | null => {
+		const top = document.elementFromPoint(x, y);
+		return top && behind(top, (element) => borderAt(element, x, y));
+	};
+	const compare = (colour: Colour, background: Colour) => {
+		const drawn = over(colour, background);
 		const [light = 0, dark = 0] = [
-			luminance(colour),
+			luminance(drawn),
 			luminance(background),
 		].sort((one, other) => other - one);
+		return {
+			pair: `${hex(drawn)} on ${hex(background)}`,
+			ratio: Math.floor(((light + 0.05) / (dark + 0.05)) * 100) / 100,
+		};
+	};
+	return { parse, over, opacityOf, behind, at, compare };
+};
+
+type ColourTools = ReturnType<typeof colourTools>;
+
+// axe leaves text undecided when anything overlaps or clips it, which here is most of what lies below the fold.
+const textContrasts = ({
+	tools: { parse, opacityOf, behind, compare },
+	selectors,
+}: {
+	tools: ColourTools;
+	selectors: string[];
+}): Contrast[] =>
+	selectors.map((selector) => {
+		const element = document.querySelector(selector);
+		if (!element) throw new Error(`Nothing matches ${selector}`);
+		const style = getComputedStyle(element);
+		const [r, g, b, alpha] = parse(style.color);
 		const size = Number.parseFloat(style.fontSize);
 		const large =
 			size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
 		return {
-			text: element.textContent ?? "",
-			pair: `${hex(colour)} on ${hex(background)}`,
-			ratio: Math.floor(((light + 0.05) / (dark + 0.05)) * 100) / 100,
+			part: element.textContent ?? "",
+			...compare([r, g, b, alpha * opacityOf(element)], behind(element)),
 			needed: large ? 3 : 4.5,
 		};
 	});
+
+const partContrasts = ({
+	tools: { parse, over, opacityOf, behind, compare },
+	parts,
+}: {
+	tools: ColourTools;
+	parts: Part[];
+}): Contrast[] =>
+	parts.flatMap(({ name, selector, colour, pseudo, on }) =>
+		[...document.querySelectorAll(selector)]
+			.filter((element) => element.checkVisibility({ opacityProperty: true }))
+			.map((element) => {
+				const style = getComputedStyle(element);
+				const around = behind(element.parentElement);
+				const background = on
+					? over(parse(style.getPropertyValue(on)), around)
+					: around;
+				const drawn = getComputedStyle(element, pseudo);
+				const [clearest] = colour
+					.map((property) => {
+						const [r, g, b, alpha] = parse(drawn.getPropertyValue(property));
+						return compare([r, g, b, alpha * opacityOf(element)], background);
+					})
+					.sort((one, other) => other.ratio - one.ratio);
+				if (!clearest) throw new Error(`${name} has no colour`);
+				return { part: name, ...clearest, needed: 3 };
+			}),
+	);
+
+// Moves the focus through one control of each kind, inside the layer that is open, because some layers close when the focus leaves them.
+const ringContrasts = ({
+	tools: { parse, at, compare },
+	selector,
+}: {
+	tools: ColourTools;
+	selector: string;
+}): Contrast[] => {
+	const layer =
+		document.querySelector(".phone-view-bar__menu") ??
+		[...document.querySelectorAll("dialog[open]")].at(-1) ??
+		document;
+	const kinds = new Map<string, HTMLElement>();
+	for (const control of layer.querySelectorAll<HTMLElement>(selector)) {
+		if (!control.checkVisibility()) continue;
+		const kind = [
+			control.closest(".plane, article, tr, .swatch")?.className,
+			control.className || control.tagName.toLowerCase(),
+			control.matches('[aria-pressed="true"], :checked') && "on",
+		]
+			.filter(Boolean)
+			.join(" / ");
+		if (!kinds.has(kind)) kinds.set(kind, control);
+	}
+
+	const ringOf = (control: HTMLElement) => {
+		const search = control.closest(".toolbar__search");
+		for (const element of search ? [control, search] : [control]) {
+			const style = getComputedStyle(element);
+			if (style.outlineStyle === "solid") {
+				return { style, box: element.getBoundingClientRect() };
+			}
+		}
+		const style = getComputedStyle(control, "::after");
+		if (style.outlineStyle !== "solid") return null;
+		let holder: Element = control;
+		while (
+			getComputedStyle(holder).position === "static" &&
+			holder.parentElement
+		) {
+			holder = holder.parentElement;
+		}
+		const { left, top } = holder.getBoundingClientRect();
+		const box = new DOMRect(
+			left + holder.clientLeft + Number.parseFloat(style.left),
+			top + holder.clientTop + Number.parseFloat(style.top),
+			Number.parseFloat(style.width),
+			Number.parseFloat(style.height),
+		);
+		return { style, box };
+	};
+
+	const before = document.activeElement;
+	const found = [...kinds].flatMap(([kind, control]) => {
+		// A control that already has the focus would keep the look it got it with.
+		control.blur();
+		control.focus({ focusVisible: true });
+		control.scrollIntoView({ block: "center", inline: "nearest" });
+		const ring = ringOf(control);
+		const part = `focus ring of ${kind}`;
+		if (!ring) return [{ part, pair: "no ring", ratio: 0, needed: 3 }];
+		const { style, box } = ring;
+		const start = Number.parseFloat(style.outlineOffset);
+		const end = start + Number.parseFloat(style.outlineWidth);
+		// The rows have a divider of 1px between them, so the look outwards goes past it.
+		return Object.entries({ inside: start - 1, outside: end + 2 }).flatMap(
+			([side, reach]) => {
+				// These places also miss the lines at the full and half hours in the Fahrplan.
+				const places = [0.2, 0.45, 0.8].flatMap((share) => {
+					const x = box.left + box.width * share;
+					const y = box.top + box.height * share;
+					return [
+						at(x, box.top - reach),
+						at(x, box.bottom + reach),
+						at(box.left - reach, y),
+						at(box.right + reach, y),
+					];
+				});
+				const contrasts = places
+					.filter((colour) => colour !== null)
+					.map((colour) => compare(parse(style.outlineColor), colour))
+					.sort((one, other) => one.ratio - other.ratio);
+				// Neighbours in a similar colour can touch two of the four sides, as the open session and its details do.
+				const middle = contrasts[Math.floor(contrasts.length / 2)];
+				return middle
+					? [{ part: `${part}, ${side}`, ...middle, needed: 3 }]
+					: [];
+			},
+		);
+	});
+	if (before instanceof HTMLElement && before !== document.body) {
+		before.focus({ preventScroll: true });
+	} else if (document.activeElement instanceof HTMLElement) {
+		document.activeElement.blur();
+	}
+	return found;
 };
+
+const ON_DARK = ':is([data-theme="dark"], .sidebar)';
+
+// Not here, because they are below 3:1: on a light page the green of pressed buttons and ticked boxes and the colours of the track boxes, and in both themes the fill of the open session's row.
+const PARTS: Part[] = [
+	{ name: "icon", selector: ".icon", colour: ["color"] },
+	{
+		name: "type of a session",
+		selector: ".citizen[role=img] .citizen__body",
+		colour: ["fill", "stroke"],
+	},
+	{
+		name: "time left of a session",
+		selector: ".progress-pie",
+		colour: ["color"],
+	},
+	{
+		name: "time left beside the time gone",
+		selector: ".progress-pie",
+		colour: ["color"],
+		on: "background-image",
+	},
+	{
+		name: "text field",
+		selector: ".toolbar__search, input[type=search]:not(.toolbar__input)",
+		colour: ["border-top-color"],
+	},
+	{
+		name: "empty checkbox",
+		selector: "input[type=checkbox]:not(:checked, .swatch *)",
+		colour: ["border-top-color"],
+	},
+	{
+		name: "empty track checkbox",
+		selector: `${ON_DARK} .swatch input:not(:checked)`,
+		colour: ["border-top-color"],
+	},
+	{
+		name: "ticked checkbox",
+		selector: `${ON_DARK} input:checked`,
+		colour: ["border-top-color"],
+	},
+	{
+		name: "tick",
+		selector: "input:checked",
+		colour: ["background-color"],
+		pseudo: "::before",
+		on: "background-color",
+	},
+	{
+		name: "pressed button",
+		selector: `${ON_DARK} .toggle[aria-pressed="true"]`,
+		colour: ["background-color"],
+	},
+	{
+		name: "current jump label",
+		selector: '.jump-bar__button[aria-pressed="true"]',
+		colour: ["box-shadow"],
+	},
+	{
+		name: "open session in the Fahrplan",
+		selector: ".plan-block.is-selected .plan-block__body",
+		colour: ["box-shadow"],
+		on: "background-color",
+	},
+	{
+		name: "current time",
+		selector: ".plan-grid__now",
+		colour: ["background-color"],
+	},
+];
+
+// Not here, because its ring has the colour of the menu's border around it: the chosen view in the light View menu.
+const FOCUSABLE = `a[href], input, summary, h2[tabindex], button:not(
+	[tabindex="-1"],
+	[data-theme="light"] .phone-view-bar__choice[aria-pressed="true"]
+)`;
 
 // axe does not follow row group headings, so it leaves tables that have them undecided.
 const headingsWithoutCells = (table: Element): string[] => {
@@ -183,7 +445,11 @@ async function expectNoAxeFindings(page: Page): Promise<void> {
 			.filter(({ id }) => id === rule)
 			.flatMap(({ nodes }) => nodes.map(({ target }) => target.join(" ")));
 
-	const pairs = await page.evaluate(textColours, undecided("color-contrast"));
+	const tools = await page.evaluateHandle(colourTools);
+	const pairs = await page.evaluate(textContrasts, {
+		tools,
+		selectors: undecided("color-contrast"),
+	});
 	expect
 		.soft(
 			pairs.filter(({ ratio, needed }) => ratio < needed),
@@ -208,6 +474,28 @@ async function expectNoAxeFindings(page: Page): Promise<void> {
 				)
 				.map(({ id, nodes }) => [id, ...nodes.map(({ target }) => target)]),
 			"rules axe leaves undecided",
+		)
+		.toEqual([]);
+}
+
+const measureParts = async (page: Page): Promise<Contrast[]> =>
+	page.evaluate(partContrasts, {
+		tools: await page.evaluateHandle(colourTools),
+		parts: PARTS,
+	});
+
+async function expectClearParts(page: Page): Promise<void> {
+	const rings = await page.evaluate(ringContrasts, {
+		tools: await page.evaluateHandle(colourTools),
+		selector: FOCUSABLE,
+	});
+	expect.soft(rings.length, "number of focus rings").toBeGreaterThan(0);
+	expect
+		.soft(
+			[...(await measureParts(page)), ...rings].filter(
+				({ ratio, needed }) => ratio < needed,
+			),
+			"icons, borders, marks and focus rings that are hard to see",
 		)
 		.toEqual([]);
 }
@@ -264,6 +552,7 @@ async function expectAccessible(
 		.toEqual([]);
 
 	await expectNoAxeFindings(page);
+	await expectClearParts(page);
 }
 
 async function openSample(
@@ -823,6 +1112,23 @@ test("a status tells how many sessions are shown", async ({ page }) => {
 
 test.describe("wide screen", () => {
 	test.skip(isPhone, "The phone has its own layout");
+
+	test("the checks of the contrast find every part", async ({ page }) => {
+		await openSample(page, { theme: "light" });
+		await page.getByRole("button", { name: /^Track/ }).click();
+		await expect(page.getByRole("checkbox", { name: "Science" })).toBeVisible();
+		const inList = await measureParts(page);
+		await page.getByRole("button", { name: "Fahrplan", exact: true }).click();
+		await sessionButton(page, TALK).click();
+		await expect(sessionButton(page, TALK)).toHaveAttribute(
+			"aria-current",
+			"true",
+		);
+		const found = [...inList, ...(await measureParts(page))];
+		expect(new Set(found.map(({ part }) => part))).toEqual(
+			new Set(PARTS.map(({ name }) => name)),
+		);
+	});
 
 	for (const [view, label] of Object.entries(DESKTOP_VIEWS)) {
 		test(`${label} marks the open session for screen readers`, async ({
