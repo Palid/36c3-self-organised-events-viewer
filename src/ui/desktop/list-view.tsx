@@ -10,11 +10,13 @@ import {
 	current,
 	day,
 	expandNow,
+	justSavedOverlap,
 	listGroups,
 	now,
 	openSession,
 	savedOnly,
 	savedOverlaps,
+	toggleSavedInList,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon, ChevronIcon } from "../shared/icons";
@@ -22,6 +24,7 @@ import { OverlapLine } from "../shared/overlap-warning";
 import { ProgressPie } from "../shared/progress-pie";
 import { SavedView } from "../shared/saved-view";
 import { StarButton } from "../shared/star-button";
+import { SavedStrip } from "./saved-strip";
 
 interface RowProps {
 	session: Session;
@@ -35,6 +38,7 @@ function Row({ session, status, when, selected }: RowProps) {
 	const line = cardLine(session);
 	const range = otherDayRange(session, day.value);
 	const overlap = savedOverlaps.value.get(session.id);
+	const justSaved = justSavedOverlap.value;
 	return (
 		<article
 			class={`list-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}`}
@@ -81,7 +85,7 @@ function Row({ session, status, when, selected }: RowProps) {
 					</span>
 				</div>
 			</div>
-			<StarButton session={session} />
+			<StarButton session={session} onToggle={toggleSavedInList} />
 			{session.url && (
 				<a
 					class="list-view__hub hoverable"
@@ -93,6 +97,7 @@ function Row({ session, status, when, selected }: RowProps) {
 					<ArrowIcon />
 				</a>
 			)}
+			{justSaved?.session.id === session.id && <SavedStrip {...justSaved} />}
 		</article>
 	);
 }

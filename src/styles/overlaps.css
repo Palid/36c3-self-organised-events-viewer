@@ -123,14 +123,16 @@
 	font-weight: 700;
 }
 
-.overlap-details__hours {
+.overlap-details__hours,
+.just-saved__hours {
 	position: relative;
 	height: 1.25rem;
 	color: var(--muted);
 	font-size: 0.875rem;
 }
 
-.overlap-details__hours span {
+.overlap-details__hours span,
+.just-saved__hours span {
 	position: absolute;
 	padding-left: 4px;
 	white-space: nowrap;
@@ -237,6 +239,80 @@
 		margin-inline: -24px;
 		padding-inline: 24px;
 	}
+}
+
+.just-saved__rows {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	column-gap: 14px;
+	/* No gap between the rows, so that the tick lines read as continuous. */
+	--bar-space: 0.4375rem;
+	--bar-height: 1rem;
+}
+
+.just-saved__hours {
+	grid-column: 2;
+	margin-top: 10px;
+}
+
+.just-saved__name {
+	overflow: hidden;
+	line-height: 1.875rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.just-saved__name.is-own {
+	font-weight: 700;
+}
+
+/* Above the row's stretched click target. The row spans its other cells in narrow windows. */
+.list-view__row > .just-saved-strip {
+	position: relative;
+	z-index: 1;
+	grid-column: 2 / -1;
+	grid-row: auto;
+	margin-top: 14px;
+	padding: 14px 16px 10px;
+}
+
+.list-view__row > .just-saved-strip.is-short {
+	padding-bottom: 6px;
+}
+
+.just-saved-strip__heading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	font-size: 1.0625rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.just-saved-strip__heading svg {
+	flex: none;
+	width: 22px;
+	height: 22px;
+}
+
+.just-saved-strip__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 20px;
+	margin-top: 6px;
+}
+
+.just-saved-strip.is-short .just-saved-strip__buttons {
+	column-gap: 22px;
+	margin-top: 4px;
+}
+
+.just-saved-strip__buttons button {
+	height: 44px;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
 /* The fills are gone, and near-black stripes would be lost on a dark page. */

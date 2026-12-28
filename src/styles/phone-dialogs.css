@@ -101,6 +101,133 @@
 	scroll-padding: 64px 0 100px;
 }
 
+.phone-just-saved {
+	width: 100%;
+	max-width: 100%;
+	max-height: 100dvh;
+	margin: auto 0 0;
+	padding: 0;
+	border: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+[data-theme="dark"] .phone-just-saved {
+	border-top: 2px solid var(--ink);
+}
+
+.phone-just-saved::backdrop {
+	background: rgb(3 18 2 / 0.5);
+}
+
+.phone-just-saved__sheet {
+	padding: 20px max(16px, env(safe-area-inset-right))
+		max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.phone-just-saved__heading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.phone-just-saved__heading svg {
+	flex: none;
+	width: 26px;
+	height: 26px;
+}
+
+.phone-just-saved__title {
+	margin: 6px 0 0;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.phone-just-saved .just-saved__rows {
+	grid-template-columns: minmax(0, 1fr) 190px;
+}
+
+.phone-just-saved .just-saved__hours {
+	margin-top: 14px;
+}
+
+.phone-just-saved__buttons {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin-top: 18px;
+}
+
+.phone-just-saved__buttons button {
+	min-height: 54px;
+	font-size: 1.0625rem;
+	font-weight: 700;
+	text-align: center;
+}
+
+.phone-just-saved__keep {
+	background: var(--green);
+	color: var(--near-black);
+}
+
+.phone-just-saved__buttons .phone-just-saved__drop {
+	border: 2px solid var(--ink);
+}
+
+.phone-just-saved-line {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	padding: 4px max(4px, env(safe-area-inset-right)) 4px
+		max(16px, env(safe-area-inset-left));
+}
+
+[data-theme="dark"] .phone-just-saved-line {
+	border-top: 2px solid var(--ink);
+}
+
+.phone-just-saved-line > svg {
+	flex: none;
+	width: 24px;
+	height: 24px;
+}
+
+.phone-just-saved-line strong {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-size: 1.0625rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.phone-just-saved-line__compare {
+	height: 48px;
+	padding: 0 8px;
+	font-size: 1.0625rem;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.phone-just-saved-line__close {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 44px;
+	height: 48px;
+}
+
+.phone-just-saved-line__close svg {
+	width: 20px;
+	height: 20px;
+}
+
 .phone-details__screen {
 	display: flex;
 	flex-direction: column;
@@ -148,6 +275,7 @@
 /* These dialogs reach the edges of the screen, so the ring is drawn inside. */
 .phone-filters:focus-visible,
 .phone-details:focus-visible,
+.phone-just-saved:focus-visible,
 .fields-panel.is-phone:focus-visible {
 	outline-offset: -3px;
 }

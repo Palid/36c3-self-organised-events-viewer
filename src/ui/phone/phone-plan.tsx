@@ -10,6 +10,7 @@ import {
 	openSession,
 	planCardGroups,
 	savedOverlaps,
+	toggleSavedInList,
 } from "../../state/store";
 import { NoRecordingIcon } from "../shared/icons";
 import { OverlapLine, OverlapStripes } from "../shared/overlap-warning";
@@ -58,7 +59,7 @@ function Card({
 					</button>
 				</h3>
 				<div class="phone-plan__star">
-					<StarButton session={session} />
+					<StarButton session={session} onToggle={toggleSavedInList} />
 				</div>
 				<div class="phone-plan__people">{session.speakers.join(", ")}</div>
 				<div class="phone-plan__meta">

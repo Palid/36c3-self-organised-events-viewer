@@ -16,6 +16,7 @@ import { PhoneCondensed } from "./phone-condensed";
 import { PhoneDetails } from "./phone-details";
 import { PhoneFilters } from "./phone-filters";
 import { PhoneHeader } from "./phone-header";
+import { PhoneJustSaved } from "./phone-just-saved";
 import { PhoneList } from "./phone-list";
 import { PhonePlan } from "./phone-plan";
 import { PhoneViewBar } from "./phone-view-bar";
@@ -66,6 +67,7 @@ export function PhoneShell() {
 					<LoadingScreen />
 				)}
 			</main>
+			<PhoneJustSaved />
 			<PhoneBottomBar />
 			<PhoneFilters />
 			<PhoneDetails />

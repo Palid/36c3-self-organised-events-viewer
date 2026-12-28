@@ -14,6 +14,7 @@ import {
 	openSession,
 	savedOnly,
 	savedOverlaps,
+	toggleSavedInList,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ChevronIcon } from "../shared/icons";
@@ -57,7 +58,7 @@ function Row({ session, time }: { session: Session; time: Date }) {
 				{overlap && <OverlapLine overlap={overlap} />}
 			</div>
 			<div class="phone-list__star">
-				<StarButton session={session} />
+				<StarButton session={session} onToggle={toggleSavedInList} />
 			</div>
 		</article>
 	);
