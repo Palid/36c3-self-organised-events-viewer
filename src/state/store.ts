@@ -513,7 +513,7 @@ export function dismissJustSaved(): void {
 }
 
 export function toggleSavedInView(id: string): void {
-	if (saved.value.has(id)) {
+	if (view.value === "list" && saved.value.has(id)) {
 		keptInSaved.value = new Set([...keptInSaved.value, id]);
 	}
 	toggleSaved(id);
@@ -530,7 +530,9 @@ export function unsaveInDetails(ids: string[]): void {
 	batch(() => {
 		detailsUndo.value = ids;
 		unsavedInDetails.value = new Set([...unsavedInDetails.value, ...ids]);
-		keptInSaved.value = new Set([...keptInSaved.value, ...ids]);
+		if (view.value === "list") {
+			keptInSaved.value = new Set([...keptInSaved.value, ...ids]);
+		}
 		shownBeforeSave.value = shownCount.value;
 		saved.value = new Set([...saved.value].filter((id) => !ids.includes(id)));
 	});
