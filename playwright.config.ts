@@ -26,6 +26,7 @@ export default defineConfig({
 	use: {
 		baseURL: PREVIEW_URL,
 		serviceWorkers: "block",
+		timezoneId: "Europe/Berlin",
 		trace: "retain-on-failure",
 	},
 	projects: [

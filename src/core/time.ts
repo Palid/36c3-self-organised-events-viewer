@@ -25,6 +25,15 @@ export const formatTime = (date: Date): string => clock.format(date);
 
 export const formatIsoDate = (date: Date): string => isoDate.format(date);
 
+// The offset has the sign of getTimezoneOffset: minutes, negative east of UTC.
+export const matchesCongressTime = (
+	date: Date,
+	deviceOffset: number,
+): boolean =>
+	new Date(date.getTime() - deviceOffset * 60_000)
+		.toISOString()
+		.startsWith(`${formatIsoDate(date)}T${formatTime(date)}`);
+
 export const formatSpan = (minutes: number): string => {
 	if (minutes < 60) return `${minutes} min`;
 	const rest = minutes % 60;

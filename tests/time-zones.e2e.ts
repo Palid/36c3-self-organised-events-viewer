@@ -13,6 +13,8 @@ const DEVICES: BrowserContextOptions[] = [
 	{ timezoneId: "UTC" },
 ];
 
+const NOTE = "All times are Hamburg time.";
+
 const AI_HELL = "40c3-3737-notes-from-ai-hell";
 const FAKE_DEVS = "40c3-3011-fake-devs";
 const ENCRYPTION = "40c3-2718-end-to-end-encryption";
@@ -114,12 +116,15 @@ async function show(page: Page, moment: Moment, view: View): Promise<void> {
 	await expect(page.getByText("Next in this room")).toBeVisible();
 }
 
+async function showDataLine(page: Page, phone: boolean): Promise<void> {
+	if (!phone) return;
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "Filters", exact: true }).click();
+}
+
 async function dataLine(page: Page, phone: boolean): Promise<string | null> {
-	if (phone) {
-		await page.keyboard.press("Escape");
-		await page.getByRole("button", { name: "Filters", exact: true }).click();
-	}
-	return page.locator(".data-footer").textContent();
+	await showDataLine(page, phone);
+	return page.locator(".data-footer").first().textContent();
 }
 
 const readPage = (page: Page) =>
@@ -216,7 +221,11 @@ for (const moment of MOMENTS) {
 						expect(
 							await page.evaluate(() => new Date().getTimezoneOffset()),
 						).not.toBe(-60);
-						expect(await read(page, hasTouch)).toEqual(expected);
+						const shown = await read(page, hasTouch);
+						expect({
+							...shown,
+							page: shown.page?.replace(NOTE, ""),
+						}).toEqual(expected);
 					});
 				});
 			}
@@ -302,6 +311,28 @@ for (const device of DEVICES) {
 				await page.goto(`${DEBUG_URL}/?debug=sample&now=${time}`);
 				expect(await dataLine(page, hasTouch)).toContain("data from 12:05");
 			}
+		});
+	});
+}
+
+for (const { timezoneId, noted } of [
+	{ timezoneId: "America/New_York", noted: true },
+	{ timezoneId: "Europe/Berlin", noted: false },
+	{ timezoneId: "Europe/Paris", noted: false },
+]) {
+	test.describe(() => {
+		test.use({ timezoneId });
+
+		test(`the note about Hamburg time is ${noted ? "shown" : "absent"} in ${timezoneId}`, async ({
+			page,
+			hasTouch,
+		}) => {
+			await page.goto(`${DEBUG_URL}/?debug=sample&now=2026-12-27T12:05`);
+			await showDataLine(page, hasTouch);
+			await expect(page.locator(".data-footer").first()).toBeVisible();
+			const note = page.getByText(NOTE, { exact: true });
+			if (noted) await expect(note).toBeVisible();
+			else await expect(note).toHaveCount(0);
 		});
 	});
 }

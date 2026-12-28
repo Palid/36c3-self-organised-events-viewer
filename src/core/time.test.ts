@@ -10,6 +10,7 @@ import {
 	formatTime,
 	formatWithDay,
 	jumpLabel,
+	matchesCongressTime,
 	minutesBetween,
 	minutesUntil,
 	progressOf,
@@ -103,6 +104,40 @@ describe("formatting", () => {
 	it("counts down to one minute and no further", () => {
 		expect(minutesUntil(at("12:07"), now)).toBe(2);
 		expect(minutesUntil(new Date(now.getTime() + 20_000), now)).toBe(1);
+	});
+});
+
+describe("the time on the device", () => {
+	const winter = new Date("2026-12-27T12:05:40+01:00");
+	const summer = new Date("2026-07-15T12:05:40+02:00");
+
+	it.each([
+		["Berlin in winter", winter, -60, true],
+		["Berlin in summer", summer, -120, true],
+		["New York in winter", winter, 300, false],
+		["London in winter", winter, 0, false],
+		["Tokyo in winter", winter, -540, false],
+		["Lagos in winter", winter, -60, true],
+		["Lagos in summer", summer, -60, false],
+		["Johannesburg in winter", winter, -120, false],
+		["Johannesburg in summer", summer, -120, true],
+		["Kolkata in winter", winter, -330, false],
+		["Kolkata in summer", summer, -330, false],
+	])("in %s", (_place, date, deviceOffset, same) => {
+		expect(matchesCongressTime(date, deviceOffset)).toBe(same);
+	});
+
+	it("follows Hamburg when its clocks change", () => {
+		const before = new Date("2026-10-25T00:59:59Z");
+		const after = new Date("2026-10-25T01:00:00Z");
+		expect(matchesCongressTime(before, -120)).toBe(true);
+		expect(matchesCongressTime(after, -120)).toBe(false);
+		expect(matchesCongressTime(after, -60)).toBe(true);
+	});
+
+	it("tells apart places a whole day from each other", () => {
+		const date = new Date("2026-12-27T10:30:00Z");
+		expect(matchesCongressTime(date, -60 - 24 * 60)).toBe(false);
 	});
 });
 

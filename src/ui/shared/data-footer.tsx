@@ -1,4 +1,5 @@
 import { footerParts } from "../../core/messages";
+import { matchesCongressTime } from "../../core/time";
 import {
 	dataStatus,
 	now,
@@ -19,20 +20,25 @@ export function DataFooter() {
 	);
 
 	return (
-		<p class="data-footer">
-			{[count, time].filter(Boolean).join(" · ")}
-			{skipped && (
-				<>
-					{" · "}
-					<button
-						type="button"
-						class="data-footer__button hoverable"
-						onClick={openSkipped}
-					>
-						{skipped}
-					</button>
-				</>
+		<>
+			<p class="data-footer">
+				{[count, time].filter(Boolean).join(" · ")}
+				{skipped && (
+					<>
+						{" · "}
+						<button
+							type="button"
+							class="data-footer__button hoverable"
+							onClick={openSkipped}
+						>
+							{skipped}
+						</button>
+					</>
+				)}
+			</p>
+			{!matchesCongressTime(now.value, now.value.getTimezoneOffset()) && (
+				<p class="data-footer">All times are Hamburg time.</p>
 			)}
-		</p>
+		</>
 	);
 }
