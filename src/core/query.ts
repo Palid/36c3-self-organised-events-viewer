@@ -143,11 +143,12 @@ const byStart = (a: Session, b: Session) =>
 export const sortSessions = (
 	sessions: Session[],
 	{ key, direction }: Sort,
+	saved?: Session[],
 ): Session[] => {
 	const field = fieldByKey(key);
 	return sessions.toSorted((a, b) => {
-		const x = sortValueOf(field, a);
-		const y = sortValueOf(field, b);
+		const x = sortValueOf(field, a, saved);
+		const y = sortValueOf(field, b, saved);
 		if ((x === "") !== (y === "")) return x === "" ? 1 : -1;
 		const order =
 			typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y);
@@ -230,8 +231,9 @@ export const groupForTable = (
 	sessions: Session[],
 	now: Date,
 	sort: Sort = BY_TIME,
+	saved?: Session[],
 ): Group[] => {
-	const sorted = sortSessions(sessions, sort);
+	const sorted = sortSessions(sessions, sort, saved);
 	if (sort.key !== BY_TIME.key) {
 		return sorted.length
 			? [{ id: "all", heading: "", note: "", sessions: sorted, more: 0 }]

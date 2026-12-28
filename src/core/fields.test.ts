@@ -56,6 +56,7 @@ describe("the list of fields", () => {
 			["interpretations", "Translated into", true],
 			["format", "Format", true],
 			["host", "Hosted by", true],
+			["overlap", "Overlap", false],
 		]);
 	});
 
@@ -75,6 +76,7 @@ describe("the list of fields", () => {
 			"translation",
 			"format",
 			"host",
+			"overlap",
 		]);
 	});
 
@@ -155,6 +157,7 @@ describe("cells and values", () => {
 			"German, French",
 			"Workshop",
 			"Chaos Zone",
+			"",
 		]);
 		expect(FIELDS.map((f) => f.values?.(s))).toEqual([
 			undefined,
@@ -171,6 +174,7 @@ describe("cells and values", () => {
 			["de", "fr"],
 			["Workshop"],
 			["Chaos Zone"],
+			undefined,
 		]);
 	});
 
@@ -354,6 +358,7 @@ describe("fields the feed fills", () => {
 			"track",
 			"recording",
 			"format",
+			"overlap",
 		]);
 	});
 
@@ -369,6 +374,7 @@ describe("fields the feed fills", () => {
 			"date",
 			"type",
 			"duration",
+			"overlap",
 		]);
 	});
 
@@ -441,11 +447,11 @@ describe("visibleColumns", () => {
 			"duration",
 			"room",
 			"description",
+			"overlap",
 		]);
 		expect(keysOf(visibleColumns(DEFAULT_FIELDS.show, 680))).toEqual([
 			"date",
 			"title",
-			"duration",
 			"room",
 		]);
 	});

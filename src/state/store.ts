@@ -167,7 +167,12 @@ export const activeSort: ReadonlySignal<Sort> = computed(() =>
 	layout.value === "desktop" ? sort.value : BY_TIME,
 );
 export const tableGroups: ReadonlySignal<Group[]> = computed(() =>
-	groupForTable(query.value.visible, now.value, activeSort.value),
+	groupForTable(
+		query.value.visible,
+		now.value,
+		activeSort.value,
+		savedSessions.value,
+	),
 );
 const roomsIn = (chosen: Filters): string[] =>
 	timelineRooms(chosen.facets.room ?? []);
@@ -588,13 +593,16 @@ export function resetFields(): void {
 }
 
 export function searchOnlyTableFields(): void {
-	setFieldUse("search", activeFields.value.show);
+	setFieldUse(
+		"search",
+		activeFields.value.show.filter((key) => !fieldByKey(key).usesSaved),
+	);
 }
 
 export function searchEveryField(): void {
 	setFieldUse(
 		"search",
-		available.value.map((f) => f.key),
+		available.value.filter((f) => !f.usesSaved).map((f) => f.key),
 	);
 }
 

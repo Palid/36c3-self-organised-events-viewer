@@ -10,6 +10,7 @@ import {
 	fieldsPanelOpen,
 	layout,
 	resetFields,
+	savedSessions,
 	searchOnlyTableFields,
 	toggleFieldUse,
 } from "../../state/store";
@@ -190,37 +191,42 @@ function LastSwitchNotes({ withShow = false }: { withShow?: boolean }) {
 }
 
 function FieldGroups({ withShow = false }: { withShow?: boolean }) {
-	return fieldRows(available.value, activeFields.value, daySessions.value).map(
-		(group) => (
-			<tbody key={group.name}>
-				<tr>
-					<th
-						scope="rowgroup"
-						colSpan={withShow ? 4 : 3}
-						class="fields-panel__name fields-panel__group"
-					>
-						{group.name}
+	return fieldRows(
+		available.value,
+		activeFields.value,
+		daySessions.value,
+		savedSessions.value,
+	).map((group) => (
+		<tbody key={group.name}>
+			<tr>
+				<th
+					scope="rowgroup"
+					colSpan={withShow ? 4 : 3}
+					class="fields-panel__name fields-panel__group"
+				>
+					{group.name}
+				</th>
+			</tr>
+			{group.rows.map((row) => (
+				<tr key={row.key} class="fields-panel__row">
+					<th scope="row" class="fields-panel__name">
+						<span class="fields-panel__label">{row.label}</span>{" "}
+						{row.note && <span class="fields-panel__note">{row.note}</span>}
 					</th>
-				</tr>
-				{group.rows.map((row) => (
-					<tr key={row.key} class="fields-panel__row">
-						<th scope="row" class="fields-panel__name">
-							<span class="fields-panel__label">{row.label}</span>{" "}
-							{row.note && <span class="fields-panel__note">{row.note}</span>}
-						</th>
-						{withShow && (
-							<td>
-								<Switch
-									name={row.showName}
-									on={row.show}
-									lastNote={
-										row.show && isLast("show") ? LAST_NOTE.show.id : undefined
-									}
-									flip={() => toggleFieldUse("show", row.key)}
-								/>
-							</td>
-						)}
+					{withShow && (
 						<td>
+							<Switch
+								name={row.showName}
+								on={row.show}
+								lastNote={
+									row.show && isLast("show") ? LAST_NOTE.show.id : undefined
+								}
+								flip={() => toggleFieldUse("show", row.key)}
+							/>
+						</td>
+					)}
+					<td>
+						{row.canSearch ? (
 							<Switch
 								name={row.searchName}
 								on={row.search}
@@ -231,25 +237,32 @@ function FieldGroups({ withShow = false }: { withShow?: boolean }) {
 								}
 								flip={() => toggleFieldUse("search", row.key)}
 							/>
-						</td>
-						<td>
-							{row.canFilter ? (
-								<Switch
-									name={row.filterName}
-									on={row.filter}
-									flip={() => toggleFieldUse("filter", row.key)}
-								/>
-							) : (
-								<span class="fields-panel__note" title="Free text: use search">
-									text
-								</span>
-							)}
-						</td>
-					</tr>
-				))}
-			</tbody>
-		),
-	);
+						) : (
+							<span class="fields-panel__note" title="Nothing to search">
+								none
+							</span>
+						)}
+					</td>
+					<td>
+						{row.canFilter ? (
+							<Switch
+								name={row.filterName}
+								on={row.filter}
+								flip={() => toggleFieldUse("filter", row.key)}
+							/>
+						) : (
+							<span
+								class="fields-panel__note"
+								title={row.canSearch ? "Free text: use search" : undefined}
+							>
+								{row.canSearch ? "text" : "none"}
+							</span>
+						)}
+					</td>
+				</tr>
+			))}
+		</tbody>
+	));
 }
 
 function Switch({

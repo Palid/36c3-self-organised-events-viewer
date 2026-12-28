@@ -3,8 +3,9 @@ import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { TYPE_CLASS } from "../../core/colours";
 import { dayLabels } from "../../core/days";
 import { detailsLabel, hubLabel } from "../../core/details";
-import { TYPE_LABEL } from "../../core/fields";
+import { emptyToday, fieldByKey, TYPE_LABEL } from "../../core/fields";
 import { rowJumps } from "../../core/jump";
+import { overlapOf, sharedMinutes } from "../../core/overlaps";
 import {
 	ariaSort,
 	cellText,
@@ -20,15 +21,17 @@ import {
 	activeSort,
 	current,
 	day,
+	daySessions,
 	detailsOpen,
 	now,
 	openSession,
+	savedSessions,
 	schedule,
 	sortBy,
 	tableGroups,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
-import { ArrowIcon, SortIcon } from "../shared/icons";
+import { ArrowIcon, OverlapIcon, SortIcon } from "../shared/icons";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -41,6 +44,50 @@ interface RowProps {
 	selected: boolean;
 	repeat: boolean;
 	jump: string | undefined;
+}
+
+function OverlapCell({ session }: { session: Session }) {
+	const saved = savedSessions.value;
+	const { others, parts, share, against } = overlapOf(session, saved);
+	const [first] = others;
+	if (!first) return null;
+	if (!saved.some(({ id }) => id === session.id)) {
+		return <span class="table-view__if-saved">{share} if saved</span>;
+	}
+	const most = others.reduce(
+		(best, other) =>
+			sharedMinutes(session, other) > sharedMinutes(session, best)
+				? other
+				: best,
+		first,
+	);
+	return (
+		<span class="table-view__overlap">
+			<span
+				class={`table-view__bar ${TYPE_CLASS[session.type]}`}
+				aria-hidden="true"
+			>
+				{parts.map((part) => (
+					<span
+						key={part.at}
+						class="overlap-stripes"
+						style={{ left: `${part.at}%`, width: `${part.length}%` }}
+					/>
+				))}
+			</span>
+			<strong>{share}</strong>
+			<span
+				class="table-view__text"
+				title={
+					others.length === 1
+						? most.title
+						: `${most.title} and ${others.length - 1} more`
+				}
+			>
+				{against}
+			</span>
+		</span>
+	);
 }
 
 function Row({ session, columns, selected, repeat, jump }: RowProps) {
@@ -79,6 +126,13 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 								<ProgressPie session={session} />
 								<span class="table-view__text">{text}</span>
 							</span>
+						</td>
+					);
+				}
+				if (key === "overlap") {
+					return (
+						<td key={key}>
+							<OverlapCell session={session} />
 						</td>
 					);
 				}
@@ -145,9 +199,21 @@ export function TableView() {
 	});
 
 	// Kept while the columns stay the same, so that opening another session redraws two rows and not the whole day.
-	const columns = useComputed(() =>
-		tableColumns(activeFields.value.show, detailsOpen.value, width.value),
-	).value;
+	const columns = useComputed(() => {
+		const empty = emptyToday(
+			fieldByKey("overlap"),
+			daySessions.value,
+			savedSessions.value,
+		);
+		const show = activeFields.value.show.filter(
+			(key) => key !== "overlap" || !empty,
+		);
+		return tableColumns(
+			show.length ? show : ["title"],
+			detailsOpen.value,
+			width.value,
+		);
+	}).value;
 	const groups = tableGroups.value;
 	const sort = activeSort.value;
 	const time = now.value;
@@ -191,6 +257,11 @@ export function TableView() {
 									class="table-view__sort"
 									onClick={() => sortBy(key)}
 								>
+									{key === "overlap" && (
+										<span class="table-view__mark">
+											<OverlapIcon />
+										</span>
+									)}
 									{label}{" "}
 									{sort.key === key && (
 										<SortIcon descending={sort.direction === -1} />

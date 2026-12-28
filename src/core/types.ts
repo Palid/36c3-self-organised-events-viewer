@@ -121,14 +121,16 @@ export interface FieldDef {
 	key: string;
 	label: string;
 	noun?: string;
-	cell: (s: Session) => string;
+	cell: (s: Session, saved?: Session[]) => string;
+	// Says something about a session only next to the saved ones, so there is nothing to search in it.
+	usesSaved?: boolean;
 	values?: (s: Session) => string[];
 	options?: string[];
 	orderOptions?: (values: string[], context: FieldContext) => string[];
 	optionLabel?: (value: string) => string;
 	swatch?: (value: string, context: FieldContext) => string;
 	searchText?: (s: Session) => string;
-	sortValue?: (s: Session) => number | string;
+	sortValue?: (s: Session, saved?: Session[]) => number | string;
 	detail?: (s: Session) => string;
 	width: number;
 	minWidth: number;

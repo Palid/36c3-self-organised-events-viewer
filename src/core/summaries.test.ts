@@ -216,6 +216,7 @@ describe("fieldRows", () => {
 			show: true,
 			search: false,
 			filter: false,
+			canSearch: true,
 			canFilter: false,
 			showName: "Title as a table column",
 			searchName: "Search in Title",

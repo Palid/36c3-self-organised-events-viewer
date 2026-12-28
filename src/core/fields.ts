@@ -1,5 +1,6 @@
 import { trackClass } from "./colours";
 import { languageName } from "./languages";
+import { overlapOf } from "./overlaps";
 import { firstText, searchableText } from "./texts";
 import { formatLength, formatTime, TIME_ZONE } from "./time";
 import type { FieldDef, FieldState, Session, SessionType } from "./types";
@@ -213,6 +214,20 @@ export const FIELDS: FieldDef[] = [
 		cell: (s) => s.host ?? "",
 		values: (s) => (s.host ? [s.host] : []),
 	},
+	{
+		key: "overlap",
+		label: "Overlap",
+		width: 26,
+		minWidth: 250,
+		rank: 3.5,
+		usesSaved: true,
+		cell: (s, saved = []) => {
+			const { others, share } = overlapOf(s, saved);
+			if (!others.length) return "";
+			return saved.some(({ id }) => id === s.id) ? share : `${share} if saved`;
+		},
+		sortValue: (s, saved = []) => overlapOf(s, saved).minutes || "",
+	},
 ];
 
 export const fieldByKey = (key: string): FieldDef => {
@@ -230,7 +245,7 @@ export const TABLE_ORDER: FieldDef[] = [
 ];
 
 export const DEFAULT_FIELDS: FieldState = {
-	show: ["date", "title", "type", "duration", "room", "description"],
+	show: ["date", "title", "type", "duration", "room", "description", "overlap"],
 	search: [
 		"title",
 		"subtitle",
@@ -246,8 +261,12 @@ export const DEFAULT_FIELDS: FieldState = {
 export const searchTextOf = (f: FieldDef, s: Session): string =>
 	(f.searchText ?? f.cell)(s);
 
-export const sortValueOf = (f: FieldDef, s: Session): number | string =>
-	f.sortValue ? f.sortValue(s) : f.cell(s).toLowerCase();
+export const sortValueOf = (
+	f: FieldDef,
+	s: Session,
+	saved?: Session[],
+): number | string =>
+	f.sortValue ? f.sortValue(s, saved) : f.cell(s).toLowerCase();
 
 export const detailOf = (f: FieldDef, s: Session): string =>
 	(f.detail ?? f.cell)(s);
@@ -255,7 +274,10 @@ export const detailOf = (f: FieldDef, s: Session): string =>
 export const availableFields = (sessions: Session[]): FieldDef[] =>
 	sessions.length
 		? FIELDS.filter(
-				(f) => f.key === "title" || sessions.some((s) => f.cell(s) !== ""),
+				(f) =>
+					f.key === "title" ||
+					f.usesSaved ||
+					sessions.some((s) => f.cell(s) !== ""),
 			)
 		: FIELDS;
 
@@ -264,17 +286,22 @@ export const activeFieldState = (
 	available: FieldDef[],
 ): FieldState => {
 	const keys = available.map((f) => f.key);
+	const searchable = available.filter((f) => !f.usesSaved).map((f) => f.key);
 	const filterable = available.filter((f) => f.values).map((f) => f.key);
 	const orTitle = (active: string[]) => (active.length ? active : ["title"]);
 	return {
 		show: orTitle(state.show.filter((key) => keys.includes(key))),
-		search: orTitle(state.search.filter((key) => keys.includes(key))),
+		search: orTitle(state.search.filter((key) => searchable.includes(key))),
 		filter: state.filter.filter((key) => filterable.includes(key)),
 	};
 };
 
-export const emptyToday = (f: FieldDef, daySessions: Session[]): boolean =>
-	daySessions.length > 0 && daySessions.every((s) => f.cell(s) === "");
+export const emptyToday = (
+	f: FieldDef,
+	daySessions: Session[],
+	saved?: Session[],
+): boolean =>
+	daySessions.length > 0 && daySessions.every((s) => f.cell(s, saved) === "");
 
 export const visibleColumns = (
 	show: string[],

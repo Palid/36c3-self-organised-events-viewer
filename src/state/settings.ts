@@ -74,6 +74,7 @@ const stored = ({ view, theme, fields, filters, saved }: Settings) =>
 		),
 		languagesChosen: v.fallback(v.optional(v.boolean()), undefined),
 		saved: v.fallback(savedIds, saved),
+		overlapColumn: v.fallback(v.optional(v.boolean()), undefined),
 	});
 
 const differ = (a: Filters["languages"], b: Filters["languages"]): boolean =>
@@ -85,21 +86,37 @@ export function parseSettings(
 ): Settings {
 	try {
 		// Nothing stored reads as "null", which the schema rejects.
-		const settings = v.parse(stored(fallback), JSON.parse(String(raw)));
+		const { overlapColumn, ...settings } = v.parse(
+			stored(fallback),
+			JSON.parse(String(raw)),
+		);
 		const { filters } = settings;
+		// Choices stored before there was an Overlap column cannot have switched it off.
+		const fields =
+			overlapColumn || settings.fields.show === fallback.fields.show
+				? settings.fields
+				: {
+						...settings.fields,
+						show: [...new Set([...settings.fields.show, "overlap"])],
+					};
 		// The first release stored the languages without saying whether the visitor had changed them.
 		const languagesChosen =
 			settings.languagesChosen ??
 			differ(filters.languages, DEFAULT_FILTERS.languages);
 		const { languages } = languagesChosen ? filters : fallback.filters;
-		return { ...settings, languagesChosen, filters: { ...filters, languages } };
+		return {
+			...settings,
+			fields,
+			languagesChosen,
+			filters: { ...filters, languages },
+		};
 	} catch {
 		return fallback;
 	}
 }
 
 export function serializeSettings(settings: Settings): string {
-	return JSON.stringify(settings);
+	return JSON.stringify({ ...settings, overlapColumn: true });
 }
 
 // Saved sessions and the choice of languages are shared between open tabs, so what is stored wins.
