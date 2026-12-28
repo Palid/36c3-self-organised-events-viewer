@@ -26,7 +26,7 @@ export function SavedStrip({
 		<div class={`just-saved-strip overlap-block${short ? " is-short" : ""}`}>
 			<h4 class="just-saved-strip__heading">
 				<OverlapIcon />
-				<span role="status">{justSavedHeading(count)}</span>
+				{justSavedHeading(count)}
 			</h4>
 			{!short && <JustSavedRows session={session} overlap={overlap} />}
 			<div class="just-saved-strip__buttons">

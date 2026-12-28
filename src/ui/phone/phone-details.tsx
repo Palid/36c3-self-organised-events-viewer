@@ -1,7 +1,13 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { colourClass } from "../../core/colours";
 import { hubLabel } from "../../core/details";
-import { closeSession, current, detailsOpen, view } from "../../state/store";
+import {
+	closeSession,
+	current,
+	detailsOpen,
+	view,
+	toggleSavedInView,
+} from "../../state/store";
 import { DetailsBody } from "../shared/details-body";
 import { ArrowIcon, BackIcon } from "../shared/icons";
 import { SaveStatus } from "../shared/result-status";
@@ -44,7 +50,11 @@ export function PhoneDetails() {
 							<BackIcon />
 							All sessions
 						</button>
-						<StarButton session={session} withWord />
+						<StarButton
+							session={session}
+							withWord
+							onToggle={toggleSavedInView}
+						/>
 						<SaveStatus />
 					</div>
 					<div class="phone-details__body">
