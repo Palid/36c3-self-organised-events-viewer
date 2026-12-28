@@ -12,12 +12,14 @@ import {
 	now,
 	nowExpanded,
 	openSession,
+	savedOnly,
 	savedOverlaps,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ChevronIcon } from "../shared/icons";
 import { OverlapLine } from "../shared/overlap-warning";
 import { ProgressPie } from "../shared/progress-pie";
+import { SavedView } from "../shared/saved-view";
 import { StarButton } from "../shared/star-button";
 
 function Row({ session, time }: { session: Session; time: Date }) {
@@ -76,6 +78,8 @@ export function PhoneList() {
 		}
 		shownBefore.current = 0;
 	}, [expanded]);
+
+	if (savedOnly.value) return <SavedView />;
 
 	return (
 		<div ref={list} class="phone-list">

@@ -86,6 +86,14 @@ export const saved: Signal<ReadonlySet<string>> = signal(new Set());
 // Unsaved from the overlaps in the details, where their rows stay until the details show something else.
 const unsavedInDetails: Signal<ReadonlySet<string>> = signal(new Set());
 export const detailsUndo: Signal<readonly string[]> = signal([]);
+// The same for the saved view, until it is left.
+const keptInSaved: Signal<ReadonlySet<string>> = signal(new Set());
+export const savedViewUndo: Signal<{
+	keep: string;
+	ids: readonly string[];
+} | null> = signal(null);
+export const comparing: Signal<boolean> = signal(false);
+export const compareTarget: Signal<string | null> = signal(null);
 
 export const day: Signal<number> = signal(1);
 export const searchText: Signal<string> = signal("");
@@ -151,7 +159,9 @@ export const query: ReadonlySignal<QueryResult> = computed(() =>
 		searchFields: activeFields.value.search,
 		allFields: available.value.map((f) => f.key),
 		filters: activeFilters.value,
-		...(savedOnly.value && { savedOnly: saved.value }),
+		...(savedOnly.value && {
+			savedOnly: new Set([...saved.value, ...keptInSaved.value]),
+		}),
 	}),
 );
 export const countPool: ReadonlySignal<Session[]> = computed(() =>
@@ -389,6 +399,31 @@ saved.subscribe((ids) => {
 	}
 	const undo = detailsUndo.peek();
 	if (undo.length && undo.every((id) => ids.has(id))) detailsUndo.value = [];
+	const stillKept = [...keptInSaved.peek()].filter((id) => !ids.has(id));
+	if (stillKept.length < keptInSaved.peek().size) {
+		keptInSaved.value = new Set(stillKept);
+	}
+	const keeping = savedViewUndo.peek();
+	if (
+		keeping &&
+		(!ids.has(keeping.keep) || keeping.ids.every((id) => ids.has(id)))
+	) {
+		savedViewUndo.value = null;
+	}
+});
+const savedViewPlace: ReadonlySignal<string> = computed(() =>
+	JSON.stringify([savedOnly.value, view.value, day.value]),
+);
+let comparedPlace = "";
+savedViewPlace.subscribe((place) => {
+	batch(() => {
+		keptInSaved.value = new Set();
+		savedViewUndo.value = null;
+		if (place !== comparedPlace) {
+			comparing.value = false;
+			compareTarget.value = null;
+		}
+	});
 });
 const currentId: ReadonlySignal<string | undefined> = computed(
 	() => current.value?.id,
@@ -472,6 +507,53 @@ export function unsaveInDetails(ids: string[]): void {
 export function undoInDetails(): void {
 	shownBeforeSave.value = shownCount.value;
 	saved.value = new Set([...saved.value, ...detailsUndo.value]);
+}
+
+export function toggleSavedInView(id: string): void {
+	if (saved.value.has(id)) {
+		keptInSaved.value = new Set([...keptInSaved.value, id]);
+	}
+	toggleSaved(id);
+}
+
+export function unsaveInView(keep: string, ids: string[]): void {
+	batch(() => {
+		savedViewUndo.value = { keep, ids };
+		keptInSaved.value = new Set([...keptInSaved.value, ...ids]);
+		shownBeforeSave.value = shownCount.value;
+		saved.value = new Set([...saved.value].filter((id) => !ids.includes(id)));
+	});
+}
+
+export function undoInView(): void {
+	shownBeforeSave.value = shownCount.value;
+	saved.value = new Set([...saved.value, ...(savedViewUndo.value?.ids ?? [])]);
+}
+
+/** @public */
+export function compareSaved(id: string): void {
+	batch(() => {
+		setView("list");
+		selectedId.value = null;
+		const session = sessions.value.find((s) => s.id === id);
+		if (session) day.value = session.day;
+		savedOnly.value = true;
+		jumpSpy.value = "";
+		comparedPlace = savedViewPlace.value;
+		comparing.value = true;
+		compareTarget.value = id;
+	});
+}
+
+export function compareShown(): void {
+	compareTarget.value = null;
+}
+
+export function leaveCompare(): void {
+	batch(() => {
+		savedOnly.value = false;
+		jumpSpy.value = "";
+	});
 }
 
 export function toggleSavedOnly(): void {

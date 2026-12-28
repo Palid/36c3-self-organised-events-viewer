@@ -7,15 +7,20 @@ interface StarButtonProps {
 	session: Session;
 	withWord?: boolean;
 	hoverable?: boolean;
+	onToggle?: (id: string) => void;
 }
 
 // While only saved sessions are shown, the star goes away with its row, so focus moves on to the nearest row left.
-function toggle(star: HTMLButtonElement, id: string) {
+function toggle(
+	star: HTMLButtonElement,
+	id: string,
+	onToggle: (id: string) => void,
+) {
 	const stars = [
 		...document.querySelectorAll<HTMLElement>(".star-button:not(.is-worded)"),
 	];
 	const index = stars.indexOf(star);
-	toggleSaved(id);
+	onToggle(id);
 	requestAnimationFrame(() => {
 		if (star.isConnected) return;
 		[
@@ -34,6 +39,7 @@ export function StarButton({
 	session,
 	withWord = false,
 	hoverable = withWord || layout.value === "desktop",
+	onToggle = toggleSaved,
 }: StarButtonProps) {
 	const isSaved = saved.value.has(session.id);
 	return (
@@ -42,7 +48,9 @@ export function StarButton({
 			class={`star-button${hoverable ? " hoverable" : ""}${withWord ? " is-worded" : ""}`}
 			aria-pressed={withWord ? undefined : isSaved}
 			aria-label={withWord ? undefined : saveLabel(session.title)}
-			onClick={({ currentTarget }) => toggle(currentTarget, session.id)}
+			onClick={({ currentTarget }) =>
+				toggle(currentTarget, session.id, onToggle)
+			}
 		>
 			<StarIcon filled={isSaved} />
 			{withWord && saveWord(isSaved)}

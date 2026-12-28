@@ -1,0 +1,254 @@
+.saved-view__back {
+	padding: 14px 20px 0;
+}
+
+.saved-view__back button {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 2.75rem;
+	padding: 0 12px 0 8px;
+	font-weight: 700;
+}
+
+.saved-view__top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 12px;
+	padding: 22px 28px 16px;
+}
+
+.saved-view__name {
+	margin: 0;
+	font-size: var(--size-view-heading);
+}
+
+.saved-view__summary {
+	color: var(--muted);
+	font-size: 1.0625rem;
+}
+
+.saved-view__group {
+	margin-bottom: 28px;
+}
+
+.saved-view__head {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 17.5rem 44px;
+	column-gap: 14px;
+	align-items: end;
+	padding: 12px 14px 6px 28px;
+}
+
+.saved-view__heading {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding-bottom: 6px;
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.saved-view__heading svg {
+	flex: none;
+	width: 24px;
+	height: 24px;
+}
+
+.saved-view__missed {
+	margin-top: 1px;
+	color: var(--muted);
+	font-size: 0.9375rem;
+}
+
+.saved-view__hours {
+	position: relative;
+	height: 1.25rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+
+.saved-view__hours span {
+	position: absolute;
+	padding-left: 4px;
+	white-space: nowrap;
+}
+
+.saved-view__label {
+	margin: 0;
+	padding: 0 28px 8px;
+	color: var(--muted);
+	font-size: 1rem;
+	font-weight: 400;
+}
+
+.saved-view__row {
+	display: grid;
+	grid-template-columns: 36px minmax(0, 1fr) 17.5rem 44px;
+	column-gap: 14px;
+	align-items: start;
+	padding: 0 14px 0 28px;
+	border-top: 1px solid var(--line);
+}
+
+.saved-view__row > * {
+	grid-row: 1;
+}
+
+.saved-view__row > .citizen {
+	margin-top: 14px;
+}
+
+.saved-view__text {
+	min-width: 0;
+	padding: 13px 0 14px;
+}
+
+.saved-view__title {
+	margin: 0;
+	font-size: var(--size-card-title);
+	line-height: 1.28;
+	overflow-wrap: anywhere;
+}
+
+/* The cover ends at the title, because the rest of the row does not open the session. */
+.saved-view__title button {
+	position: relative;
+	font-weight: 700;
+}
+
+.saved-view__title .cover:focus-visible::after {
+	outline-offset: 2px;
+}
+
+.saved-view__facts {
+	margin-top: 3px;
+	line-height: 1.35;
+}
+
+.saved-view__times {
+	white-space: nowrap;
+}
+
+.saved-view__recorded {
+	color: var(--muted);
+}
+
+.saved-view__unrecorded {
+	font-weight: 700;
+}
+
+.saved-view__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 18px;
+	margin-top: 3px;
+	line-height: 1.35;
+}
+
+.saved-view__keep {
+	height: 2.75rem;
+	margin: -11px 0;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.saved-view__bar {
+	--bar-space: 0;
+	--bar-height: 1.625rem;
+	display: grid;
+	grid-column: 3;
+	align-self: stretch;
+	min-height: 2.875rem;
+}
+
+.saved-view__bar .overlap-bar {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+
+.saved-view__star {
+	grid-column: 4;
+	padding-top: 8px;
+}
+
+.saved-view__row.is-unsaved .saved-view__title {
+	text-decoration: line-through;
+}
+
+.saved-view__row.is-unsaved .saved-view__text,
+.saved-view__row.is-unsaved .saved-view__bar {
+	opacity: 0.55;
+}
+
+.saved-view.is-phone .saved-view__back {
+	padding: 8px 8px 0;
+}
+
+.saved-view.is-phone .saved-view__top {
+	padding: 14px 16px;
+}
+
+.saved-view.is-phone .saved-view__name {
+	font-size: 2.625rem;
+}
+
+.saved-view.is-phone .saved-view__summary {
+	font-size: 1rem;
+}
+
+.saved-view.is-phone .saved-view__group {
+	margin-bottom: 24px;
+}
+
+.saved-view.is-phone .saved-view__head {
+	grid-template-columns: minmax(0, 1fr);
+	padding: 12px 16px 8px;
+}
+
+.saved-view.is-phone .saved-view__label {
+	padding-inline: 16px;
+}
+
+.saved-view.is-phone .saved-view__row {
+	grid-template-columns: 34px minmax(0, 1fr) 44px;
+	column-gap: 12px;
+	padding: 13px 6px 12px 16px;
+}
+
+.saved-view.is-phone .saved-view__row > .citizen {
+	margin-top: 0;
+}
+
+.saved-view.is-phone .saved-view__text {
+	padding: 0;
+}
+
+.saved-view.is-phone .saved-view__title {
+	font-size: 1.0625rem;
+}
+
+.saved-view.is-phone .saved-view__actions {
+	column-gap: 14px;
+}
+
+.saved-view.is-phone .saved-view__star {
+	grid-column: 3;
+	margin-top: -8px;
+	padding-top: 0;
+}
+
+.saved-view.is-phone .saved-view__bar {
+	--bar-space: 1px;
+	--bar-height: 1.375rem;
+	grid-row: 2;
+	grid-column: 1 / -1;
+	min-height: 0;
+	margin: 10px 10px 0 0;
+}
