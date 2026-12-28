@@ -82,10 +82,7 @@ export const emptyState = (input: EmptyInput): EmptyState | null => {
 					"show-list",
 				);
 	const finishedElsewhere =
-		cardGroups !== null &&
-		input.phase === "over" &&
-		input.listAddsFinished &&
-		gridMatches === 0;
+		cardGroups !== null && input.listAddsFinished && gridMatches === 0;
 	if (visible > 0 || finishedElsewhere)
 		return nothing(
 			"None of the sessions that match is in the main halls.",

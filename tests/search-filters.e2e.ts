@@ -1272,6 +1272,59 @@ test.describe("phone", () => {
 		await expect(titles(page)).toHaveText(["Miniatur Wunderland"]);
 	});
 
+	test("names the main halls while the day still runs, too", async ({
+		page,
+	}) => {
+		await page.goto(
+			`${DEBUG_URL}/?debug=sample&now=2026-12-27T20:30&view=plan`,
+		);
+		await openSheet(page);
+		for (const name of ["Official", "Assembly", "Self-organized"]) {
+			await option(sheet(page), name).uncheck();
+		}
+		await page.keyboard.press("Escape");
+		await expect(sheet(page)).toBeHidden();
+
+		await message(
+			page,
+			"None of the sessions that match is in the main halls.",
+		);
+		await button(page, "Show the list with finished sessions").click();
+		await expect(titles(page)).toHaveText(["Miniatur Wunderland"]);
+	});
+
+	test("shows finished sessions in the main halls once the day is over", async ({
+		page,
+	}) => {
+		await fixClock(page, "2026-12-28T05:30:00+01:00");
+		await open(page, "?view=plan&day=2", {
+			...schedule,
+			sessions: [
+				...schedule.sessions,
+				session({
+					title: "Attic tour",
+					day: 2,
+					time: "11:00",
+					minutes: 30,
+					type: "sos",
+					languages: ["en"],
+					room: "Attic",
+				}),
+			],
+		});
+		await openSheet(page);
+		await facet(sheet(page), "Room").click();
+		await option(sheet(page), "Attic").check();
+		await page.keyboard.press("Escape");
+		await expect(sheet(page)).toBeHidden();
+		await day(page, 1).click();
+
+		await message(page, "None of the rooms you chose has a session on Day 1.");
+		await button(page, "Show the main halls").click();
+		await expect(emptyHeading(page)).toHaveCount(0);
+		await expect(titles(page)).toHaveText(FINISHED_OFFICIAL);
+	});
+
 	test("counts and explains the timetable's main halls", async ({ page }) => {
 		await open(page, "?view=plan");
 		await openSheet(page);

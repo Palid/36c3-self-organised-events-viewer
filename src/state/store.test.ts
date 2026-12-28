@@ -1010,6 +1010,40 @@ describe("showing the list instead of the Fahrplan", () => {
 	});
 });
 
+describe("showing the main halls instead of the chosen rooms", () => {
+	const over = make("over", { minutes: 5 });
+	const next = make("next", { start: at("13:00") });
+	const upstairs = make("upstairs", {
+		room: "attic",
+		day: 2,
+		start: at("13:00", "2026-12-28"),
+	});
+	const press = (sessions: Session[], layout: "desktop" | "phone") => {
+		load([...sessions, upstairs]);
+		store.layout.value = layout;
+		store.setView("plan");
+		store.toggleFacetValue("room", "attic");
+		expect(store.timeline.value.height).toBe(0);
+		const count = updates(() => store.filters.value, store.showMainHalls);
+		expect(count).toBe(1);
+		expect(store.planRooms.value).toEqual(MAIN_HALLS);
+		return [store.filters.value.showFinished, store.shownCount.value];
+	};
+
+	test("includes finished sessions once the day is over", () => {
+		expect(press([over], "phone")).toEqual([true, 1]);
+	});
+
+	test("changes nothing about finished ones while another session is to come", () => {
+		expect(press([over, next], "phone")).toEqual([false, 1]);
+	});
+
+	test("changes nothing about finished ones in the grid, which shows them", () => {
+		expect(press([over], "desktop")[0]).toBe(false);
+		expect(ids(store.gridMatches.value)).toEqual(["over"]);
+	});
+});
+
 describe("showing all sessions of a day", () => {
 	const over = make("over", { minutes: 5 });
 	const next = make("next", { start: at("13:00") });

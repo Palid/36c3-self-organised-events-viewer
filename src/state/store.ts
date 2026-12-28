@@ -389,13 +389,24 @@ export function showAllFilters(): void {
 	});
 }
 
+function addFinishedIfNothingElse(): void {
+	// The grid shows finished sessions without being asked.
+	if (listAddsFinished.value && !showsGrid.value) setShowFinished(true);
+}
+
+export function showMainHalls(): void {
+	batch(() => {
+		clearFacet("room");
+		addFinishedIfNothingElse();
+	});
+}
+
 export function showEverything(): void {
 	batch(() => {
 		searchText.value = "";
 		savedOnly.value = false;
 		showAllFilters();
-		// The grid shows finished sessions without being asked.
-		if (listAddsFinished.value && !showsGrid.value) setShowFinished(true);
+		addFinishedIfNothingElse();
 	});
 }
 

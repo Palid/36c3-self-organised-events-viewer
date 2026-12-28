@@ -6,7 +6,6 @@ import {
 } from "../../core/messages";
 import {
 	activeFilters,
-	clearFacet,
 	day,
 	daySessions,
 	gridMatches,
@@ -26,6 +25,7 @@ import {
 	showAllFilters,
 	showEverything,
 	showList,
+	showMainHalls,
 	showsGrid,
 	timeline,
 	view,
@@ -118,7 +118,7 @@ function FixButton({ state, look }: { state: Message; look: string }) {
 			const otherDay = otherDayWithSessions();
 			if (otherDay !== null) selectDay(otherDay);
 		},
-		"main-halls": () => clearFacet("room"),
+		"main-halls": showMainHalls,
 		"show-list": showList,
 	};
 
