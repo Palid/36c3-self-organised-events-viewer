@@ -123,6 +123,7 @@ describe("layoutTimeline", () => {
 		const grid = layoutTimeline(
 			[at("27T12:10", 5), at("27T13:00", 60)],
 			["x"],
+			undefined,
 			2,
 		);
 		expect(grid.pxPerMinute).toBe(2);
@@ -160,6 +161,79 @@ describe("layoutTimeline", () => {
 		);
 		expect(grid.height).toBe(3 * 240);
 		expect(grid.rooms[0]?.blocks[1]?.height).toBe(105 * 4 - 4);
+	});
+
+	describe("with sessions from an earlier day", () => {
+		const layout = (...list: Session[]) => {
+			const { from, height, rooms } = layoutTimeline(
+				list,
+				["x"],
+				new Date("2026-12-28T06:00:00+01:00"),
+			);
+			const blocks = rooms[0]?.blocks ?? [];
+			return {
+				from: from.toISOString(),
+				hours: height / 240,
+				blocks: blocks.map((b) => [b.top, b.height, b.lane, b.lanes]),
+			};
+		};
+		const own = at("28T10:15", 60);
+
+		it("cuts them off at the first hour of the day's own sessions", () => {
+			expect(layout(at("27T11:00", 30 * 60), own)).toEqual({
+				from: "2026-12-28T09:00:00.000Z",
+				hours: 7,
+				blocks: [
+					[0, 7 * 240 - 4, 0, 2],
+					[60, 236, 1, 2],
+				],
+			});
+			expect(layout(at("27T13:00", 80 * 60), own)).toEqual({
+				from: "2026-12-28T09:00:00.000Z",
+				hours: 2,
+				blocks: [
+					[0, 2 * 240 - 4, 0, 2],
+					[60, 236, 1, 2],
+				],
+			});
+		});
+
+		it("keeps the last hour of one that ends before the day's own sessions", () => {
+			expect(layout(at("28T01:00", 8 * 60), own)).toEqual({
+				from: "2026-12-28T07:00:00.000Z",
+				hours: 4,
+				blocks: [
+					[0, 236, 0, 1],
+					[2.25 * 240, 236, 0, 1],
+				],
+			});
+		});
+
+		it("shows a session that starts with the day from its start", () => {
+			expect(layout(at("28T06:00", 180), own)).toMatchObject({
+				from: "2026-12-28T05:00:00.000Z",
+				hours: 6,
+			});
+		});
+
+		it("never starts before the day", () => {
+			expect(layout(at("28T05:30", 60), own)).toMatchObject({
+				from: "2026-12-28T05:00:00.000Z",
+				hours: 6,
+				blocks: [
+					[0, 116, 0, 1],
+					[4.25 * 240, 236, 0, 1],
+				],
+			});
+		});
+
+		it("is one hour long when they also end on a later day", () => {
+			expect(layout(at("27T13:00", 80 * 60))).toEqual({
+				from: "2026-12-28T05:00:00.000Z",
+				hours: 1,
+				blocks: [[0, 236, 0, 1]],
+			});
+		});
 	});
 
 	it("is empty when no session is in the rooms", () => {

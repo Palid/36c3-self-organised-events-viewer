@@ -8,6 +8,7 @@ import { rowJumps } from "../../core/jump";
 import { overlapSentence } from "../../core/overlaps";
 import {
 	ariaSort,
+	cellText,
 	cellTitle,
 	startRepeats,
 	tableColumns,
@@ -49,16 +50,17 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 	const time = now.value;
 	const status = statusOf(session, time);
 	const overlaps = savedOverlaps.value.get(session.id);
+	const isOtherDay = session.day !== day.value;
 	const showsTitle = columns.some(({ key }) => key === "title");
 	return (
 		<tr
-			class={`table-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}`}
+			class={`table-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}${isOtherDay ? " is-other-day" : ""}`}
 			data-j={jump}
 		>
 			{columns.map((field, index) => {
 				const { key } = field;
-				const text = field.cell(session);
-				const title = cellTitle(field, session, time);
+				const text = cellText(field, session, day.value);
+				const title = cellTitle(field, session, time, day.value);
 				if (key === "title") {
 					return (
 						<th key={key} scope="row" title={title}>

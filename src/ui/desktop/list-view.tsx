@@ -1,6 +1,6 @@
 import type { TargetedMouseEvent } from "preact";
 import { TYPE_CLASS } from "../../core/colours";
-import { roomLabel, hubLabel } from "../../core/details";
+import { hubLabel, otherDayRange, roomLabel } from "../../core/details";
 import { fieldByKey, TYPE_LABEL } from "../../core/fields";
 import { groupJump } from "../../core/jump";
 import { overlapSentence } from "../../core/overlaps";
@@ -9,6 +9,7 @@ import { statusOf, whenLabel } from "../../core/time";
 import type { Session, Status } from "../../core/types";
 import {
 	current,
+	day,
 	expandNow,
 	listGroups,
 	now,
@@ -31,6 +32,7 @@ interface RowProps {
 function Row({ session, status, when, selected }: RowProps) {
 	const room = roomLabel(session);
 	const line = cardLine(session);
+	const range = otherDayRange(session, day.value);
 	const overlaps = savedOverlaps.value.get(session.id);
 	return (
 		<article
@@ -55,6 +57,11 @@ function Row({ session, status, when, selected }: RowProps) {
 						{session.title}
 					</button>
 				</h3>
+				{range && (
+					<div class="list-view__line">
+						<span class="list-view__about">{range}</span>
+					</div>
+				)}
 				{line && (
 					<div class="list-view__line">
 						<span class="list-view__about">{line}</span>

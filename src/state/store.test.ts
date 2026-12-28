@@ -131,6 +131,8 @@ describe("schedule", () => {
 	test("has no sessions and tracks, but every field, before the data is there", () => {
 		store.schedule.value = null;
 		expect(store.sessions.value).toEqual([]);
+		expect(store.daySessions.value).toEqual([]);
+		expect(store.timeline.value.height).toBe(0);
 		expect(store.fieldContext.value).toEqual({ tracks: [] });
 		expect(store.available.value).toEqual(FIELDS);
 		expect(store.current.value).toBeNull();
@@ -155,6 +157,76 @@ describe("schedule", () => {
 		expect(store.daySessions.value).toEqual([talk]);
 		store.selectDay(2);
 		expect(store.daySessions.value).toEqual([tomorrow]);
+	});
+});
+
+describe("a session that still runs from an earlier day", () => {
+	const night = make("night", {
+		title: "Workshop through the night",
+		start: at("11:00"),
+		minutes: 30 * 60,
+		type: "assembly",
+	});
+	const noon = (date: string) => at("12:05", date);
+
+	beforeEach(() => {
+		load([night, tomorrow]);
+		store.now.value = noon("2026-12-28");
+		store.day.value = 2;
+	});
+
+	test("is on now today, until it ends", () => {
+		expect(store.listGroups.value).toMatchObject([
+			{ id: "now", sessions: [tomorrow, night] },
+		]);
+		expect(store.tableGroups.value).toMatchObject([
+			{ id: "now", sessions: [night, tomorrow] },
+		]);
+		store.now.value = at("17:00", "2026-12-28");
+		store.setShowFinished(true);
+		expect(ids(visible())).toEqual(["tomorrow"]);
+		store.selectDay(1);
+		expect(ids(visible())).toEqual(["night"]);
+	});
+
+	test("follows the search, the filters and Saved", () => {
+		expect(ids(store.countPool.value)).toEqual(["night", "tomorrow"]);
+		store.setSearch("through the night");
+		expect(ids(visible())).toEqual(["night"]);
+		store.setSearch("");
+		store.toggleType("assembly");
+		expect(ids(visible())).toEqual(["tomorrow"]);
+		store.toggleType("assembly");
+		store.toggleSaved("night");
+		store.toggleSaved("tomorrow");
+		store.toggleSavedOnly();
+		expect(ids(visible())).toEqual(["night", "tomorrow"]);
+		expect(store.shownClashes.value).toBe(2);
+	});
+
+	test("opens on the day shown when that day has it, else on its own day", () => {
+		store.openSession("night");
+		expect(store.current.value).toBe(night);
+		expect(store.day.value).toBe(2);
+		store.selectDay(3);
+		store.openSession("night");
+		expect(store.day.value).toBe(1);
+	});
+
+	test("is on no day that the schedule does not hold", () => {
+		store.day.value = 9;
+		expect(store.daySessions.value).toEqual([]);
+		expect(store.timeline.value.height).toBe(0);
+	});
+
+	test("starts at the top of the Fahrplan grid", () => {
+		const { from, rooms } = store.timeline.value;
+		expect(from).toEqual(at("12:00", "2026-12-28"));
+		const blocks = rooms.flatMap((room) => room.blocks);
+		expect(blocks.map((b) => [b.session.id, b.top])).toEqual([
+			["night", 0],
+			["tomorrow", 0],
+		]);
 	});
 });
 

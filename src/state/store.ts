@@ -6,6 +6,7 @@ import {
 	type Signal,
 	signal,
 } from "@preact/signals";
+import { sessionsOnDay } from "../core/days";
 import {
 	activeFieldState,
 	availableFields,
@@ -117,7 +118,7 @@ export const filtersMoved: ReadonlySignal<boolean> = computed(() => {
 	);
 });
 export const daySessions: ReadonlySignal<Session[]> = computed(() =>
-	sessions.value.filter((s) => s.day === day.value),
+	schedule.value ? sessionsOnDay(schedule.value, day.value, now.value) : [],
 );
 export const looking: ReadonlySignal<boolean> = computed(
 	() => searchText.value.trim() !== "" || savedOnly.value,
@@ -157,7 +158,11 @@ export const planRooms: ReadonlySignal<string[]> = computed(() =>
 	timelineRooms(activeFilters.value.facets.room ?? []),
 );
 export const timeline: ReadonlySignal<Timeline> = computed(() =>
-	layoutTimeline(daySessions.value, planRooms.value),
+	layoutTimeline(
+		daySessions.value,
+		planRooms.value,
+		schedule.value?.days.find(({ index }) => index === day.value)?.start,
+	),
 );
 // While browsing, the query also leaves out finished sessions. No filter excludes those, so the grid counts them as matches.
 export const gridMatches: ReadonlySignal<Session[]> = computed(() =>
@@ -298,7 +303,9 @@ export function openSession(id: string): void {
 	batch(() => {
 		selectedId.value = id;
 		const session = sessions.value.find((s) => s.id === id);
-		if (session) day.value = session.day;
+		if (session && !daySessions.value.includes(session)) {
+			day.value = session.day;
+		}
 	});
 }
 

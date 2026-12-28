@@ -5,6 +5,7 @@ import {
 	dayLabels,
 	dayPhase,
 	nearestDayWithSessions,
+	sessionsOnDay,
 } from "./days";
 import type { Day, Payload, Session } from "./types";
 import { reviveSchedule } from "./wire";
@@ -57,6 +58,41 @@ describe("dayLabels", () => {
 			short: "Fri 1",
 			long: "Fri 1 Jan",
 		});
+	});
+});
+
+describe("sessionsOnDay", () => {
+	const night = make("27T11:00", 30 * 60);
+	const lounge = make("27T13:00", 80 * 60);
+	const early = make("28T05:30", 60);
+	const breakfast = { ...make("28T10:00", 60), day: 2 };
+	const list = [night, lounge, early, breakfast];
+	const shown = (day: number, time: string) =>
+		sessionsOnDay({ days, sessions: list }, day, at(time));
+
+	it("adds what still runs from an earlier day once the day has begun", () => {
+		expect(shown(1, "28T05:59")).toEqual([night, lounge, early]);
+		expect(shown(2, "28T05:59")).toEqual([breakfast]);
+		expect(shown(2, "28T06:00")).toEqual(list);
+	});
+
+	it("leaves it out from the moment it ends", () => {
+		expect(shown(2, "28T16:59")).toEqual([night, lounge, breakfast]);
+		expect(shown(2, "28T17:00")).toEqual([lounge, breakfast]);
+	});
+
+	it("adds a session of several days to each of them in turn", () => {
+		expect(shown(3, "29T12:00")).toEqual([lounge]);
+		expect(shown(2, "29T12:00")).toEqual([breakfast]);
+		expect(shown(4, "30T20:59")).toEqual([lounge]);
+		expect(shown(4, "30T21:00")).toEqual([]);
+	});
+
+	it("changes no other day", () => {
+		for (const time of ["27T12:00", "28T12:00", "29T12:00"]) {
+			expect(shown(1, time)).toEqual([night, lounge, early]);
+		}
+		expect(shown(3, "28T12:00")).toEqual([]);
 	});
 });
 

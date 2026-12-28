@@ -5,6 +5,7 @@ import { formatTime, statusOf } from "../../core/time";
 import { type Block, nowOffset } from "../../core/timeline";
 import {
 	current,
+	day,
 	gridMatches,
 	now,
 	openSession,
@@ -44,7 +45,7 @@ interface PlanBlockProps {
 function PlanBlock({ block, roomId, dimmed, selected }: PlanBlockProps) {
 	const id = useId();
 	const { session } = block;
-	const look = blockView(block, now.value, { dimmed, selected });
+	const look = blockView(block, now.value, { dimmed, selected }, day.value);
 	const finished = statusOf(session, now.value) === "over" ? "Finished" : "";
 	const status = dimmed ? "Does not match your search or filters" : finished;
 	const clashes = savedClashes.value.get(session.id);

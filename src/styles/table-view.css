@@ -27,6 +27,12 @@
 	overflow: visible;
 }
 
+/* The start names its day too. In a narrow column it takes two lines, which fit the height of the row. */
+.is-other-day .is-date {
+	line-height: 1.1;
+	white-space: normal;
+}
+
 .table-view td:is(.is-subtitle, .is-description) {
 	color: var(--muted);
 }
@@ -164,6 +170,10 @@
 	left: 0;
 	width: 100%;
 	height: max(35px, 1.3em + 1px);
+}
+
+.is-other-day .table-view__open {
+	height: max(35px, 2.2em + 1px);
 }
 
 .table-view__actions > div > :not(.table-view__open) {

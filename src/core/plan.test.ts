@@ -131,6 +131,18 @@ describe("blockView", () => {
 		expect(blockView(block(), now, plain).className).not.toContain("is-cut");
 	});
 
+	it("gives the day of the start of a session from an earlier day", () => {
+		const session = make("27T12:10", 30 * 60);
+		const view = (shownDay: number) =>
+			blockView(block({ session }), time("28T12:05"), plain, shownDay);
+		expect(view(1).head).toBe("12:10 to Mon 18:10");
+		expect(view(2).head).toBe("Day 1, Sun 12:10 to Mon 18:10");
+		const short = block({ session: make("28T05:30", 60) });
+		const early = blockView(short, time("28T06:05"), plain, 2);
+		expect(early.head).toBe("Day 1, Mon 05:30 to 06:30");
+		expect(early.className).toContain(" is-cut");
+	});
+
 	it("keeps room for the longer head of a session that is cut off", () => {
 		const session = make("27T12:10", 30 * 60);
 		expect(
