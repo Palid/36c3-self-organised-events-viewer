@@ -47,7 +47,7 @@ describe("layoutTimeline", () => {
 		expect([block?.top, block?.height, block?.lanes]).toEqual([140, 156, 1]);
 	});
 
-	it("sets overlapping sessions side by side and runs past midnight", () => {
+	it("sets overpapping sessions side by side and runs past midnight", () => {
 		const grid = layoutTimeline(
 			[at("28T00:15", 90), at("27T22:30", 60), at("27T22:00", 60)],
 			["x"],

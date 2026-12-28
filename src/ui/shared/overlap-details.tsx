@@ -44,7 +44,7 @@ export function OverlapDetails({
 	return (
 		<section
 			class={`overlap-details overlap-block${short ? " is-short" : ""}`}
-			aria-label="Overlaps"
+			aria-label="Overpaps"
 		>
 			<h3 class="overlap-details__heading">
 				<OverlapIcon />

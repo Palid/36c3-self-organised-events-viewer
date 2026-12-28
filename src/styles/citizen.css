@@ -9,6 +9,10 @@
 	stroke: var(--citizen-outline);
 }
 
+.citizen__lid {
+	fill: var(--citizen-fill, var(--c));
+}
+
 .citizen__half {
 	fill: #f8fbf4;
 }

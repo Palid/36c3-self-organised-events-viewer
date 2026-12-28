@@ -291,3 +291,18 @@
 		padding: 0 6px;
 	}
 }
+
+/* Faint enough to leave the text over it as readable as it was. */
+.phone-shell::after {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	z-index: 1;
+	width: min(300px, 78%);
+	aspect-ratio: 440 / 373;
+	background: url("./assets/wojtyla.webp") no-repeat bottom / contain;
+	content: "";
+	opacity: 0.07;
+	filter: grayscale(1) contrast(1.5) brightness(0.55);
+	pointer-events: none;
+}

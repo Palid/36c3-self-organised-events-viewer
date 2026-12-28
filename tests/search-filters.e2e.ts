@@ -1083,7 +1083,7 @@ test.describe("desktop", () => {
 				}
 				// A table column with nothing to search in, so it is not among the search fields.
 				if (use === "table column") {
-					await fieldSwitch(page, name("Overlap")).uncheck();
+					await fieldSwitch(page, name("Overpap")).uncheck();
 				}
 			};
 

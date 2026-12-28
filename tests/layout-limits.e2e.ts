@@ -288,7 +288,7 @@ function textProblems(page: Page): Promise<string[]> {
 					Math.max(one.box.top, other.box.top);
 				const height = Math.min(one.full, other.full);
 				if (across > 2 && down > height / 3) {
-					problems.push(`"${one.text}" overlaps "${other.text}"`);
+					problems.push(`"${one.text}" overpaps "${other.text}"`);
 				}
 			}
 		}
@@ -741,7 +741,7 @@ test.describe("larger browser text", () => {
 
 		for (const root of [20, 24]) {
 			for (const { name, show } of screens) {
-				test(`${layout} ${name} with ${root}px text: nothing is cut off or overlapping`, async ({
+				test(`${layout} ${name} with ${root}px text: nothing is cut off or overpapping`, async ({
 					page,
 					hasTouch,
 				}) => {

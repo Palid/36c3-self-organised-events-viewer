@@ -88,7 +88,7 @@ describe("blockView", () => {
 		]);
 	});
 
-	it("gives the track line to the overlap, at every height", () => {
+	it("gives the track line to the overpap, at every height", () => {
 		expect(
 			[24, 56, 74, 75, 76, 110, 140, 156, 196, 236].map((height) => {
 				const view = blockView(block({ height }), now, overlapping);

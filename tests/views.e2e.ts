@@ -756,8 +756,8 @@ test.describe("fahrplan", () => {
 	}) => {
 		await page.goto(`${DEBUG_URL}/?debug=parallel`);
 		const titles = [
-			"Made-up overlapping talk",
-			"Made-up second overlapping talk",
+			"Made-up overpapping talk",
+			"Made-up second overpapping talk",
 			"They Can’t Stop the Signal",
 		];
 		await expect(block(page, titles[0] as string)).toBeVisible();

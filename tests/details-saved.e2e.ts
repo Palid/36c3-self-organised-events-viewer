@@ -167,7 +167,7 @@ const relatedRow = (page: Page, time: string, title: string): Locator =>
 	});
 
 const overlaps = (page: Page): Locator =>
-	details(page).getByRole("region", { name: "Overlaps" });
+	details(page).getByRole("region", { name: "Overpaps" });
 
 const overlapTitle = (page: Page, title: string): Locator =>
 	overlaps(page).getByRole("button", { name: title, exact: true });
@@ -590,7 +590,7 @@ test.describe("saving", () => {
 	});
 });
 
-test.describe("overlaps and next in this room", () => {
+test.describe("overpaps and next in this room", () => {
 	test("lists only saved sessions that run at the same time", async ({
 		page,
 	}) => {
@@ -600,7 +600,7 @@ test.describe("overlaps and next in this room", () => {
 		await open(page, talk);
 
 		await expectInOrder(details(page), [
-			"Overlaps a saved session",
+			"Overpaps a saved session",
 			ceremony.title,
 			"Next in this room",
 		]);
@@ -613,7 +613,7 @@ test.describe("overlaps and next in this room", () => {
 		);
 	});
 
-	test("the overlap list follows what is saved", async ({ page }) => {
+	test("the overpap list follows what is saved", async ({ page }) => {
 		await start(page);
 		await open(page, ceremony);
 		await expect(overlaps(page)).toHaveCount(0);
@@ -621,7 +621,7 @@ test.describe("overlaps and next in this room", () => {
 
 		await star(page.getByRole("main"), talk.title).click();
 		await open(page, ceremony);
-		await expect(heading(page, "Would overlap a saved session")).toBeVisible();
+		await expect(heading(page, "Would overpap a saved session")).toBeVisible();
 		await expect(overlapTitle(page, talk.title)).toBeVisible();
 		await closeOnPhone(page);
 
@@ -630,7 +630,7 @@ test.describe("overlaps and next in this room", () => {
 		await expect(overlaps(page)).toHaveCount(0);
 	});
 
-	test("an overlap opens that session and moves focus to its title", async ({
+	test("an overpap opens that session and moves focus to its title", async ({
 		page,
 	}) => {
 		await start(page, { settings: { saved: [ceremony.id] } });

@@ -616,7 +616,7 @@ async function expectPane(page: Page, look: DetailsLook): Promise<void> {
 	// The drawings are older than the overlap block, which pushes down all that follows it.
 	let shift = 0;
 	if (look.overlap) {
-		const block = details.getByRole("region", { name: "Overlaps" });
+		const block = details.getByRole("region", { name: "Overpaps" });
 		await check(block).toBeVisible();
 		shift = ((await block.boundingBox())?.height ?? 0) + OVERLAP_GAP;
 	}
@@ -738,7 +738,7 @@ const LOBBY_PANE = {
 		FORMAT,
 	],
 	overlap: {
-		heading: "Would overlap 2 saved sessions",
+		heading: "Would overpap 2 saved sessions",
 		sessions: ["Notes from AI Hell", RAILWAY],
 	},
 	related: [
@@ -775,7 +775,7 @@ const FAIRPHONE_PANE: DetailsLook = {
 		["Recording", "Not recorded, be there"],
 	],
 	overlap: {
-		heading: "Would overlap 2 saved sessions",
+		heading: "Would overpap 2 saved sessions",
 		sessions: [RAILWAY, SENSORS],
 	},
 	related: [],
@@ -1387,7 +1387,7 @@ test.describe("desktop, 1440 by 1000", () => {
 			["Duration", 332.4, "■□■"],
 			["Room", 368.4, "■■■"],
 			["Description", 404.4, "□■ "],
-			["Overlap", 440.4, "□ □"],
+			["Overpap", 440.4, "□ □"],
 			["Language", 514.4, "□□■"],
 			["Speakers", 550.4, "■■□"],
 			["Track", 586.4, "■■■"],
@@ -2366,7 +2366,7 @@ test.describe("phone, 390 by 844", () => {
 		await button(main(page), DREAM).tap();
 		const screen = page.getByRole("dialog", { name: "Session details" });
 		const title = screen.getByRole("heading", { level: 2 });
-		const overlaps = screen.getByRole("region", { name: "Overlaps" });
+		const overlaps = screen.getByRole("region", { name: "Overpaps" });
 		const hub = screen.getByRole("link", { name: /^Open on the hub/ });
 		const ink = NEAR_BLACK;
 		await expectInOrder(screen, [
@@ -2378,7 +2378,7 @@ test.describe("phone, 390 by 844", () => {
 			"1 h 25 min left",
 			"B4/1_Workshop Space 2_round table",
 			"German and English",
-			"Would overlap 3 saved sessions",
+			"Would overpap 3 saved sessions",
 			"Notes from AI Hell",
 			RAILWAY,
 			SENSORS,

@@ -136,8 +136,8 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
 	parallel: async (page) => {
 		const titles = [
 			"They Can’t Stop the Signal",
-			"Made-up overlapping talk",
-			"Made-up second overlapping talk",
+			"Made-up overpapping talk",
+			"Made-up second overpapping talk",
 		];
 		const boxes = [];
 		for (const card of cardsOf(page, titles)) {

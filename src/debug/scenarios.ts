@@ -160,19 +160,19 @@ export const SCENARIOS: Scenario[] = [
 	{
 		name: "parallel",
 		title: "Sessions at the same time in one hall",
-		when: "The schedule puts overlapping sessions into one hall, by mistake or after a late change. The extra sessions are made up.",
+		when: "The schedule puts overpapping sessions into one hall, by mistake or after a late change. The extra sessions are made up.",
 		look: "The Fahrplan view. On a wide screen, the sessions in the hall “access” around 12:00 stand side by side and none covers another. On a phone they follow one another.",
 		view: "plan",
 		extra: [
 			madeUp(
-				"Made-up overlapping talk",
+				"Made-up overpapping talk",
 				"access",
 				"2026-12-27T11:50:00",
 				60,
 				"science",
 			),
 			madeUp(
-				"Made-up second overlapping talk",
+				"Made-up second overpapping talk",
 				"access",
 				"2026-12-27T12:00:00",
 				45,

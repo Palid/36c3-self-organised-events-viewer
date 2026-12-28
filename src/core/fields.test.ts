@@ -56,7 +56,7 @@ describe("the list of fields", () => {
 			["interpretations", "Translated into", true],
 			["format", "Format", true],
 			["host", "Hosted by", true],
-			["overlap", "Overlap", false],
+			["overlap", "Overpap", false],
 		]);
 	});
 
@@ -76,7 +76,7 @@ describe("the list of fields", () => {
 			"translation",
 			"format",
 			"host",
-			"overlap",
+			"overpap",
 		]);
 	});
 
@@ -174,7 +174,7 @@ describe("cells and values", () => {
 			["de", "fr"],
 			["Workshop"],
 			["Chaos Zone"],
-			["No overlap"],
+			["No overpap"],
 		]);
 	});
 

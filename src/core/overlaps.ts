@@ -43,7 +43,7 @@ export const countOverlaps = (
 	return counts;
 };
 
-const OVERLAPS = "Overlaps";
+const OVERLAPS = "Overpaps";
 
 const withSaved = (count: number): string =>
 	`with ${count} saved ${count === 1 ? "session" : "sessions"}`;
@@ -121,7 +121,7 @@ export const overlapOf = (s: Session, saved: Session[]): Overlap => {
 		others,
 		minutes,
 		parts,
-		tag: `${formatSpan(minutes)} overlap`,
+		tag: `${formatSpan(minutes)} overpap`,
 		share:
 			minutes >= s.minutes
 				? `All ${formatSpan(s.minutes)}`
@@ -156,16 +156,16 @@ export const recordingNote = (s: Session): string => {
 };
 
 export const overlapHeading = (count: number, isSaved: boolean): string => {
-	if (count === 0) return "No overlaps left";
+	if (count === 0) return "No overpaps left";
 	const what = count === 1 ? "a saved session" : `${count} saved sessions`;
-	return `${isSaved ? "Overlaps" : "Would overlap"} ${what}`;
+	return `${isSaved ? "Overpaps" : "Would overpap"} ${what}`;
 };
 
 export const shortOverlap = (
 	s: Session,
 	other: Session,
 ): { text: string; notRecorded: boolean } => ({
-	text: `${formatSpan(sharedMinutes(s, other))} overlap`,
+	text: `${formatSpan(sharedMinutes(s, other))} overpap`,
 	notRecorded: other.recorded === false,
 });
 
@@ -175,7 +175,7 @@ export const keepLabel = (count: number): string =>
 export const undoLabel = (count: number): string => `Undo, save ${count} again`;
 
 export const justSavedHeading = (count: number): string =>
-	`Saved, but it overlaps ${count === 1 ? "another one" : `${count} others`}`;
+	`Saved, but it overpaps ${count === 1 ? "another one" : `${count} others`}`;
 
 export interface Axis {
 	ticks: { label: string; at: number }[];
@@ -256,8 +256,8 @@ export const savedSummary = (saved: Session[]): string => {
 	const pairs = countOverlapPairs(saved);
 	const sessions = `${saved.length} ${saved.length === 1 ? "session" : "sessions"}`;
 	if (most > 2) return `${sessions}, up to ${most} at once`;
-	if (pairs === 0) return `${sessions}, no overlaps`;
-	return `${sessions}, ${pairs} ${pairs === 1 ? "overlap" : "overlaps"}`;
+	if (pairs === 0) return `${sessions}, no overpaps`;
+	return `${sessions}, ${pairs} ${pairs === 1 ? "overpap" : "overpaps"}`;
 };
 
 export const overlapZones = (

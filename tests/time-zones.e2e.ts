@@ -207,7 +207,7 @@ for (const moment of MOMENTS) {
 							expect(expected.details.join()).toContain(text);
 						}
 						expect(expected.details.join()).toContain(
-							"Would overlap a saved session",
+							"Would overpap a saved session",
 						);
 						if (view === "plan") {
 							expect(expected.now).toEqual([moment.clock]);
@@ -288,7 +288,7 @@ for (const timezoneId of [
 			await expect(details).toContainText("Official talk, 1 day 6 h");
 			await expect(details).toContainText("18:30 to Tue 00:30");
 			await expect(details).toContainText("1 day 5 h 25 min left");
-			await expect(details).toContainText("Would overlap a saved session");
+			await expect(details).toContainText("Would overpap a saved session");
 			await expect(
 				details.getByRole("button", { name: late.title, exact: true }),
 			).toBeVisible();

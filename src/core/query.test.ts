@@ -474,7 +474,7 @@ describe("groupForTable", () => {
 });
 
 describe("details", () => {
-	it("finds overlaps and what is next in the room", () => {
+	it("finds overpaps and what is next in the room", () => {
 		const lobby = get("The big lobby");
 		const saved = [
 			get("Notes from"),
@@ -508,7 +508,7 @@ describe("details", () => {
 		expect(ids(overlapsWith(running, [finished]))).toEqual(["finished"]);
 	});
 
-	it("finds overlaps across the change of the congress day at 06:00", () => {
+	it("finds overpaps across the change of the congress day at 06:00", () => {
 		const night = make("night", {
 			start: new Date("2026-12-28T05:30:00+01:00"),
 			minutes: 60,
@@ -560,7 +560,7 @@ describe("details", () => {
 	});
 });
 
-describe("the Overlap filter", () => {
+describe("the Overpap filter", () => {
 	const kept = make("kept", { start: at("12:00") });
 	const clashing = make("clashing", { start: at("12:15") });
 	const free = make("free", { start: at("14:00") });
@@ -578,9 +578,9 @@ describe("the Overlap filter", () => {
 			}).visible,
 		);
 
-	it("splits the sessions by whether they overlap a saved one", () => {
-		expect(chosen("Overlaps")).toEqual(["clashing"]);
-		expect(chosen("No overlap")).toEqual(["kept", "free"]);
+	it("splits the sessions by whether they overpap a saved one", () => {
+		expect(chosen("Overpaps")).toEqual(["clashing"]);
+		expect(chosen("No overpap")).toEqual(["kept", "free"]);
 	});
 
 	it("counts both options against the saved sessions", () => {
@@ -589,12 +589,12 @@ describe("the Overlap filter", () => {
 				({ value, count }) => [value, count],
 			),
 		).toEqual([
-			["Overlaps", 1],
-			["No overlap", 2],
+			["Overpaps", 1],
+			["No overpap", 2],
 		]);
 	});
 
-	it("sorts by overlap with the most lost first, then the other way", () => {
+	it("sorts by overpap with the most lost first, then the other way", () => {
 		const first = nextSort(BY_TIME, "overlap");
 		expect(first).toEqual({ key: "overlap", direction: -1 });
 		expect(nextSort(first, "overlap")).toEqual({
