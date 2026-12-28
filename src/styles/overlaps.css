@@ -196,6 +196,7 @@
 	white-space: nowrap;
 }
 
+.overlap-details__times,
 .overlap-details__short {
 	color: var(--muted);
 	font-size: 0.9375rem;

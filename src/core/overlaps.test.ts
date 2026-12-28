@@ -8,6 +8,7 @@ import {
 	keepLabel,
 	MANY,
 	mostAtOnce,
+	otherTimes,
 	overlapAxis,
 	overlapGroups,
 	overlapHeading,
@@ -517,6 +518,22 @@ describe("the short words about an overlap", () => {
 	it("counts what keeping and undoing change", () => {
 		expect(keepLabel(5)).toBe("Keep this, unsave 5");
 		expect(undoLabel(5)).toBe("Undo, save 5 again");
+	});
+});
+
+describe("the times of the other session", () => {
+	const session = (start: string, minutes: number) =>
+		({ start: new Date(`2026-12-${start}:00+01:00`), minutes }) as Session;
+	const short = session("27T13:00", 60);
+	const long = session("27T11:00", 30 * 60);
+
+	it("are left to the bars within one day", () => {
+		expect(otherTimes(short, short)).toBe("");
+	});
+
+	it("name the day when either session lasts into another", () => {
+		expect(otherTimes(long, short)).toBe("Sun 13:00 to 14:00");
+		expect(otherTimes(short, long)).toBe("Sun 11:00 to Mon 17:00");
 	});
 });
 

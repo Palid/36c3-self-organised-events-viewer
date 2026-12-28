@@ -2,6 +2,7 @@ import {
 	describeOverlap,
 	keepLabel,
 	MANY,
+	otherTimes,
 	overlapAxis,
 	overlapHeading,
 	overlapParts,
@@ -75,6 +76,7 @@ export function OverlapDetails({
 						/>
 					);
 					const line = shortOverlap(session, other);
+					const times = otherTimes(session, other);
 					return (
 						<div
 							class={`overlap-details__row${kept ? " is-unsaved" : ""}`}
@@ -99,6 +101,7 @@ export function OverlapDetails({
 								</button>
 							</div>
 							<div class="overlap-details__rest">
+								{times && <div class="overlap-details__times">{times}</div>}
 								{short ? (
 									<>
 										<div class="overlap-details__short">
