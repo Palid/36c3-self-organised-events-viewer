@@ -26,6 +26,7 @@ import {
 	showAllFilters,
 	showEverything,
 	showList,
+	showsGrid,
 	timeline,
 	view,
 } from "../../state/store";
@@ -73,13 +74,12 @@ export async function revealSessions(
 const otherDayWithSessions = () =>
 	nearestDayWithSessions(sessions.value, schedule.value?.days ?? [], day.value);
 
-const showsGrid = () => layout.value === "desktop" && view.value === "plan";
-
-const matches = () => (showsGrid() ? gridMatches.value : query.value.visible);
+const matches = () =>
+	showsGrid.value ? gridMatches.value : query.value.visible;
 
 const currentEmptyState = () =>
 	emptyState({
-		grid: showsGrid(),
+		grid: showsGrid.value,
 		day: day.value,
 		phase: dayPhase(daySessions.value, now.value),
 		text: searchText.value,
@@ -101,7 +101,7 @@ const currentEmptyState = () =>
 	});
 
 // The grid stays on screen as outlines, so its message goes above it instead of taking its place.
-const isAboveGrid = () => showsGrid() && timeline.value.height > 0;
+const isAboveGrid = () => showsGrid.value && timeline.value.height > 0;
 
 export const emptyAnnouncement = (): string | undefined => {
 	const state = currentEmptyState();

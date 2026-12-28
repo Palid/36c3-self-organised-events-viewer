@@ -269,6 +269,50 @@ describe("emptyState", () => {
 		expect(empty({ ...finished, phase: "over" })?.head).toBe("Day 2 is over");
 	});
 
+	it("names the main halls when every finished match is outside them", () => {
+		const cards = { cardGroups: 0, gridHeight: 100, listAddsFinished: true };
+		expect(empty({ ...cards, phase: "over" })).toEqual({
+			...noMatchInMainHalls,
+			action: "Show the list with finished sessions",
+		});
+		expect(empty({ ...cards, phase: "over", gridMatches: 1 })?.head).toBe(
+			"Day 2 is over",
+		);
+		expect(empty({ ...cards, phase: "over", listAddsFinished: false })).toEqual(
+			hidesEverything,
+		);
+	});
+
+	it("shows a session after one press on a day that is over", () => {
+		const cards = { cardGroups: 0, gridHeight: 100 };
+		const cases: Partial<EmptyInput>[] = [
+			{ listAddsFinished: true },
+			{ ...cards, listAddsFinished: true },
+			{ ...cards, listAddsFinished: true, gridMatches: 1 },
+			{ ...cards, visible: 1 },
+			{ cardGroups: 0, visible: 1 },
+			{ cardGroups: 0, listAddsFinished: true },
+			{ grid: true, gridHeight: 100, visible: 1 },
+			{ grid: true, gridHeight: 100, visible: 1, listAddsFinished: true },
+			{ grid: true, visible: 1, listAddsFinished: true },
+		];
+		for (const one of cases) {
+			const input: EmptyInput = { ...nothingVisible, phase: "over", ...one };
+			const fix = emptyState(input)?.fix as EmptyFix;
+			expect(["show-finished", "show-list"]).toContain(fix);
+			const inCards = fix === "show-finished" && input.cardGroups !== null;
+			expect(
+				emptyState({
+					...input,
+					grid: false,
+					listAddsFinished: false,
+					visible: input.visible + Number(input.listAddsFinished),
+					cardGroups: inCards ? input.gridMatches : null,
+				}),
+			).toBeNull();
+		}
+	});
+
 	it("does not deny a finished match of a search", () => {
 		const search = { text: "owl" };
 		expect(empty({ ...search, visible: 1 })).toBeNull();

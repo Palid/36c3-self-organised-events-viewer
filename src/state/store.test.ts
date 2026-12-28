@@ -1010,6 +1010,49 @@ describe("showing the list instead of the Fahrplan", () => {
 	});
 });
 
+describe("showing all sessions of a day", () => {
+	const over = make("over", { minutes: 5 });
+	const next = make("next", { start: at("13:00") });
+	const hideAll = {
+		filters: () => store.toggleType("official"),
+		search: () => store.setSearch("zeppelin"),
+		saved: () => store.toggleSavedOnly(),
+	};
+	const press = (hide: () => void) => {
+		hide();
+		expect(ids(visible())).toEqual([]);
+		store.showEverything();
+		return [store.filters.value.showFinished, ids(visible())];
+	};
+
+	for (const [name, hide] of Object.entries(hideAll)) {
+		for (const layout of ["desktop", "phone"] as const) {
+			for (const view of ["list", "table", "plan"] as const) {
+				if (layout === "desktop" && view === "plan") continue;
+				test(`includes finished ones once the day is over: ${name}, ${layout} ${view}`, () => {
+					load([over]);
+					store.layout.value = layout;
+					store.setView(view);
+					expect(press(hide)).toEqual([true, ["over"]]);
+					expect(store.shownCount.value).toBe(1);
+				});
+			}
+		}
+	}
+
+	test("changes nothing about finished ones while another session is to come", () => {
+		load([over, next]);
+		expect(press(hideAll.filters)).toEqual([false, ["next"]]);
+	});
+
+	test("changes nothing about finished ones in the grid, which shows them", () => {
+		load([over]);
+		store.setView("plan");
+		expect(press(hideAll.filters)).toEqual([false, []]);
+		expect(ids(store.gridMatches.value)).toEqual(["over"]);
+	});
+});
+
 describe("overlaps with saved sessions", () => {
 	const first = make("first", { start: at("13:00"), minutes: 60 });
 	const second = make("second", { start: at("13:30"), minutes: 60 });

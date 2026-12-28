@@ -169,6 +169,9 @@ export const gridMatches: ReadonlySignal<Session[]> = computed(() =>
 export const listAddsFinished: ReadonlySignal<boolean> = computed(
 	() => gridMatches.value.length > 0 && query.value.visible.length === 0,
 );
+export const showsGrid: ReadonlySignal<boolean> = computed(
+	() => layout.value === "desktop" && view.value === "plan",
+);
 export const planCardGroups: ReadonlySignal<Group[]> = computed(() =>
 	groupForTable(
 		query.value.visible.filter((s) => planRooms.value.includes(s.room)),
@@ -391,6 +394,8 @@ export function showEverything(): void {
 		searchText.value = "";
 		savedOnly.value = false;
 		showAllFilters();
+		// The grid shows finished sessions without being asked.
+		if (listAddsFinished.value && !showsGrid.value) setShowFinished(true);
 	});
 }
 

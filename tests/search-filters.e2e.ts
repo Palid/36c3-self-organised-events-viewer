@@ -283,6 +283,38 @@ test("offers finished sessions only when one passes the filters", async ({
 	await expect(titles(page)).toHaveText(["Miniatur Wunderland"]);
 });
 
+test("shows finished sessions with all others once the day is over", async ({
+	page,
+	viewport,
+}) => {
+	const phone = (viewport?.width ?? 0) < 1080;
+	const type = (phone ? sheet(page) : sidebar(page)).getByRole("group", {
+		name: "Type",
+	});
+	const showAll = button(page.getByRole("main"), "Show all sessions");
+	const start = async (search = "") => {
+		await page.goto(`${DEBUG_URL}/?debug=day-over${search}`);
+		await expect(emptyHeading(page)).toBeVisible();
+	};
+
+	await start();
+	if (phone) await button(page, "Filters").click();
+	for (const name of ["Official", "Assembly", "Self-organized", "Other"]) {
+		await option(type, name).uncheck();
+	}
+	if (phone) await page.keyboard.press("Escape");
+	await message(page, "Your filters hide every session.");
+	await showAll.click();
+	await expect(emptyHeading(page)).toHaveCount(0);
+	await expect(titles(page).first()).toBeVisible();
+
+	await start("&q=zeppelin");
+	await message(page, "No session on Day 1 matches “zeppelin”.");
+	await showAll.click();
+	await expect(emptyHeading(page)).toHaveCount(0);
+	await expect(titles(page).first()).toBeVisible();
+});
+
 test.describe("desktop", () => {
 	test.skip(({ viewport }) => (viewport?.width ?? 0) < 1080, "desktop layout");
 
@@ -1218,6 +1250,26 @@ test.describe("phone", () => {
 		await expect(status).toHaveText("Nothing here", { timeout: 2000 });
 		await fieldSwitch(page, "Search in Description").check();
 		await expect(status).toHaveText("1 session", { timeout: 2000 });
+	});
+
+	test("names the main halls when only sessions outside them have finished", async ({
+		page,
+	}) => {
+		await page.goto(`${DEBUG_URL}/?debug=day-over&view=plan`);
+		await expect(emptyHeading(page)).toHaveText("Day 1 is over");
+		await openSheet(page);
+		for (const name of ["Official", "Assembly", "Self-organized"]) {
+			await option(sheet(page), name).uncheck();
+		}
+		await page.keyboard.press("Escape");
+		await expect(sheet(page)).toBeHidden();
+
+		await message(
+			page,
+			"None of the sessions that match is in the main halls.",
+		);
+		await button(page, "Show the list with finished sessions").click();
+		await expect(titles(page)).toHaveText(["Miniatur Wunderland"]);
 	});
 
 	test("counts and explains the timetable's main halls", async ({ page }) => {
