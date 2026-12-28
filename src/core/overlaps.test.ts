@@ -8,20 +8,17 @@ import {
 	justSavedHeading,
 	MANY,
 	mostAtOnce,
-	OVERLAPS,
 	overlapAxis,
 	overlapGroups,
 	overlapHeading,
 	overlapOf,
 	overlapParts,
-	overlapSentence,
 	overlapZones,
 	recordingNote,
 	savedNotice,
 	savedSummary,
 	sharedMinutes,
 	toUnsave,
-	withSaved,
 } from "./overlaps";
 import { overlapsWith } from "./query";
 import { formatTime } from "./time";
@@ -158,13 +155,6 @@ describe("countOverlaps, for a full day", () => {
 });
 
 describe("wording", () => {
-	it("starts every mark with the same word", () => {
-		expect(OVERLAPS).toBe("Overlaps");
-		expect(withSaved(1)).toBe("with 1 saved session");
-		expect(overlapSentence(1)).toBe("Overlaps with 1 saved session");
-		expect(overlapSentence(2)).toBe("Overlaps with 2 saved sessions");
-	});
-
 	it("says what a save leads to and how many saved sessions overlap", () => {
 		expect(savedNotice(1)).toBe("Saved. Overlaps with 1 saved session.");
 		expect(savedNotice(3)).toBe("Saved. Overlaps with 3 saved sessions.");

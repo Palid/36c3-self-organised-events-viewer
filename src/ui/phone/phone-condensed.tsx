@@ -10,11 +10,11 @@ import {
 	now,
 	openSession,
 	saved,
+	savedOverlaps,
 	tableGroups,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
-import { StarIcon } from "../shared/icons";
-import { OverlapMark } from "../shared/overlap-mark";
+import { OverlapIcon, StarIcon } from "../shared/icons";
 
 export function PhoneCondensed() {
 	const time = now.value;
@@ -26,54 +26,64 @@ export function PhoneCondensed() {
 			{groups.map((group) => (
 				<section key={group.id}>
 					<h2 class="phone-condensed__heading display">{group.heading}</h2>
-					{group.sessions.map((session, index) => (
-						<article
-							key={session.id}
-							class={`phone-condensed__row hoverable ${TYPE_CLASS[session.type]}`}
-							data-j={jumps.get(session.id)}
-						>
-							<span
-								class={
-									startRepeats(group.sessions, index, sort)
-										? "start-time is-repeat"
-										: "start-time"
-								}
+					{group.sessions.map((session, index) => {
+						const overlap = savedOverlaps.value.get(session.id);
+						return (
+							<article
+								key={session.id}
+								class={`phone-condensed__row hoverable ${TYPE_CLASS[session.type]}`}
+								data-j={jumps.get(session.id)}
 							>
-								{startLabel(session, day.value)}
-							</span>
-							<Citizen
-								type={session.type}
-								size={22}
-								over={statusOf(session, time) === "over"}
-								label={TYPE_LABEL[session.type]}
-							/>
-							<div class="phone-condensed__text">
-								<h3 class="phone-condensed__title">
-									<button
-										type="button"
-										class="cover"
-										data-session={session.id}
-										onClick={() => openSession(session.id)}
-									>
-										{session.title}
-									</button>
-								</h3>
-								<div class="phone-condensed__meta">
-									<span class="phone-condensed__room">
-										{roomLabel(session)}
-									</span>
-									<OverlapMark session={session} />
-									<span>{whenLabel(session, time)}</span>
-								</div>
-							</div>
-							{saved.value.has(session.id) && (
-								<span class="phone-condensed__saved">
-									<StarIcon filled />
-									<span class="visually-hidden">{saveWord(true)}</span>
+								<span
+									class={
+										startRepeats(group.sessions, index, sort)
+											? "start-time is-repeat"
+											: "start-time"
+									}
+								>
+									{startLabel(session, day.value)}
 								</span>
-							)}
-						</article>
-					))}
+								<Citizen
+									type={session.type}
+									size={22}
+									over={statusOf(session, time) === "over"}
+									label={TYPE_LABEL[session.type]}
+								/>
+								<div class="phone-condensed__text">
+									<h3 class="phone-condensed__title">
+										<button
+											type="button"
+											class="cover"
+											data-session={session.id}
+											onClick={() => openSession(session.id)}
+										>
+											{session.title}
+										</button>
+									</h3>
+									<div class="phone-condensed__meta">
+										<span class="phone-condensed__room">
+											{roomLabel(session)}
+										</span>
+										{overlap ? (
+											<span class="phone-condensed__overlap">
+												<OverlapIcon />
+												{overlap.share}
+												<span class="visually-hidden"> overlap</span>
+											</span>
+										) : (
+											<span>{whenLabel(session, time)}</span>
+										)}
+									</div>
+								</div>
+								{saved.value.has(session.id) && (
+									<span class="phone-condensed__saved">
+										<StarIcon filled />
+										<span class="visually-hidden">{saveWord(true)}</span>
+									</span>
+								)}
+							</article>
+						);
+					})}
 				</section>
 			))}
 		</div>

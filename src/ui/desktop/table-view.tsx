@@ -5,7 +5,6 @@ import { dayLabels } from "../../core/days";
 import { detailsLabel, hubLabel } from "../../core/details";
 import { TYPE_LABEL } from "../../core/fields";
 import { rowJumps } from "../../core/jump";
-import { overlapSentence } from "../../core/overlaps";
 import {
 	ariaSort,
 	cellText,
@@ -24,14 +23,12 @@ import {
 	detailsOpen,
 	now,
 	openSession,
-	savedOverlaps,
 	schedule,
 	sortBy,
 	tableGroups,
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon, SortIcon } from "../shared/icons";
-import { OverlapMark } from "../shared/overlap-mark";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -49,16 +46,14 @@ interface RowProps {
 function Row({ session, columns, selected, repeat, jump }: RowProps) {
 	const time = now.value;
 	const status = statusOf(session, time);
-	const overlaps = savedOverlaps.value.get(session.id);
 	const shows = (name: string) => columns.some(({ key }) => key === name);
-	const showsTitle = shows("title");
 	const namesDay = shows("date") && session.day !== day.value;
 	return (
 		<tr
 			class={`table-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}${namesDay ? " names-day" : ""}`}
 			data-j={jump}
 		>
-			{columns.map((field, index) => {
+			{columns.map((field) => {
 				const { key } = field;
 				const text = cellText(field, session, day.value);
 				const title = cellTitle(field, session, time, day.value);
@@ -73,7 +68,6 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 									label={TYPE_LABEL[session.type]}
 								/>
 								<span class="table-view__text">{text}</span>
-								<OverlapMark session={session} />
 							</span>
 						</th>
 					);
@@ -100,7 +94,6 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 						) : (
 							text
 						)}
-						{!showsTitle && index === 0 && <OverlapMark session={session} />}
 					</td>
 				);
 			})}
@@ -110,7 +103,6 @@ function Row({ session, columns, selected, repeat, jump }: RowProps) {
 						type="button"
 						class="table-view__open cover"
 						data-session={session.id}
-						title={overlaps ? overlapSentence(overlaps) : undefined}
 						aria-label={detailsLabel(session.title)}
 						aria-current={selected ? "true" : undefined}
 						onClick={() => openSession(session.id)}

@@ -35,12 +35,12 @@ export const countOverlaps = (
 	return counts;
 };
 
-export const OVERLAPS = "Overlaps";
+const OVERLAPS = "Overlaps";
 
-export const withSaved = (count: number): string =>
+const withSaved = (count: number): string =>
 	`with ${count} saved ${count === 1 ? "session" : "sessions"}`;
 
-export const overlapSentence = (count: number): string =>
+const overlapSentence = (count: number): string =>
 	`${OVERLAPS} ${withSaved(count)}`;
 
 export const savedNotice = (count: number): string =>

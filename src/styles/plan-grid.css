@@ -69,7 +69,8 @@
 
 .plan-block__when,
 .plan-block__speakers,
-.plan-block__track {
+.plan-block__track,
+.plan-block__overlap {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -151,6 +152,7 @@
 
 .plan-block__body {
 	--inset: 4px;
+	--pad: 10px;
 	display: grid;
 	grid-template-rows: repeat(3, min-content) minmax(min-content, 1fr);
 	grid-template-columns: minmax(0, 1fr);
@@ -166,6 +168,19 @@
 	border-top: 6px solid var(--c);
 	background: var(--dark-block);
 	color: var(--ink);
+}
+
+.plan-block.is-overlapping .plan-block__body {
+	--pad: 24px;
+	position: relative;
+}
+
+.plan-block__body .overlap-stripes {
+	width: 14px;
+}
+
+[data-theme="dark"] .plan-block .overlap-stripes {
+	--stripe: var(--c);
 }
 
 .plan-block:hover .plan-block__body {
@@ -193,7 +208,7 @@
 	display: flex;
 	align-items: center;
 	height: 1.625rem;
-	margin: var(--inset) 6px 0 10px;
+	margin: var(--inset) 6px 0 var(--pad);
 	font-size: 0.875rem;
 }
 
@@ -209,15 +224,9 @@
 	overflow: hidden;
 }
 
-.plan-block .overlap-mark {
-	flex: none;
-	margin-left: 6px;
-}
-
-.plan-block .overlap-mark svg {
-	width: 19px;
-	height: 19px;
-	margin-right: 0;
+/* In a narrow lane the star moves over the stripes, so that it stays inside the block. */
+.plan-block.is-overlapping .plan-block__head {
+	margin-left: min(var(--pad), 100% - 38px);
 }
 
 .plan-block .star-button {
@@ -272,7 +281,7 @@
 }
 
 .plan-block__title button {
-	padding: 0 10px;
+	padding: 0 10px 0 var(--pad);
 	font-weight: 700;
 }
 
@@ -298,26 +307,43 @@
 	left: 3px;
 }
 
+/* The body is positioned here, so the cover already stops at its sides. */
+.plan-block.is-overlapping .cover::after {
+	right: 0;
+	left: 0;
+}
+
 /* The outline of the open session lies where the focus ring goes. */
 .plan-block.is-selected .cover:focus-visible::after {
 	outline-offset: -8px;
 }
 
 .plan-block__speakers,
-.plan-block__track {
+.plan-block__track,
+.plan-block__overlap {
 	font-size: 0.875rem;
 	line-height: 1.125rem;
 }
 
 .plan-block__speakers {
 	grid-area: 3 / 1;
-	margin: 6px 6px 0 10px;
+	margin: 6px 6px 0 var(--pad);
 }
 
-.plan-block__track {
+.plan-block__overlap {
+	font-weight: 700;
+}
+
+.plan-block__track,
+.plan-block__body > .plan-block__overlap {
 	grid-area: 4 / 1;
 	align-self: end;
-	margin: 0 6px 8px 10px;
+	margin: 0 6px 8px var(--pad);
+}
+
+.plan-block__head .plan-block__overlap {
+	flex: 1;
+	min-width: 0;
 }
 
 [data-theme="dark"] .plan-block:not(.is-past, .is-dim) .plan-block__track {

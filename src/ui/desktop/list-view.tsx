@@ -3,7 +3,6 @@ import { TYPE_CLASS } from "../../core/colours";
 import { hubLabel, otherDayRange, roomLabel } from "../../core/details";
 import { fieldByKey, TYPE_LABEL } from "../../core/fields";
 import { groupJump } from "../../core/jump";
-import { overlapSentence } from "../../core/overlaps";
 import { cardLine } from "../../core/query";
 import { statusOf, whenLabel } from "../../core/time";
 import type { Session, Status } from "../../core/types";
@@ -18,7 +17,7 @@ import {
 } from "../../state/store";
 import { Citizen } from "../shared/citizen";
 import { ArrowIcon, ChevronIcon } from "../shared/icons";
-import { OverlapMark } from "../shared/overlap-mark";
+import { OverlapLine } from "../shared/overlap-warning";
 import { ProgressPie } from "../shared/progress-pie";
 import { StarButton } from "../shared/star-button";
 
@@ -33,7 +32,7 @@ function Row({ session, status, when, selected }: RowProps) {
 	const room = roomLabel(session);
 	const line = cardLine(session);
 	const range = otherDayRange(session, day.value);
-	const overlaps = savedOverlaps.value.get(session.id);
+	const overlap = savedOverlaps.value.get(session.id);
 	return (
 		<article
 			class={`list-view__row hoverable${selected ? ` plane ${TYPE_CLASS[session.type]}` : ""}`}
@@ -50,7 +49,6 @@ function Row({ session, status, when, selected }: RowProps) {
 						type="button"
 						class="cover"
 						data-session={session.id}
-						title={overlaps ? overlapSentence(overlaps) : undefined}
 						aria-current={selected ? "true" : undefined}
 						onClick={() => openSession(session.id)}
 					>
@@ -65,14 +63,13 @@ function Row({ session, status, when, selected }: RowProps) {
 				{line && (
 					<div class="list-view__line">
 						<span class="list-view__about">{line}</span>
-						<OverlapMark session={session} />
 					</div>
 				)}
+				{overlap && <OverlapLine overlap={overlap} />}
 			</div>
 			<div class="list-view__meta">
 				<div class="list-view__room" title={room}>
 					<span class="list-view__place">{room}</span>
-					{!line && <OverlapMark session={session} />}
 				</div>
 				<div class="list-view__when">
 					{status === "live" && <ProgressPie session={session} />}

@@ -1375,7 +1375,13 @@ describe("overlaps with saved sessions", () => {
 	const second = make("second", { start: at("13:30"), minutes: 60 });
 	const unsaved = make("unsaved", { start: at("13:45") });
 	const touching = make("touching", { start: at("14:30") });
-	const counts = () => Object.fromEntries(store.savedOverlaps.value);
+	const warnings = () =>
+		Object.fromEntries(
+			[...store.savedOverlaps.value].map(([id, o]) => [
+				id,
+				[o.share, o.against],
+			]),
+		);
 	const clashes = () => Object.fromEntries(store.savedClashes.value);
 	const spoken = () => store.newClash.value?.count;
 
@@ -1385,26 +1391,29 @@ describe("overlaps with saved sessions", () => {
 		store.saved.value = new Set();
 	});
 
-	test("follow every save, for saved and unsaved sessions", () => {
-		expect(counts()).toEqual({});
+	test("follow every save, and only for saved sessions", () => {
+		expect(warnings()).toEqual({});
 		store.toggleSaved("first");
-		expect(counts()).toEqual({ second: 1, unsaved: 1 });
+		expect(warnings()).toEqual({});
 		expect(clashes()).toEqual({});
 		store.toggleSaved("second");
-		expect(counts()).toEqual({ first: 1, second: 1, unsaved: 2 });
+		expect(warnings()).toEqual({
+			first: ["30 of 60 min", "second"],
+			second: ["30 of 60 min", "first"],
+		});
 		expect(clashes()).toEqual({ first: 1, second: 1 });
 		store.toggleSaved("first");
-		expect(counts()).toEqual({ first: 1, unsaved: 1 });
+		expect(warnings()).toEqual({});
 	});
 
 	test("leave out saved sessions that the schedule no longer holds", () => {
 		store.saved.value = new Set(["first", "second"]);
 		load([first, unsaved]);
-		expect(counts()).toEqual({ unsaved: 1 });
+		expect(warnings()).toEqual({});
 		expect(clashes()).toEqual({});
 	});
 
-	test("are not counted again when the clock moves", () => {
+	test("are not worked out again when the clock moves", () => {
 		store.saved.value = new Set(["first", "second"]);
 		const count = updates(
 			() => store.savedOverlaps.value,

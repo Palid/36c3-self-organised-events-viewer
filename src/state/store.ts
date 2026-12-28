@@ -23,7 +23,7 @@ import {
 	emptyState,
 	type Outcome,
 } from "../core/messages";
-import { countOverlaps } from "../core/overlaps";
+import { countOverlaps, type Overlap, overlapOf } from "../core/overlaps";
 import {
 	BY_TIME,
 	clearFilter,
@@ -330,8 +330,15 @@ export const detailsOpen: ReadonlySignal<boolean> = computed(
 export const savedSessions: ReadonlySignal<Session[]> = computed(() =>
 	sessions.value.filter((s) => saved.value.has(s.id)),
 );
-export const savedOverlaps: ReadonlySignal<ReadonlyMap<string, number>> =
-	computed(() => countOverlaps(sessions.value, savedSessions.value));
+export const savedOverlaps: ReadonlySignal<ReadonlyMap<string, Overlap>> =
+	computed(
+		() =>
+			new Map(
+				savedSessions.value
+					.map((s) => [s.id, overlapOf(s, savedSessions.value)] as const)
+					.filter(([, overlap]) => overlap.others.length),
+			),
+	);
 export const savedClashes: ReadonlySignal<ReadonlyMap<string, number>> =
 	computed(() => countOverlaps(savedSessions.value, savedSessions.value));
 // The desktop grid also shows the sessions that do not match, as outlines.
