@@ -1079,6 +1079,11 @@ const openLive = async (
 	await expect(sessionButton(page, TALK)).toBeVisible();
 };
 
+const sessionList = (page: Page) =>
+	page.locator(".desktop-shell__list, .phone-shell__list");
+const scrolled = (page: Page) =>
+	sessionList(page).evaluate((one) => one.scrollTop);
+
 const setClock = async (page: Page, time: string) => {
 	await fixClock(page, time);
 	await page.evaluate(() =>
@@ -1116,8 +1121,7 @@ test.describe("when the clock moves on", () => {
 					.first()
 					.getByRole("button", { name: TALK, exact: true }),
 			).toHaveCount(1);
-			// The list stays where it is, so the row may have moved out of sight.
-			await expect(control).toBeFocused();
+			await expectFocus(control);
 		});
 	}
 
@@ -1140,11 +1144,171 @@ test.describe("when the clock moves on", () => {
 	});
 });
 
-test.describe("the place in the list", () => {
-	const list = (page: Page) =>
-		page.locator(".desktop-shell__list, .phone-shell__list");
-	const scrolled = (page: Page) => list(page).evaluate((one) => one.scrollTop);
+test.describe("a focused session that moves", () => {
+	const AT_12_06 = "2026-12-27T12:06:00+01:00";
 
+	const withTalk = (change: { start?: string; minutes?: number }) =>
+		sample.sessions.map((session) =>
+			session.id === idOf(TALK) ? { ...session, ...change } : session,
+		);
+	// Enough sessions on now to fill more than one screen.
+	const live = sample.sessions.slice(0, 1).flatMap((session) =>
+		Array.from({ length: 40 }, (_, index) => ({
+			...session,
+			id: `live-${index}`,
+			title: `Workshop ${index}`,
+			start: "2026-12-27T12:00:00+01:00",
+			minutes: 60,
+		})),
+	);
+
+	// Chromium adjusts the scroll position when rows above come or go, and may follow the focused row. Not every browser does.
+	const stopAnchoring = (page: Page) =>
+		sessionList(page).evaluate((list) => {
+			list.style.overflowAnchor = "none";
+		});
+
+	// The longer it lasts, the higher it stands in "On now".
+	const openBelowNow = async (page: Page, minutes: number) => {
+		await openLive(page, "", {
+			sessions: [...live, ...withTalk({ start: AT_12_06, minutes })],
+		});
+		await stopAnchoring(page);
+		await press(page, button(page, /^Show \d+ more on now$/), "Enter");
+		await expect(sessionButtons(page).nth(live.length)).toBeAttached();
+	};
+
+	const inView = (target: Locator) =>
+		target.evaluate((control) => {
+			const list = control.closest(".desktop-shell__list, .phone-shell__list");
+			const heading =
+				control.closest("section")?.firstElementChild ??
+				list?.querySelector("thead th");
+			if (!list || !heading) throw new Error("The control is not in the list.");
+			const box = control.getBoundingClientRect();
+			return (
+				box.top >= heading.getBoundingClientRect().bottom &&
+				box.bottom <= list.getBoundingClientRect().bottom
+			);
+		});
+
+	const expectStarted = (page: Page) =>
+		expect(
+			main(page)
+				.locator("section")
+				.first()
+				.locator(`[data-session="${idOf(TALK)}"]`),
+		).toHaveCount(1);
+
+	for (const { name, find } of [
+		{ name: "button", find: sessionButton },
+		{ name: "star", find: star },
+	]) {
+		test(`comes into view when it starts, on its ${name}`, async ({ page }) => {
+			await openBelowNow(page, 110);
+			const control = find(page, TALK);
+			await tabTo(page, control);
+			const before = await scrolled(page);
+			expect(before).toBeGreaterThan(300);
+
+			await setClock(page, AT_12_06);
+
+			await expectStarted(page);
+			await expectFocus(control);
+			await expect.poll(() => inView(control)).toBe(true);
+			expect(await scrolled(page)).toBeLessThan(before - 300);
+		});
+	}
+
+	test("does not move the list after a click", async ({ page }) => {
+		await openBelowNow(page, 110);
+		const control = star(page, TALK);
+		await control.click();
+		await expect(control).toBeFocused();
+		const before = await scrolled(page);
+		expect(before).toBeGreaterThan(300);
+
+		await setClock(page, AT_12_06);
+
+		await expectStarted(page);
+		await expect(control).toBeFocused();
+		expect(await inView(control)).toBe(false);
+		expect(await scrolled(page)).toBe(before);
+	});
+
+	test("does not move the list while it stays in view", async ({ page }) => {
+		await openBelowNow(page, 120);
+		const control = sessionButton(page, TALK);
+		await tabTo(page, control);
+		await control.evaluate((one) => one.scrollIntoView({ block: "center" }));
+		const before = await scrolled(page);
+		expect(before).toBeGreaterThan(300);
+
+		await setClock(page, AT_12_06);
+
+		await expectStarted(page);
+		await expectFocus(control);
+		expect(await inView(control)).toBe(true);
+		expect(await scrolled(page)).toBe(before);
+	});
+
+	test.describe("when new data moves it in the table view", () => {
+		const openAtTheEnd = async (page: Page) => {
+			await openLive(page, "?view=table", {
+				sessions: withTalk({ start: "2026-12-27T18:10:00+01:00" }),
+			});
+			await stopAnchoring(page);
+		};
+		const loadMoved = async (page: Page) => {
+			const place = () =>
+				sessionButtons(page).evaluateAll(
+					(all, id) =>
+						all.findIndex((one) => one.getAttribute("data-session") === id),
+					idOf(TALK),
+				);
+			const before = await place();
+			await mockSessions(page, sample);
+			await setClock(page, "2026-12-27T12:07:00+01:00");
+			await expect.poll(place).toBeLessThan(before - 10);
+		};
+
+		test("comes into view, just below the heading", async ({ page }) => {
+			await openAtTheEnd(page);
+			const control = sessionButton(page, TALK);
+			await tabTo(page, control);
+			const before = await scrolled(page);
+			expect(before).toBeGreaterThan(300);
+
+			await loadMoved(page);
+
+			await expect.poll(() => inView(control)).toBe(true);
+			await expectFocus(control);
+			expect(await scrolled(page)).toBeLessThan(before - 300);
+			const [list, box] = [
+				await sessionList(page).boundingBox(),
+				await control.boundingBox(),
+			];
+			expect((box?.y ?? 0) - (list?.y ?? 0)).toBeLessThan(100);
+		});
+
+		test("does not move the list after a click", async ({ page, viewport }) => {
+			test.skip(isPhone({ viewport }), "the phone's rows have no star");
+			await openAtTheEnd(page);
+			const control = star(page, TALK);
+			await control.click();
+			const before = await scrolled(page);
+			expect(before).toBeGreaterThan(300);
+
+			await loadMoved(page);
+
+			await expect.poll(() => scrolled(page)).toBe(before);
+			await expect(control).toBeFocused();
+			expect(await inView(control)).toBe(false);
+		});
+	});
+});
+
+test.describe("the place in the list", () => {
 	const scrollDown = async (page: Page) => {
 		await press(page, jump(page, "14:00"), "Enter");
 		await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
@@ -1159,7 +1323,9 @@ test.describe("the place in the list", () => {
 		);
 		// Without this, a list too short to scroll would pass.
 		expect(
-			await list(page).evaluate((one) => one.scrollHeight - one.clientHeight),
+			await sessionList(page).evaluate(
+				(one) => one.scrollHeight - one.clientHeight,
+			),
 		).toBeGreaterThan(100);
 	};
 
@@ -1222,10 +1388,10 @@ test.describe("the place in the list", () => {
 				top: await scrolled(page),
 			});
 			let before = await position();
-			const markup = await list(page).innerHTML();
+			const markup = await sessionList(page).innerHTML();
 
 			await setClock(page, "2026-12-27T12:06:00+01:00");
-			await expect.poll(() => list(page).innerHTML()).not.toBe(markup);
+			await expect.poll(() => sessionList(page).innerHTML()).not.toBe(markup);
 			await expectFocus(row);
 			expect(await position()).toEqual(before);
 
