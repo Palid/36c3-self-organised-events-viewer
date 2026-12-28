@@ -131,6 +131,12 @@ input[type="checkbox"]:checked::before {
 		forced-color-adjust: none;
 	}
 
+	.button-main,
+	.empty-state__button,
+	.loading-screen__button {
+		border: 2px solid CanvasText;
+	}
+
 	:is(input, .swatch input)[type="checkbox"] {
 		border-color: CanvasText;
 	}

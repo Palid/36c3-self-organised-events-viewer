@@ -867,3 +867,34 @@ test.describe("wide screen", () => {
 		await expect(block(TALK)).not.toContainText(mismatch);
 	});
 });
+
+test("the logo and the link to the hub stay visible in forced colours", async ({
+	page,
+}) => {
+	await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+	await openSample(page, { theme: "light" });
+	const logo = page.getByRole("img", { name: "40C3" });
+	const canvasText = await logo.evaluate((picture) => {
+		const probe = document.createElement("span");
+		probe.style.color = "CanvasText";
+		picture.after(probe);
+		const { color } = getComputedStyle(probe);
+		probe.remove();
+		return color;
+	});
+	await expect(logo).toHaveCSS("color", canvasText);
+
+	await sessionButton(page, TALK).click();
+	const hub = page.getByRole("link", { name: /^Open on the hub/ }).last();
+	await expect(hub).toBeVisible();
+	const border = await hub.evaluate((link) => {
+		const { borderTopWidth, borderTopStyle, borderTopColor } =
+			getComputedStyle(link);
+		return { borderTopWidth, borderTopStyle, borderTopColor };
+	});
+	expect(border).toMatchObject({
+		borderTopWidth: "2px",
+		borderTopStyle: "solid",
+	});
+	expect(border.borderTopColor).not.toMatch(/^rgba\(.*, 0\)$/);
+});

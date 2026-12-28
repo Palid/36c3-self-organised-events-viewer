@@ -28,6 +28,13 @@
 	color: var(--pale);
 }
 
+/* Forced colours leave the colour of an SVG as it is. */
+@media (forced-colors: active) {
+	.logo {
+		color: CanvasText;
+	}
+}
+
 .icon {
 	flex: none;
 }
