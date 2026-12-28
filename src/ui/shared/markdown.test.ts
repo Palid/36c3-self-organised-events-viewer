@@ -20,6 +20,8 @@ const render = (text: string) => markup(Markdown({ text }));
 const wrapped = (inner: string) => `<div class="markdown">${inner}</div>`;
 const link = (href: string, label: string) =>
 	`<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+const table = (head: string, body = "") =>
+	`<div class="markdown__table thin-scrollbar" role="group" aria-label="Table" tabIndex="0"><table><thead>${head}</thead>${body && `<tbody>${body}</tbody>`}</table></div>`;
 
 test.each([
 	["One\ntwo\n\nthree", "<p>One\ntwo</p><p>three</p>"],
@@ -44,6 +46,26 @@ test.each([
 	["> a", "<blockquote><p>a</p></blockquote>"],
 	["```\n*a*\n```", "<pre><code>*a*</code></pre>"],
 	["***", "<hr></hr>"],
+	[
+		"a | *b*\n:-: | -:\nc | <b>",
+		table(
+			'<tr><th class="is-center" scope="col">a</th><th class="is-right" scope="col"><em>b</em></th></tr>',
+			'<tr><td class="is-center">c</td><td class="is-right">&lt;b></td></tr>',
+		),
+	],
+	[
+		"| | a |\n|---|---|",
+		table(
+			'<tr><td class="is-left"></td><th class="is-left" scope="col">a</th></tr>',
+		),
+	],
+	[
+		"|a|b|c|\n|---|---|---|\n|d|",
+		table(
+			`<tr>${["a", "b", "c"].map((name) => `<th class="is-left" scope="col">${name}</th>`).join("")}</tr>`,
+			'<tr><td class="is-left">d</td><td colSpan="2"></td></tr>',
+		),
+	],
 	["", ""],
 ])("%p becomes elements", (text, expected) => {
 	expect(render(text)).toBe(wrapped(expected));

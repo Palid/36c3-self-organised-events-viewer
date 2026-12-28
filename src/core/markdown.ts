@@ -12,12 +12,15 @@ interface List {
 	items: { number: number | null; children: Inline[]; lists: List[] }[];
 }
 
+export type Align = "left" | "center" | "right";
+
 export type Block =
 	| { kind: "paragraph"; children: Inline[] }
 	| { kind: "heading"; depth: number; children: Inline[] }
 	| { kind: "code"; text: string }
 	| { kind: "quote"; blocks: Block[] }
 	| { kind: "rule" }
+	| { kind: "table"; aligns: Align[]; head: Inline[][]; rows: Inline[][][] }
 	| List;
 
 interface Run {
@@ -180,6 +183,8 @@ const RULE = /^([-*_])(?:\s*\1){2,}$/;
 // ">18 only" is a comparison, not a quote.
 const QUOTE = /^(?:>(?:\s+|$))+/;
 const ITEM = /^(?:[-*+]|(\d{1,9})[.)])\s+/;
+// Dashes alone are a line below a heading in Markdown, so a table's second line needs a pipe or a colon.
+const DELIMITER = /^(?=.*[|:])\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 
 const startsOther = (line: string): boolean =>
 	[FENCE, HEADING, RULE, QUOTE].some((start) => start.test(line));
@@ -189,6 +194,24 @@ const endsParagraph = (line: string): boolean => {
 	if (line === "" || startsOther(line)) return true;
 	const item = ITEM.exec(line);
 	return item !== null && Number(item[1] ?? 1) === 1;
+};
+
+// As on GitHub, a pipe splits a cell even inside code, unless a backslash is before it.
+const cellsOf = (row: string): string[] =>
+	row
+		.replace(/^\|/, "")
+		.replace(/(?<!\\)\|$/, "")
+		.split(/(?<!\\)\|/)
+		.map((cell) => cell.trim().replaceAll("\\|", "|"));
+
+const alignOf = (cell: string): Align => {
+	if (!cell.endsWith(":")) return "left";
+	return cell.startsWith(":") ? "center" : "right";
+};
+
+const readCell = (cell: string): Inline[] => {
+	const nodes = readInline(cell);
+	return isVisible(nodes) ? nodes : [];
 };
 
 interface Line {
@@ -235,6 +258,14 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 		return lines.slice(from, at);
 	};
 
+	const tableColumns = (header: string): Align[] | null => {
+		const next = lines[at + 1];
+		if (!next || !DELIMITER.test(next.text)) return null;
+		if (ITEM.test(header) || ITEM.test(next.text)) return null;
+		const marks = cellsOf(next.text);
+		return cellsOf(header).length === marks.length ? marks.map(alignOf) : null;
+	};
+
 	const takeEntries = (outer: number): Entry[] => {
 		const entries: Entry[] = [];
 		let current: Entry | undefined;
@@ -266,6 +297,7 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 		const { text, indent } = line;
 		const fence = FENCE.exec(text)?.[1];
 		const marks = HEADING.exec(text)?.[1];
+		const aligns = tableColumns(text);
 		if (text === "") {
 			at++;
 		} else if (fence) {
@@ -295,9 +327,21 @@ const readBlocks = (lines: Line[], headings: number[]): Block[] => {
 			if (inner.length > 0) blocks.push({ kind: "quote", blocks: inner });
 		} else if (ITEM.test(text)) {
 			for (const list of listsOf(takeEntries(indent))) blocks.push(list);
+		} else if (aligns) {
+			const readRow = (row: string) =>
+				cellsOf(row).slice(0, aligns.length).map(readCell);
+			at += 2;
+			const rows = takeWhile(
+				(l) => l !== "" && !startsOther(l) && !ITEM.test(l),
+			).map((l) => readRow(l.text));
+			const head = readRow(text);
+			if ([head, ...rows].flat(2).length > 0)
+				blocks.push({ kind: "table", aligns, head, rows });
 		} else {
 			at++;
-			const rest = takeWhile((l) => !endsParagraph(l)).map((l) => l.text);
+			const rest = takeWhile((l) => !endsParagraph(l) && !tableColumns(l)).map(
+				(l) => l.text,
+			);
 			const children = readInline([text, ...rest].join("\n"));
 			if (isVisible(children)) blocks.push({ kind: "paragraph", children });
 		}
@@ -328,6 +372,11 @@ const plainBlocks = (blocks: Block[]): string =>
 					return plainBlocks(block.blocks);
 				case "list":
 					return plainList(block);
+				case "table":
+					return [block.head, ...block.rows]
+						.map((row) => row.map(textOf).filter(Boolean).join(" "))
+						.filter((line) => line !== "")
+						.join("\n");
 				default:
 					return textOf(block.children);
 			}

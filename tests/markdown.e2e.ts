@@ -65,6 +65,18 @@ const HOSTILE = `<script>window.hacked = true</script>
 const SHORTER =
 	"## What to expect\n\nA **short** text that is still longer than eighty characters, with a [link](/congress/).";
 
+const WIDE = `Bring your own radio, see [the list](${PAGE}).
+| Time | Station | Frequency | Operator | Language | Notes |
+| :--- | :---: | ---: | --- | --- | --- |
+| 20:00 | **Kurzwelle** | 6070 | Funkamateure | Deutsch | https://c3.example/${"antenna-".repeat(20)} |
+| 21:30 | Mittelwelle | 981 | Rundfunkfreunde | English \\| Deutsch | ${"Antenne".repeat(12)} |
+| 23:00 | Langwelle |
+
+Everyone is welcome, with or without a licence.`;
+
+const SMALL =
+	"| Day | Workshop |\n| --- | --- |\n| 1 | Soldering for people who have never held an iron |";
+
 const session = (
 	id: string,
 	description: string,
@@ -113,6 +125,12 @@ async function start(
 			session(
 				"hub",
 				"Meet the [Awareness-Team](/congress/2026/infos/#awareness) or [another host](//evil.example/x).",
+			),
+			session("wide", WIDE),
+			session(
+				"tables",
+				`${WIDE}\n\n${SMALL}`,
+				`${SMALL}\n\n${"Sit down and solder. ".repeat(5)}`,
 			),
 			session("simple", "First line.\nSecond line.\n\nSecond paragraph."),
 		],
@@ -317,6 +335,117 @@ test("the disclosure eases to the height of the Markdown inside", async ({
 	expect(target).toBeGreaterThan(500);
 });
 
+const tableIn = (scope: Locator): Locator =>
+	scope.getByRole("group", { name: "Table" });
+
+const sidewaysRoom = (element: Element): number =>
+	element.scrollWidth - element.clientWidth;
+
+const expectWideTable = async (page: Page, tab: string): Promise<void> => {
+	const text = textIn(page);
+	const box = tableIn(text);
+	await expect(box.getByRole("columnheader")).toHaveText([
+		"Time",
+		"Station",
+		"Frequency",
+		"Operator",
+		"Language",
+		"Notes",
+	]);
+	await expect(box.getByRole("row")).toHaveCount(4);
+	await expect(
+		box.getByRole("cell", { name: "English | Deutsch" }),
+	).toBeVisible();
+	await expect(box.locator("strong")).toHaveText("Kurzwelle");
+	for (const [name, side] of [
+		["20:00", "left"],
+		["Kurzwelle", "center"],
+		["6070", "right"],
+	] as const) {
+		await expect(box.getByRole("cell", { name })).toHaveCSS("text-align", side);
+	}
+
+	expect(await box.evaluate(sidewaysRoom)).toBeGreaterThan(0);
+	expect(
+		await text.evaluate((element) => {
+			const scroller = element.closest("dialog, .details-pane");
+			if (!scroller) throw new Error("The text is not in the details");
+			return [scroller, document.documentElement].map(
+				(outer) => outer.scrollWidth - outer.clientWidth,
+			);
+		}),
+	).toEqual([0, 0]);
+	await expect(text.locator(":scope > p")).toHaveCount(2);
+	await expectWithin(text, text.locator(":scope > *"));
+	const width = (locator: Locator) =>
+		locator.evaluate((element) => element.getBoundingClientRect().width);
+	expect(await width(text.locator("p").first())).toBeCloseTo(
+		await width(text),
+		0,
+	);
+	for (const cell of await box.locator("th, td").all()) {
+		expect(await cell.evaluate(sidewaysRoom)).toBeLessThanOrEqual(0);
+	}
+
+	await text.getByRole("link", { name: "the list" }).focus();
+	await page.keyboard.press(tab);
+	await expect(box).toBeFocused();
+	await expect(box).toHaveCSS("outline-style", "solid");
+	// WebKit scrolls only while the key is held.
+	await page.keyboard.press("ArrowRight", { delay: 100 });
+	await expect
+		.poll(() => box.evaluate((element) => element.scrollLeft))
+		.toBeGreaterThan(0);
+};
+
+test("a wide table scrolls inside its own box", async ({ page }) => {
+	await start(page, "?s=wide");
+	await expectWideTable(page, "Tab");
+});
+
+test("a wide table scrolls inside its own box in WebKit", async ({
+	playwright,
+	baseURL,
+	viewport,
+	hasTouch,
+}) => {
+	const browser = await playwright.webkit.launch();
+	try {
+		const context = await browser.newContext({
+			baseURL: String(baseURL),
+			viewport,
+			hasTouch,
+			serviceWorkers: "block",
+		});
+		const page = await context.newPage();
+		const errors: string[] = [];
+		page.on("pageerror", (error) => errors.push(String(error)));
+		await start(page, "?s=wide");
+		await expectWideTable(page, "Alt+Tab");
+		expect(errors).toEqual([]);
+	} finally {
+		await browser.close();
+	}
+});
+
+test("both texts of a session show their tables", async ({ page }) => {
+	await start(page, "?s=tables");
+	const [first, second] = [textIn(page).first(), textIn(page).last()];
+	const small = tableIn(first);
+	await expect(small.getByRole("columnheader")).toHaveText(["Day", "Workshop"]);
+	expect(await small.evaluate(sidewaysRoom)).toBe(0);
+	expect(
+		await small.evaluate(
+			(box) => box.clientWidth - (box.querySelector("table")?.clientWidth ?? 0),
+		),
+	).toBe(0);
+
+	await openMore(page);
+	await expect(tableIn(second)).toHaveCount(2);
+	await expect(tableIn(second).first().getByRole("row")).toHaveCount(4);
+	await expect(tableIn(second).last().getByRole("row")).toHaveCount(2);
+});
+
 test("a text that is only an address becomes a link", async ({ page }) => {
 	await start(page, "?s=address");
 	await expect(textIn(page)).toHaveCount(2);
@@ -336,24 +465,31 @@ test("a link has a focus ring", async ({ page }) => {
 });
 
 for (const theme of ["light", "dark"] as const) {
-	test(`axe finds nothing in the text, ${theme} theme`, async ({ page }) => {
-		await start(page, "?s=both", { theme });
-		await openMore(page);
-		await expect(textIn(page).last()).toBeVisible();
-		const { violations } = await new AxeBuilder({ page })
-			.withTags([
-				"wcag2a",
-				"wcag2aa",
-				"wcag21a",
-				"wcag21aa",
-				"wcag22aa",
-				"best-practice",
-			])
-			.analyze();
-		expect(
-			violations.map(({ id, nodes }) => [id, ...nodes.map((n) => n.target)]),
-		).toEqual([]);
-	});
+	for (const [content, id] of [
+		["text", "both"],
+		["tables", "tables"],
+	]) {
+		test(`axe finds nothing in the ${content}, ${theme} theme`, async ({
+			page,
+		}) => {
+			await start(page, `?s=${id}`, { theme });
+			await openMore(page);
+			await expect(textIn(page).last()).toBeVisible();
+			const { violations } = await new AxeBuilder({ page })
+				.withTags([
+					"wcag2a",
+					"wcag2aa",
+					"wcag21a",
+					"wcag21aa",
+					"wcag22aa",
+					"best-practice",
+				])
+				.analyze();
+			expect(
+				violations.map(({ id, nodes }) => [id, ...nodes.map((n) => n.target)]),
+			).toEqual([]);
+		});
+	}
 }
 
 test.describe("wide screen", () => {
@@ -378,6 +514,19 @@ test.describe("wide screen", () => {
 		const title = (await cell.getAttribute("title")) ?? "";
 		expect(oneLine(title)).toContain(PLAIN);
 		expect(title).not.toContain("](");
+	});
+
+	test("the lists and the search read a table as words", async ({ page }) => {
+		await start(page, "?view=list&q=23:00%20langwelle");
+		const lines = page.locator(".list-view__line");
+		await expect(lines).toHaveCount(2);
+		const words = oneLine(await lines.first().innerText());
+		expect(words).toContain(
+			"the list. Time Station Frequency Operator Language Notes 20:00 Kurzwelle 6070",
+		);
+		expect(words).not.toMatch(/---|\| [A-Z:]*-/);
+		await page.goto("/?view=list&q=---");
+		await expect(page.locator(".list-view__title")).toHaveCount(0);
 	});
 
 	test("the search finds words that marks interrupt", async ({ page }) => {

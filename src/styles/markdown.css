@@ -63,3 +63,43 @@
 .markdown a {
 	text-underline-offset: 3px;
 }
+
+/* The box scrolls and the page does not, also when a swipe reaches the end of the table. */
+.markdown__table {
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	font-size: var(--size-table);
+	line-height: 1.3;
+}
+
+.markdown__table table {
+	min-width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+}
+
+/* A long address breaks at the greatest width. Shorter words stay whole, and the box scrolls instead. */
+.markdown__table :where(th, td) {
+	max-width: 16rem;
+	padding: 7px 14px 7px 0;
+	border-bottom: 1px solid var(--line);
+	overflow-wrap: break-word;
+	text-align: left;
+	vertical-align: top;
+}
+
+.markdown__table :where(th, td):last-child {
+	padding-right: 0;
+}
+
+.markdown__table thead :where(th, td) {
+	border-bottom: 2px solid currentColor;
+}
+
+.markdown__table .is-center {
+	text-align: center;
+}
+
+.markdown__table .is-right {
+	text-align: right;
+}

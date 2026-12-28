@@ -26,6 +26,12 @@ const outline = (blocks: Block[]): string[] =>
 				return `quote: ${outline(block.blocks).join(" / ")}`;
 			case "rule":
 				return "rule";
+			case "table": {
+				const rows = [block.head, ...block.rows].map((cells) =>
+					cells.map(inline).join("; "),
+				);
+				return `table ${block.aligns.join(" ")}: [${rows.join("] [")}]`;
+			}
 			default: {
 				const items = block.items.map(({ number, children, lists }) =>
 					[number ?? "-", inline(children), ...outline(lists)].join(" "),
@@ -402,8 +408,100 @@ describe("blocks", () => {
 	});
 });
 
+describe("tables", () => {
+	const LINE = "|---|---|";
+
+	test.each([
+		["| a | b |\n| --- | --- |\n| c | d |", "left left: [a; b] [c; d]"],
+		["a | b\n--- | ---\nc | d", "left left: [a; b] [c; d]"],
+		["| a | b\n--- | --- |\nc | d |", "left left: [a; b] [c; d]"],
+		["|a|b|\n|-|-|\n|c|d|", "left left: [a; b] [c; d]"],
+		["  | a | b |  \r\n |---|---| \r\n\t| c | d |", "left left: [a; b] [c; d]"],
+		["a | b | c\n:-- | :-: | --:", "left center right: [a; b; c]"],
+		["|a|b|c|\n|:--|:---:|--:|", "left center right: [a; b; c]"],
+		["|  a|b  |\n|  :-:  |  -:  |", "center right: [a; b]"],
+		["| a |\n| --- |\n| b |", "left: [a] [b]"],
+		["a\n| --- |\nb", "left: [a] [b]"],
+		["a\n---|\nb", "left: [a] [b]"],
+		["a\n:-:", "center: [a]"],
+		[`| a | b |\n${LINE}\n| c |\nd`, "left left: [a; b] [c] [d]"],
+		[`| a | b |\n${LINE}\n| c | d | e |`, "left left: [a; b] [c; d]"],
+		[`| a | |\n${LINE}\n| | b |\n||`, "left left: [a; ] [; b] []"],
+		[`| | |\n${LINE}\n| a | \u200b |`, "left left: [; ] [a; ]"],
+		[
+			`a \\| b | c \\|\n${LINE}\n\\| d | \\|\\|`,
+			"left left: [a | b; c |] [| d; ||]",
+		],
+		[
+			`| \`a|b\` |\n${LINE}\n| \`c\\|d\` | e |`,
+			"left left: [`a; b`] [{code c|d}; e]",
+		],
+		[
+			`| **a** | *b* |\n${LINE}\n| [c](${C3}) | ${C3} |`,
+			`left left: [{bold a}; {italic b}] [{link ${C3} c}; {link ${C3} ${C3}}]`,
+		],
+		[`| **a | b** |\n${LINE}`, "left left: [**a; b**]"],
+		["| - |\n| - |\n| - |", "left: [-] [-]"],
+	])("%j is a table", (text, expected) => {
+		expect(read(text)).toEqual([`table ${expected}`]);
+	});
+
+	const TABLE = `| a | b |\n${LINE}\n| c | d |`;
+	const READ = "table left left: [a; b] [c; d]";
+
+	test.each([
+		[`x\n\n${TABLE}\n\ny`, ["x", READ, "y"]],
+		[`x\ny\n${TABLE}`, ["x\ny", READ]],
+		[`${TABLE}\n\n${TABLE}`, [READ, READ]],
+		[`# x\n${TABLE}\n# y`, ["heading 1: x", READ, "heading 1: y"]],
+		[`- x\n\n${TABLE}\n- y`, ["ul: [- x]", READ, "ul: [- y]"]],
+		[`${TABLE}\n10. y`, [READ, "ol: [10 y]"]],
+		[`${TABLE}\n---`, [READ, "rule"]],
+		[`${TABLE}\n> y`, [READ, "quote: y"]],
+		[`${TABLE}\n\`\`\`\ny`, [READ, "code: y"]],
+		[`> ${TABLE.replaceAll("\n", "\n> ")}\ny`, [`quote: ${READ}`, "y"]],
+		["| [](x) |\n|---|\n| \u2800 |\n\ny", ["y"]],
+	])("%j has a table among other blocks", (text, expected) => {
+		expect(read(text)).toEqual(expected);
+	});
+
+	test.each([
+		"| a | b |",
+		"a | b\nc | d",
+		"|---|---|",
+		"|---|---|\n\na | b",
+		"| a | b |\n\n|---|---|",
+		"| a | b |\n|---|",
+		"| a |\n|---|---|\n| b | c |",
+		"a \\| b\n--- | ---",
+		"a | b\n--- | -x-",
+		"a | b\n--- | :",
+		"a | b\n--- | - -",
+		"a | b\n--- | ::--",
+		"a | b\nx--- | ---",
+		"a | b\n--- | ---x",
+		"a\n--",
+		"x\n10. a | b\n--- | ---",
+	])("%j is no table", (text) => {
+		expect(read(text)).toEqual(text.replaceAll("\\|", "|").split("\n\n"));
+	});
+
+	test.each([
+		["a | b\n- | -", ["a | b", "ul: [- | -]"]],
+		[`- x\n${TABLE}`, [`ul: [- x\n${TABLE}]`]],
+		[`\`\`\`\n${TABLE}\n\`\`\``, [`code: ${TABLE}`]],
+		["`a | b`\nc", ["{code a | b}\nc"]],
+	])("%j keeps its pipes", (text, expected) => {
+		expect(read(text)).toEqual(expected);
+	});
+});
+
 describe("plain text", () => {
 	test.each([
+		[
+			"x\n| **a** | b |\n|---|:-:|\n| | [c](/d) |\n| | |\n| e\\|f |\n\ny",
+			"x\n\na b\nc\ne|f\n\ny",
+		],
 		["**bold** and *italic*", "bold and italic"],
 		[`[text](${C3})`, "text"],
 		[`![alt](${C3})`, "alt"],
@@ -452,6 +550,18 @@ describe("hostile texts", () => {
 		["spaces after a rule mark", `-${" ".repeat(LENGTH)}a-`],
 		["brackets in an address", `[a](${C3}${"(a)".repeat(LENGTH / 3)}`],
 		["spaces after an address", `[a](${C3}${" ".repeat(LENGTH)}a`],
+		["pipes", "|".repeat(LENGTH)],
+		["escaped pipes", "\\|".repeat(LENGTH / 2)],
+		["pipes in a table's first row", `${"|".repeat(LENGTH)}\n|-|`],
+		["pipes in a table's later row", `a\n|-|\n${"|".repeat(LENGTH)}`],
+		["dashes below a table's first row", `a\n|${"-".repeat(LENGTH)}a`],
+		["columns", `a\n${"|-".repeat(LENGTH / 2)}a`],
+		["spaces between columns", `a\n|-${" ".repeat(LENGTH)}a`],
+		[
+			"columns above many short rows",
+			`${"|".repeat(LENGTH / 4)}|\n${"|-".repeat(LENGTH / 4)}|\n${"a\n".repeat(LENGTH / 8)}`,
+		],
+		["lines that could each start a table", "a\n|-|-|\n".repeat(LENGTH / 8)],
 	])("reads a line of %s in good time", (_, text) => {
 		for (const read of [readMarkdown, plainText]) {
 			const start = performance.now();

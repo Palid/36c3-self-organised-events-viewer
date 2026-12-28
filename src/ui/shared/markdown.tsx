@@ -1,5 +1,10 @@
 import { createElement } from "preact";
-import { type Block, type Inline, readMarkdown } from "../../core/markdown";
+import {
+	type Align,
+	type Block,
+	type Inline,
+	readMarkdown,
+} from "../../core/markdown";
 
 const TAGS = { bold: "strong", italic: "em", struck: "s" } as const;
 
@@ -23,6 +28,30 @@ function InlineNode({ node }: { node: Inline }) {
 
 function Inlines({ nodes }: { nodes: Inline[] }) {
 	return nodes.map((node) => createElement(InlineNode, { node }));
+}
+
+interface RowProps {
+	cells: Inline[][];
+	aligns: Align[];
+	isHead: boolean;
+}
+
+function Row({ cells, aligns, isHead }: RowProps) {
+	const missing = aligns.length - cells.length;
+	return (
+		<tr>
+			{cells.map((nodes, index) => {
+				const attributes = { class: `is-${aligns[index]}` };
+				const children = <Inlines nodes={nodes} />;
+				// A header without words names nothing, so it is an ordinary cell.
+				return isHead && nodes.length > 0
+					? createElement("th", { ...attributes, scope: "col" }, children)
+					: createElement("td", attributes, children);
+			})}
+			{/* One wide cell, because a cell for each missing one could be far more cells than the text has characters. */}
+			{missing > 0 ? <td colSpan={missing} /> : null}
+		</tr>
+	);
 }
 
 function BlockNode({ block }: { block: Block }) {
@@ -55,6 +84,33 @@ function BlockNode({ block }: { block: Block }) {
 					<Blocks blocks={block.blocks} />
 				</blockquote>
 			);
+		case "table": {
+			const { aligns, head, rows } = block;
+			return (
+				// Not a landmark, because one text can hold several tables.
+				// biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls
+				<div
+					class="markdown__table thin-scrollbar"
+					role="group"
+					aria-label="Table"
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table scrolls, which needs the focus
+					tabIndex={0}
+				>
+					<table>
+						<thead>
+							<Row cells={head} aligns={aligns} isHead />
+						</thead>
+						{rows.length > 0 ? (
+							<tbody>
+								{rows.map((cells) =>
+									createElement(Row, { cells, aligns, isHead: false }),
+								)}
+							</tbody>
+						) : null}
+					</table>
+				</div>
+			);
+		}
 		case "list": {
 			const items = block.items.map(({ number, children, lists }) =>
 				createElement(
