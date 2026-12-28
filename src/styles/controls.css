@@ -51,6 +51,15 @@ button {
 	):active {
 		background: var(--hover);
 	}
+
+	:is(
+		.button-main,
+		.empty-state__button,
+		.loading-screen__button:not([aria-disabled="true"])
+	):active {
+		background: var(--hover);
+		color: var(--ink);
+	}
 }
 
 .toggle[aria-pressed="true"] {

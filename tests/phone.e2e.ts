@@ -920,4 +920,52 @@ test.describe("a tap", () => {
 		lift();
 		await expect(time).toHaveCSS("background-color", NO_FILL);
 	});
+
+	const GREEN = "rgb(117, 181, 75)";
+
+	test("fills the solid buttons while the finger is down", async ({ page }) => {
+		await start(page, "&theme=light");
+		await filtersButton(page).tap();
+		const show = showButton(page);
+		await expect(show).toHaveCSS("background-color", GREEN);
+		const liftFromShow = await putFingerOn(show);
+		await expect(show).toHaveCSS("background-color", FILL);
+		liftFromShow();
+		await expect(filtersSheet(page)).toHaveCount(0);
+		await filtersButton(page).tap();
+		await expect(show).toHaveCSS("background-color", GREEN);
+		await show.tap();
+
+		await talkButton(page).tap();
+		const hub = details(page).getByRole("link", { name: /^Open on the hub/ });
+		await expect(hub).toHaveCSS("background-color", "rgb(3, 18, 2)");
+		// The tap must not open the hub itself.
+		await hub.evaluate((link) =>
+			link.addEventListener("click", (event) => event.preventDefault()),
+		);
+		const liftFromHub = await putFingerOn(hub);
+		await expect(hub).toHaveCSS("background-color", "rgba(3, 18, 2, 0.1)");
+		liftFromHub();
+		await expect(hub).toHaveCSS("background-color", "rgb(3, 18, 2)");
+	});
+
+	test("fills Try again while the finger is down, but not while it works", async ({
+		page,
+	}) => {
+		await page.route("**/api/sessions", () => {});
+		await page.goto(`${DEBUG_URL}/?debug=failed&theme=light`);
+		const again = page.getByRole("button", { name: "Try again" });
+		await expect(again).toHaveCSS("background-color", GREEN);
+		const lift = await putFingerOn(again);
+		await expect(again).toHaveCSS("background-color", FILL);
+		lift();
+
+		const working = page.getByRole("button", { name: "Loading sessions" });
+		await expect(working).toHaveCSS("background-color", GREEN);
+		const liftAgain = await putFingerOn(working);
+		await expect(working.and(page.locator(":active"))).toBeVisible();
+		await expect(working).toHaveCSS("background-color", GREEN);
+		liftAgain();
+		await expect(page.locator("button:active")).toHaveCount(0);
+	});
 });
