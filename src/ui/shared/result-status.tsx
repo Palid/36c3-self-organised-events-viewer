@@ -1,5 +1,5 @@
 import { useSignal } from "@preact/signals";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { footerParts } from "../../core/messages";
 import { savedNotice } from "../../core/overlaps";
 import {
@@ -18,6 +18,14 @@ function useNewClash() {
 	const [before] = useState(() => newClash.peek());
 	const clash = newClash.value;
 	return clash === before ? null : clash;
+}
+
+// The text from before the dialog opened is not news. A later return to it is.
+function useSinceFirstChange(text: string) {
+	const [first] = useState(text);
+	const changed = useRef(false);
+	changed.current ||= text !== first;
+	return changed.current ? text : "";
 }
 
 function Announcement({
@@ -40,18 +48,25 @@ function Announcement({
 	return <span key={announced.value.about}>{announced.value.text}</span>;
 }
 
-export function ResultStatus() {
+export function ResultStatus({
+	onlyChanges = false,
+}: {
+	onlyChanges?: boolean;
+}) {
 	const { count } = footerParts(shownCount.value, null, now.value, false, 0);
 	const clash = useNewClash();
 	const text =
 		dataStatus.value.phase === "ready" && countIsNews.value
 			? (emptyAnnouncement() ?? count)
 			: "";
+	const changedText = useSinceFirstChange(text);
 
 	return (
 		<div class="result-status visually-hidden" role="status">
 			<Announcement
-				text={clash ? savedNotice(clash.count) : text}
+				text={
+					clash ? savedNotice(clash.count) : onlyChanges ? changedText : text
+				}
 				about={clash?.id}
 			/>
 		</div>

@@ -13,6 +13,7 @@ import {
 	searchOnlyTableFields,
 	toggleFieldUse,
 } from "../../state/store";
+import { ResultStatus } from "./result-status";
 import { clickedButton, returnFocus, useModal } from "./use-modal";
 
 export function FieldsPanel() {
@@ -131,6 +132,7 @@ function PhonePanel() {
 					)}
 				</div>
 			</div>
+			<ResultStatus onlyChanges />
 		</dialog>
 	);
 }

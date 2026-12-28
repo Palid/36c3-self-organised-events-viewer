@@ -1172,6 +1172,23 @@ test.describe("phone", () => {
 		await expect(facet(sheet(page), "Duration")).toBeVisible();
 	});
 
+	test("announces a new result inside the Fields panel", async ({ page }) => {
+		await open(page);
+		await searchBox(page).fill("padlocks");
+		await openSheet(page);
+		await button(sheet(page), "Edit filters").click();
+		const status = panel(page).locator(".result-status");
+		await expect(status).toHaveText("");
+		// Longer than the delay before an announcement.
+		await page.waitForTimeout(700);
+		await expect(status).toHaveText("");
+
+		await fieldSwitch(page, "Search in Description").uncheck();
+		await expect(status).toHaveText("Nothing here", { timeout: 2000 });
+		await fieldSwitch(page, "Search in Description").check();
+		await expect(status).toHaveText("1 session", { timeout: 2000 });
+	});
+
 	test("counts and explains the timetable's main halls", async ({ page }) => {
 		await open(page, "?view=plan");
 		await openSheet(page);
