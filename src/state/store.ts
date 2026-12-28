@@ -151,6 +151,9 @@ export const daySessions: ReadonlySignal<Session[]> = computed(() =>
 export const looking: ReadonlySignal<boolean> = computed(
 	() => searchText.value.trim() !== "" || savedOnly.value,
 );
+export const savedSessions: ReadonlySignal<Session[]> = computed(() =>
+	sessions.value.filter((s) => saved.value.has(s.id)),
+);
 export const query: ReadonlySignal<QueryResult> = computed(() =>
 	runQuery({
 		sessions: daySessions.value,
@@ -159,6 +162,7 @@ export const query: ReadonlySignal<QueryResult> = computed(() =>
 		searchFields: activeFields.value.search,
 		allFields: available.value.map((f) => f.key),
 		filters: activeFilters.value,
+		saved: savedSessions.value,
 		...(savedOnly.value && {
 			savedOnly: new Set([...saved.value, ...keptInSaved.value]),
 		}),
@@ -205,7 +209,9 @@ export const timeline: ReadonlySignal<Timeline> = computed(() =>
 export const gridMatches: ReadonlySignal<Session[]> = computed(() =>
 	looking.value
 		? query.value.visible
-		: daySessions.value.filter((s) => passesFilters(s, activeFilters.value)),
+		: daySessions.value.filter((s) =>
+				passesFilters(s, activeFilters.value, savedSessions.value),
+			),
 );
 export const showsGrid: ReadonlySignal<boolean> = computed(
 	() => layout.value === "desktop" && view.value === "plan",
@@ -350,9 +356,6 @@ export const current: ReadonlySignal<Session | null> = computed(
 );
 export const detailsOpen: ReadonlySignal<boolean> = computed(
 	() => current.value !== null,
-);
-export const savedSessions: ReadonlySignal<Session[]> = computed(() =>
-	sessions.value.filter((s) => saved.value.has(s.id)),
 );
 export const planZones = computed(() =>
 	overlapZones(daySessions.value.filter((s) => saved.value.has(s.id))),

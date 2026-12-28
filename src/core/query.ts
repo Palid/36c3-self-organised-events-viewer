@@ -54,14 +54,18 @@ export const matchesSearch = (
 		.every((word) => text.includes(word));
 };
 
-export const passesFilters = (s: Session, filters: Filters): boolean =>
+export const passesFilters = (
+	s: Session,
+	filters: Filters,
+	saved?: Session[],
+): boolean =>
 	filters.types[s.type] &&
 	(Object.keys(filters.languages) as LanguageGroup[]).some(
 		(group) => filters.languages[group] && inLanguageGroup(s, group),
 	) &&
 	Object.entries(filters.facets).every(([key, chosen]) => {
 		if (!chosen.length) return true;
-		const values = fieldByKey(key).values?.(s);
+		const values = fieldByKey(key).values?.(s, saved);
 		return values?.some((value) => chosen.includes(value)) ?? false;
 	});
 
@@ -88,6 +92,7 @@ export interface Query {
 	allFields: string[];
 	filters: Filters;
 	savedOnly?: ReadonlySet<string>;
+	saved?: Session[];
 }
 
 export interface QueryResult {
@@ -104,6 +109,7 @@ export const runQuery = ({
 	allFields,
 	filters,
 	savedOnly,
+	saved,
 }: Query): QueryResult => {
 	const searching = text.trim() !== "";
 	const looking = searching || savedOnly !== undefined;
@@ -114,7 +120,7 @@ export const runQuery = ({
 			(looking || filters.showFinished || statusOf(s, now) !== "over") &&
 			matchesSearch(s, text, searchFields),
 	);
-	const visible = found.filter((s) => passesFilters(s, filters));
+	const visible = found.filter((s) => passesFilters(s, filters, saved));
 	return {
 		visible,
 		hiddenByFilters: looking ? found.length - visible.length : 0,
@@ -132,10 +138,13 @@ export interface Sort {
 
 export const BY_TIME: Sort = { key: "date", direction: 1 };
 
-export const nextSort = (sort: Sort, key: string): Sort => ({
-	key,
-	direction: sort.key === key && sort.direction === 1 ? -1 : 1,
-});
+export const nextSort = (sort: Sort, key: string): Sort => {
+	const first = fieldByKey(key).firstDirection ?? 1;
+	return {
+		key,
+		direction: sort.key === key && sort.direction === first ? -first : first,
+	} as Sort;
+};
 
 const byStart = (a: Session, b: Session) =>
 	a.start.getTime() - b.start.getTime();
@@ -260,11 +269,13 @@ export const facetOptions = (
 	key: string,
 	context: FieldContext,
 	chosen: string[],
+	saved?: Session[],
 ): { value: string; label: string; count: number; swatch: string }[] => {
 	const field = fieldByKey(key);
-	if (!field.values) return [];
+	const { values: valuesOf } = field;
+	if (!valuesOf) return [];
 	const counts = new Map(chosen.map((value) => [value, 0]));
-	for (const value of sessions.flatMap(field.values)) {
+	for (const value of sessions.flatMap((s) => valuesOf(s, saved))) {
 		counts.set(value, (counts.get(value) ?? 0) + 1);
 	}
 	const values = [...counts.keys()];

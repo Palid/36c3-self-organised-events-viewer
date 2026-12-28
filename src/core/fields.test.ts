@@ -174,7 +174,7 @@ describe("cells and values", () => {
 			["de", "fr"],
 			["Workshop"],
 			["Chaos Zone"],
-			undefined,
+			["No overlap"],
 		]);
 	});
 

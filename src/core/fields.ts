@@ -1,6 +1,7 @@
 import { trackClass } from "./colours";
 import { languageName } from "./languages";
 import { overlapOf } from "./overlaps";
+import { overlapsWith } from "./query";
 import { firstText, searchableText } from "./texts";
 import { formatLength, formatTime, TIME_ZONE } from "./time";
 import type { FieldDef, FieldState, Session, SessionType } from "./types";
@@ -26,6 +27,7 @@ const LENGTHS = [
 	"Over 2 h",
 ] as const;
 const RECORDING = ["Recorded", "Not recorded", "Not stated"] as const;
+const OVERLAP = ["Overlaps", "No overlap"] as const;
 const FORMATS = ["Talk", "Workshop", "Concert", "Ceremony", "Other"];
 
 const dayPart = (s: Session): string => {
@@ -227,6 +229,9 @@ export const FIELDS: FieldDef[] = [
 			return saved.some(({ id }) => id === s.id) ? share : `${share} if saved`;
 		},
 		sortValue: (s, saved = []) => overlapOf(s, saved).minutes || "",
+		firstDirection: -1,
+		values: (s, saved = []) => [OVERLAP[overlapsWith(s, saved).length ? 0 : 1]],
+		options: [...OVERLAP],
 	},
 ];
 
