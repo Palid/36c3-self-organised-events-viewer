@@ -346,25 +346,29 @@ test("the details give the day of the end and what overlaps", async ({
 	await expect(shown).toContainText("Assembly session, 1 day 6 h");
 	await expect(shown).toContainText("11:00 to Mon 17:00");
 	await expect(shown).toContainText("1 day 4 h 55 min left");
-	await expect(shown).toContainText("13:00 to Wed 21:00");
-	await expect(shown).toContainText("Mon 10:00 to 11:00");
+	await expect(shown).toContainText("Would overlap 2 saved sessions");
+	await expect(shown).toContainText("Its first 28 h run during this one.");
+	await expect(shown).toContainText("All of it runs during this one.");
 	await expect(shown).not.toContainText("Next in this room");
-	const cutOff = await shown
-		.locator("*")
-		.evaluateAll((all) =>
-			all
-				.filter(
-					(element) =>
-						element.clientWidth > 0 &&
-						element.scrollWidth > element.clientWidth,
-				)
-				.map((element) => element.outerHTML),
-		);
+	const cutOff = await shown.locator("*").evaluateAll((all) =>
+		all
+			.filter(
+				(element) =>
+					// The overlap block reaches past this wrapper on purpose, to the edges of the pane.
+					!element.matches(".details-body") &&
+					element.clientWidth > 0 &&
+					element.scrollWidth > element.clientWidth,
+			)
+			.map((element) => element.outerHTML),
+	);
 	expect(cutOff).toEqual([]);
 	expect(await pageExcess(page)).toBe(0);
 
-	await shown.getByRole("button", { name: monday.title }).click();
-	await expect(shown).toContainText("Sun 13:00 to Wed 21:00");
+	await shown.getByRole("button", { name: monday.title, exact: true }).click();
+	await expect(shown).toContainText("Overlaps a saved session");
+	await expect(shown).toContainText(
+		"It runs before, during and after this one.",
+	);
 });
 
 test.describe("Fahrplan", () => {

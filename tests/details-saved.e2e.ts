@@ -166,6 +166,12 @@ const relatedRow = (page: Page, time: string, title: string): Locator =>
 		name: new RegExp(`^${time}\\s*${title}$`),
 	});
 
+const overlaps = (page: Page): Locator =>
+	details(page).getByRole("region", { name: "Overlaps" });
+
+const overlapTitle = (page: Page, title: string): Locator =>
+	overlaps(page).getByRole("button", { name: title, exact: true });
+
 async function expectInOrder(scope: Locator, parts: string[]): Promise<void> {
 	await expect
 		.poll(async () => {
@@ -317,7 +323,7 @@ test.describe("what the details say", () => {
 		await expect(details(page).getByRole("term")).toHaveCount(0);
 		await expect(details(page).getByRole("definition")).toHaveCount(0);
 		await expect(heading(page, "Next in this room")).toHaveCount(0);
-		await expect(heading(page, "Overlaps with what you saved")).toHaveCount(0);
+		await expect(overlaps(page)).toHaveCount(0);
 		for (const absent of [
 			"Format",
 			"Speakers",
@@ -486,7 +492,7 @@ test.describe("saving", () => {
 
 		await savedToggle(page).click();
 		await expect(savedToggle(page)).toHaveAttribute("aria-pressed", "true");
-		await expect(main.getByRole("heading", { level: 3 })).toHaveText([
+		await expect(main.getByRole("heading", { level: 4 })).toHaveText([
 			talk.title,
 			third.title,
 		]);
@@ -510,22 +516,26 @@ test.describe("saving", () => {
 		await expect(savedToggle(page)).toHaveAttribute("aria-pressed", "false");
 	});
 
-	test("removing a star in Saved moves focus on", async ({ page }) => {
+	test("removing a star in Saved keeps the row until Saved is left", async ({
+		page,
+	}) => {
 		await start(page, { settings: { saved: [talk.id, second.id, third.id] } });
 		const main = page.getByRole("main");
 		await savedToggle(page).click();
 
 		await star(main, second.title).press("Enter");
+		await expect(star(main, second.title)).toHaveAttribute(
+			"aria-pressed",
+			"false",
+		);
+		await expect(star(main, second.title)).toBeFocused();
+		await expect(savedToggle(page)).toHaveAccessibleName(/ 2$/);
+		await expect(opener(page, second.title)).toBeVisible();
+
+		await savedToggle(page).click();
+		await savedToggle(page).click();
+		await expect(opener(page, third.title)).toBeVisible();
 		await expect(opener(page, second.title)).toHaveCount(0);
-		await expect(star(main, third.title)).toBeFocused();
-
-		await page.keyboard.press("Enter");
-		await expect(opener(page, third.title)).toHaveCount(0);
-		await expect(star(main, talk.title)).toBeFocused();
-
-		await page.keyboard.press("Enter");
-		await expect(opener(page, talk.title)).toHaveCount(0);
-		await expect(savedToggle(page)).toBeFocused();
 	});
 
 	test("saved sessions survive a reload", async ({ page }) => {
@@ -590,36 +600,34 @@ test.describe("overlaps and next in this room", () => {
 		await open(page, talk);
 
 		await expectInOrder(details(page), [
-			"Overlaps with what you saved",
-			"12:30 to 13:30",
+			"Overlaps a saved session",
 			ceremony.title,
 			"Next in this room",
 		]);
-		await expect(
-			relatedRow(page, "12:30 to 13:30", ceremony.title),
-		).toBeVisible();
+		await expect(overlapTitle(page, ceremony.title)).toBeVisible();
 		for (const absent of [bare, adjacent, early]) {
 			await expect(details(page)).not.toContainText(absent.title);
 		}
-		await expect(
-			details(page).getByRole("button", { name: / to / }),
-		).toHaveCount(1);
+		await expect(overlaps(page).locator(".overlap-details__title")).toHaveCount(
+			1,
+		);
 	});
 
 	test("the overlap list follows what is saved", async ({ page }) => {
 		await start(page);
 		await open(page, ceremony);
-		await expect(heading(page, "Overlaps with what you saved")).toHaveCount(0);
+		await expect(overlaps(page)).toHaveCount(0);
 		await closeOnPhone(page);
 
 		await star(page.getByRole("main"), talk.title).click();
 		await open(page, ceremony);
-		await expect(relatedRow(page, "12:10 to 12:50", talk.title)).toBeVisible();
+		await expect(heading(page, "Would overlap a saved session")).toBeVisible();
+		await expect(overlapTitle(page, talk.title)).toBeVisible();
 		await closeOnPhone(page);
 
 		await star(page.getByRole("main"), talk.title).click();
 		await open(page, ceremony);
-		await expect(heading(page, "Overlaps with what you saved")).toHaveCount(0);
+		await expect(overlaps(page)).toHaveCount(0);
 	});
 
 	test("an overlap opens that session and moves focus to its title", async ({
@@ -628,7 +636,7 @@ test.describe("overlaps and next in this room", () => {
 		await start(page, { settings: { saved: [ceremony.id] } });
 		await open(page, talk);
 
-		await relatedRow(page, "12:30 to 13:30", ceremony.title).click();
+		await overlapTitle(page, ceremony.title).click();
 
 		await expect(detailsTitle(page, ceremony.title)).toBeFocused();
 		await expect(detailsTitle(page, ceremony.title)).toBeInViewport();

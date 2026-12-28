@@ -580,41 +580,45 @@ const sessionButton = (page: Page, title: string): Locator =>
 const star = (page: Page, title: string): Locator =>
 	page.getByRole("main").getByRole("button", { name: `Save: ${title}` });
 
+const overlapSection = (details: Locator): Locator =>
+	details.getByRole("region", { name: "Overlaps" });
+
+const overlapRow = (details: Locator, title: string): Locator =>
+	overlapSection(details)
+		.locator(".overlap-details__title")
+		.filter({ hasText: title });
+
 async function expectOverlaps(
 	details: Locator,
 	title: string,
+	heading: string | null,
 	overlapping: string[],
 ): Promise<void> {
 	await expect(
 		details.getByRole("heading", { level: 2, name: title }),
 	).toBeVisible();
-	const name = "Overlaps with what you saved";
 	await expect(details.getByRole("heading", { level: 3 })).toHaveText([
-		...(overlapping.length > 0 ? [name] : []),
+		...(heading ? [heading] : []),
 		"Next in this room",
 	]);
 	await expect(
-		details.locator("dl ~ h3").filter({ hasText: name }),
-	).toHaveCount(overlapping.length > 0 ? 1 : 0);
-	await expect(
-		details.getByRole("button", { name: /\d\d:\d\d to \d\d:\d\d/ }),
+		overlapSection(details).locator(".overlap-details__title"),
 	).toHaveCount(overlapping.length);
 	for (const other of overlapping) {
 		await expect(overlapRow(details, other)).toBeVisible();
 	}
 }
 
-const overlapRow = (details: Locator, title: string): Locator =>
-	details.getByRole("button", { name: `12:30 to 13:10 ${title}` });
-
 async function checkOverlaps(page: Page, phone: boolean): Promise<void> {
 	const details = page.getByLabel("Session details");
 	for (const title of [TALK, TALK_AT_THE_SAME_TIME]) {
 		await sessionButton(page, title).click();
+		const second = title === TALK_AT_THE_SAME_TIME;
 		await expectOverlaps(
 			details,
 			title,
-			title === TALK_AT_THE_SAME_TIME ? [TALK] : [],
+			second ? "Would overlap a saved session" : null,
+			second ? [TALK] : [],
 		);
 		await details.getByRole("button", { name: "Save", exact: true }).click();
 		await expect(
@@ -626,21 +630,24 @@ async function checkOverlaps(page: Page, phone: boolean): Promise<void> {
 	}
 
 	await sessionButton(page, TALK_OVERLAPPING_BOTH).click();
-	await expectOverlaps(details, TALK_OVERLAPPING_BOTH, [
-		TALK,
-		TALK_AT_THE_SAME_TIME,
-	]);
+	await expectOverlaps(
+		details,
+		TALK_OVERLAPPING_BOTH,
+		"Would overlap 2 saved sessions",
+		[TALK, TALK_AT_THE_SAME_TIME],
+	);
 	await expectAccessible(page);
 
+	const saved = "Overlaps a saved session";
 	await overlapRow(details, TALK_AT_THE_SAME_TIME).click();
-	await expectOverlaps(details, TALK_AT_THE_SAME_TIME, [TALK]);
+	await expectOverlaps(details, TALK_AT_THE_SAME_TIME, saved, [TALK]);
 	await expectAccessible(page);
 
 	await overlapRow(details, TALK).click();
-	await expectOverlaps(details, TALK, [TALK_AT_THE_SAME_TIME]);
+	await expectOverlaps(details, TALK, saved, [TALK_AT_THE_SAME_TIME]);
 	await details.getByRole("button", { name: "Saved", exact: true }).click();
 	await overlapRow(details, TALK_AT_THE_SAME_TIME).click();
-	await expectOverlaps(details, TALK_AT_THE_SAME_TIME, []);
+	await expectOverlaps(details, TALK_AT_THE_SAME_TIME, null, []);
 }
 
 async function leaveOneSearchField(panel: Locator): Promise<void> {
@@ -1037,11 +1044,27 @@ test("the star keeps its name and tells whether the session is saved", async ({
 	await expect(button).toHaveAttribute("aria-pressed", "true");
 });
 
+const LINE = { selector: ".overlap-line", words: "40 min overlap" };
+const MARKS = {
+	list: { wide: LINE, phone: LINE },
+	table: {
+		wide: { selector: ".table-view__overlap", words: "All 40 min" },
+		phone: { selector: ".phone-condensed__overlap", words: "All 40 min" },
+	},
+	plan: {
+		wide: { selector: ".plan-block__overlap", words: "All 40 min overlap" },
+		phone: LINE,
+	},
+};
+
 for (const theme of THEMES) {
-	for (const view of ["list", "table", "plan"]) {
+	for (const [view, marks] of Object.entries(MARKS)) {
 		test(`marks of overlapping sessions, ${view} view, ${theme} theme`, async ({
 			page,
+			viewport,
 		}) => {
+			const phone = isPhone({ viewport });
+			const { selector, words } = marks[phone ? "phone" : "wide"];
 			await page.addInitScript(
 				(saved) =>
 					localStorage.setItem(
@@ -1051,23 +1074,18 @@ for (const theme of THEMES) {
 				[idOf(TALK), idOf(TALK_AT_THE_SAME_TIME)],
 			);
 			await openSample(page, { theme, view });
-			const rows = page
-				.getByRole("main")
-				.locator("article, tr")
-				.filter({ has: page.locator("[data-session]") });
-			const strong = rows.filter({ has: page.locator(".is-clash") });
-			await expect(strong).toHaveCount(2);
+			const row = (title: string) =>
+				page
+					.getByRole("main")
+					.locator("article, tr")
+					.filter({ has: page.locator(`[data-session="${idOf(title)}"]`) });
+			await expect(page.getByRole("main").locator(selector)).toHaveCount(2);
 			for (const title of [TALK, TALK_AT_THE_SAME_TIME]) {
-				await expect(strong.filter({ hasText: title })).toContainText(
-					"Overlaps with 1 saved session",
-				);
+				await expect(row(title).locator(selector)).toContainText(words);
 			}
-			const quiet = rows
-				.filter({ hasText: TALK_OVERLAPPING_BOTH })
-				.locator(".overlap-mark");
-			await expect(quiet).toHaveText(
-				view === "plan" ? [] : ["Overlaps with 2 saved sessions"],
-			);
+			await expect(
+				row(TALK_OVERLAPPING_BOTH).locator(".table-view__if-saved"),
+			).toHaveText(view === "table" && !phone ? ["40 of 60 min if saved"] : []);
 			await expectAccessible(page);
 		});
 	}
