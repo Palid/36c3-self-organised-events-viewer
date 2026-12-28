@@ -1485,11 +1485,12 @@ test.describe("a focused session that moves", () => {
 			await fixClock(page, AT_12_06);
 
 			await sessionList(page).evaluate(async (list) => {
-				const start = list.scrollTop;
+				// The page learns of a scroll from the scroll event, not from the position.
+				const told = new Promise((resolve) =>
+					list.addEventListener("scroll", resolve, { once: true }),
+				);
 				list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-				while (list.scrollTop === start) {
-					await new Promise((resolve) => requestAnimationFrame(resolve));
-				}
+				await told;
 				document.dispatchEvent(new Event("visibilitychange"));
 			});
 
