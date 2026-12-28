@@ -506,25 +506,31 @@ export function toggleSavedInList(id: string): void {
 	toggleSaved(id);
 	if (!saved.value.has(id)) return;
 	justSaved.value = id;
-	// The warning on screen says it, so the spoken notice would say it twice.
-	newClash.value = null;
 }
 
 export function dismissJustSaved(): void {
 	justSaved.value = null;
 }
 
+export function toggleSavedInView(id: string): void {
+	if (saved.value.has(id)) {
+		keptInSaved.value = new Set([...keptInSaved.value, id]);
+	}
+	toggleSaved(id);
+}
+
 export function toggleSavedInDetails(id: string): void {
 	if (saved.value.has(id)) {
 		unsavedInDetails.value = new Set([...unsavedInDetails.value, id]);
 	}
-	toggleSaved(id);
+	toggleSavedInView(id);
 }
 
 export function unsaveInDetails(ids: string[]): void {
 	batch(() => {
 		detailsUndo.value = ids;
 		unsavedInDetails.value = new Set([...unsavedInDetails.value, ...ids]);
+		keptInSaved.value = new Set([...keptInSaved.value, ...ids]);
 		shownBeforeSave.value = shownCount.value;
 		saved.value = new Set([...saved.value].filter((id) => !ids.includes(id)));
 	});
@@ -533,13 +539,6 @@ export function unsaveInDetails(ids: string[]): void {
 export function undoInDetails(): void {
 	shownBeforeSave.value = shownCount.value;
 	saved.value = new Set([...saved.value, ...detailsUndo.value]);
-}
-
-export function toggleSavedInView(id: string): void {
-	if (saved.value.has(id)) {
-		keptInSaved.value = new Set([...keptInSaved.value, id]);
-	}
-	toggleSaved(id);
 }
 
 export function unsaveInView(keep: string, ids: string[]): void {

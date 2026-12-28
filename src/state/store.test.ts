@@ -1487,6 +1487,18 @@ describe("overlaps in the details", () => {
 		store.openSession("open");
 	});
 
+	test.each([
+		["its star", () => store.toggleSavedInDetails("open")],
+		["a button for the others", () => store.unsaveInDetails(["early"])],
+	])("keep its row in Saved after unsaving with %s", (_, unsave) => {
+		store.closeSession();
+		store.toggleSavedOnly();
+		store.openSession("open");
+		const before = ids(visible());
+		unsave();
+		expect(ids(visible())).toEqual(before);
+	});
+
 	test("are the saved sessions at the same time, in order of start", () => {
 		expect(rows()).toEqual(["early", "late"]);
 		store.toggleSaved("open");

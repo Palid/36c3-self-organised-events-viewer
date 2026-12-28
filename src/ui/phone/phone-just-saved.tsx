@@ -8,7 +8,17 @@ import {
 } from "../../state/store";
 import { CloseIcon, OverlapIcon } from "../shared/icons";
 import { JustSavedRows } from "../shared/just-saved-rows";
-import { useModal } from "../shared/use-modal";
+import { returnFocus, useModal } from "../shared/use-modal";
+
+// The line goes away with its button, so focus moves to the star that brought it up.
+function focusStar(id: string): void {
+	returnFocus(
+		document
+			.querySelector(`[data-session="${CSS.escape(id)}"]`)
+			?.closest("article")
+			?.querySelector<HTMLElement>(".star-button") ?? null,
+	);
+}
 
 export function PhoneJustSaved() {
 	const current = justSavedOverlap.value;
@@ -28,7 +38,7 @@ export function PhoneJustSaved() {
 			{current && count >= MANY && (
 				<div class="phone-just-saved-line overlap-block">
 					<OverlapIcon />
-					<strong role="status">
+					<strong>
 						Overlaps {count} {count === 1 ? "other" : "others"}
 					</strong>
 					<button
@@ -42,7 +52,10 @@ export function PhoneJustSaved() {
 						type="button"
 						class="phone-just-saved-line__close hoverable"
 						aria-label="Close"
-						onClick={dismissJustSaved}
+						onClick={() => {
+							focusStar(current.session.id);
+							dismissJustSaved();
+						}}
 					>
 						<CloseIcon />
 					</button>

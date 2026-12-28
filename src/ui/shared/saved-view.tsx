@@ -21,6 +21,7 @@ import {
 	compareTarget,
 	comparing,
 	current,
+	daySessions,
 	layout,
 	leaveCompare,
 	listGroups,
@@ -42,19 +43,26 @@ import { OverlapBar } from "./overlap-bar";
 import { StarButton } from "./star-button";
 
 interface Block {
-	sessions: Session[];
+	group: Session[];
+	shown: Session[];
 	alone: boolean;
 }
 
-const blocksOf = (sessions: Session[]): Block[] => {
+// Groups come from every saved session of the day, because a search or filter can hide part of one.
+const blocksOf = (shown: Session[]): Block[] => {
+	const visible = new Set(shown.map((s) => s.id));
+	const pool = daySessions.value.filter(
+		(s) => saved.value.has(s.id) || visible.has(s.id),
+	);
 	const blocks: Block[] = [];
-	for (const group of overlapGroups(sessions)) {
-		// A search or filter can hide the other session of an overlap.
+	for (const group of overlapGroups(pool)) {
+		const rows = group.filter((s) => visible.has(s.id));
+		if (!rows.length) continue;
 		const alone =
 			group.length === 1 && !savedOverlaps.value.has((group[0] as Session).id);
 		const last = blocks.at(-1);
-		if (alone && last?.alone) last.sessions.push(...group);
-		else blocks.push({ sessions: group, alone });
+		if (alone && last?.alone) last.shown.push(...rows);
+		else blocks.push({ group, shown: rows, alone });
 	}
 	return blocks;
 };
@@ -74,9 +82,10 @@ function Row({ session, axis, short, jump }: RowProps) {
 	const undoing = undo?.keep === session.id;
 	const lost = short && isSaved ? toUnsave(session, savedSessions.value) : [];
 	const label = undoing ? undoLabel(undo.ids.length) : keepLabel(lost.length);
+	const isCurrent = session.id === current.value?.id;
 	return (
 		<article
-			class={`saved-view__row ${TYPE_CLASS[session.type]}${isSaved ? "" : " is-unsaved"}`}
+			class={`saved-view__row ${TYPE_CLASS[session.type]}${isSaved ? "" : " is-unsaved"}${isCurrent ? " is-current" : ""}`}
 			data-j={jump}
 		>
 			<Citizen
@@ -91,7 +100,7 @@ function Row({ session, axis, short, jump }: RowProps) {
 						type="button"
 						class="cover"
 						data-session={session.id}
-						aria-current={session.id === current.value?.id ? "true" : undefined}
+						aria-current={isCurrent ? "true" : undefined}
 						onClick={() => openSession(session.id)}
 					>
 						{session.title}
@@ -170,16 +179,17 @@ interface SectionProps {
 }
 
 function Section({ block, jumps }: SectionProps) {
-	const { sessions, alone } = block;
-	const grouped = sessions.length > 1 && !alone;
-	const axis = grouped ? overlapAxis(sessions) : null;
-	const short = grouped && sessions.length >= MANY;
-	const overlapping = sessions.filter((s) => savedOverlaps.value.has(s.id));
+	const { group, shown, alone } = block;
+	const grouped = group.length > 1 && !alone;
+	const axis = grouped ? overlapAxis(group) : null;
+	const short = grouped && group.length >= MANY;
+	const hidden = grouped ? group.length - shown.length : 0;
+	const overlapping = group.filter((s) => savedOverlaps.value.has(s.id));
 	const most = mostAtOnce(overlapping);
-	const unrecorded = sessions.filter(
+	const unrecorded = group.filter(
 		(s) => saved.value.has(s.id) && s.recorded === false,
 	).length;
-	const [first] = sessions as [Session];
+	const [first] = shown as [Session];
 	return (
 		<section class="saved-view__group" data-j={jumps.get(first.id)}>
 			{alone && <h3 class="saved-view__label">No overlap</h3>}
@@ -197,6 +207,11 @@ function Section({ block, jumps }: SectionProps) {
 								{unrecorded} {unrecorded === 1 ? "is" : "are"} not recorded
 							</div>
 						)}
+						{hidden > 0 && (
+							<div class="saved-view__missed">
+								{hidden} hidden by the search or filters
+							</div>
+						)}
 					</div>
 					<div class="saved-view__hours" aria-hidden="true">
 						{axis.ticks.map((tick) => (
@@ -207,7 +222,7 @@ function Section({ block, jumps }: SectionProps) {
 					</div>
 				</div>
 			)}
-			{sessions.map((session) => (
+			{shown.map((session) => (
 				<Row
 					key={session.id}
 					session={session}
@@ -229,7 +244,7 @@ const jumpTargets = (blocks: Block[]): Map<string, string> => {
 	);
 	const targets = new Map<string, string>();
 	const seen = new Set<string>();
-	for (const s of blocks.flatMap((block) => block.sessions)) {
+	for (const s of blocks.flatMap((block) => block.shown)) {
 		const label = labels.get(s.id);
 		if (label && !seen.has(label)) {
 			targets.set(s.id, label);
@@ -283,13 +298,15 @@ export function SavedView() {
 				<div class="saved-view__top">
 					<h2 class="saved-view__name display">Saved</h2>
 					<span class="saved-view__summary">
-						{savedSummary(shown.filter((s) => saved.value.has(s.id)))}
+						{savedSummary(
+							daySessions.value.filter((s) => saved.value.has(s.id)),
+						)}
 					</span>
 				</div>
 			)}
 			{blocks.map((block) => (
 				<Section
-					key={(block.sessions[0] as Session).id}
+					key={(block.shown[0] as Session).id}
 					block={block}
 					jumps={jumps}
 				/>

@@ -35,7 +35,7 @@
 
 .saved-view__head {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 17.5rem 44px;
+	grid-template-columns: minmax(0, 1fr) min(17.5rem, 40%) 44px;
 	column-gap: 14px;
 	align-items: end;
 	padding: 12px 14px 6px 28px;
@@ -87,11 +87,15 @@
 
 .saved-view__row {
 	display: grid;
-	grid-template-columns: 36px minmax(0, 1fr) 17.5rem 44px;
+	grid-template-columns: 36px minmax(0, 1fr) min(17.5rem, 40%) 44px;
 	column-gap: 14px;
 	align-items: start;
 	padding: 0 14px 0 28px;
 	border-top: 1px solid var(--line);
+}
+
+.saved-view__row.is-current {
+	background: var(--hover);
 }
 
 .saved-view__row > * {

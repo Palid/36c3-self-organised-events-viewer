@@ -1,6 +1,11 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { colourClass } from "../../core/colours";
-import { closeSession, current, view } from "../../state/store";
+import {
+	closeSession,
+	current,
+	view,
+	toggleSavedInView,
+} from "../../state/store";
 import { DetailsBody } from "../shared/details-body";
 import { CloseIcon } from "../shared/icons";
 import { StarButton } from "../shared/star-button";
@@ -75,7 +80,7 @@ export function DetailsPane() {
 			}}
 		>
 			<div class="details-pane__actions">
-				<StarButton session={session} withWord />
+				<StarButton session={session} withWord onToggle={toggleSavedInView} />
 				{view.value !== "list" && (
 					<button
 						type="button"
