@@ -203,7 +203,7 @@ describe("a session that still runs from an earlier day", () => {
 		store.toggleSaved("tomorrow");
 		store.toggleSavedOnly();
 		expect(ids(visible())).toEqual(["night", "tomorrow"]);
-		expect(store.shownClashes.value).toBe(2);
+		expect(store.savedOverlaps.value.size).toBe(2);
 	});
 
 	test("opens on the day shown when that day has it, else on its own day", () => {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { TYPE_CLASS } from "../../core/colours";
-import { roomLabel } from "../../core/details";
+import { otherDayRange, roomLabel } from "../../core/details";
 import { TYPE_LABEL } from "../../core/fields";
 import { groupJump } from "../../core/jump";
 import {
@@ -21,6 +21,7 @@ import {
 	compareTarget,
 	comparing,
 	current,
+	day,
 	daySessions,
 	layout,
 	leaveCompare,
@@ -108,7 +109,8 @@ function Row({ session, axis, short, jump }: RowProps) {
 				</h4>
 				<div class="saved-view__facts">
 					<span class="saved-view__times">
-						{formatTime(session.start)} to {formatTime(endOf(session))}
+						{otherDayRange(session, day.value) ||
+							`${formatTime(session.start)} to ${formatTime(endOf(session))}`}
 					</span>
 					, {roomLabel(session)}
 					{session.recorded !== null && (
