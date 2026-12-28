@@ -381,6 +381,13 @@ export const savedClashes: ReadonlySignal<ReadonlyMap<string, number>> =
 // Belongs to one save in this tab, with the count at that moment.
 export const newClash: Signal<{ id: string; count: number } | null> =
 	signal(null);
+// The session whose overlaps are pointed out right after a star in a list saved it.
+const justSaved: Signal<string | null> = signal(null);
+export const justSavedOverlap = computed(() => {
+	const session = savedSessions.value.find((s) => s.id === justSaved.value);
+	const overlap = session && savedOverlaps.value.get(session.id);
+	return session && overlap ? { session, overlap } : null;
+});
 const shownBeforeSave: Signal<number | null> = signal(null);
 // Saving a session or removing it says nothing about the number of sessions, unless the number changes with it.
 export const countIsNews: ReadonlySignal<boolean> = computed(
@@ -390,8 +397,11 @@ export const countIsNews: ReadonlySignal<boolean> = computed(
 countIsNews.subscribe((isNews) => {
 	if (isNews) shownBeforeSave.value = null;
 });
+let savedBefore = saved.peek();
 saved.subscribe((ids) => {
 	newClash.value = null;
+	if ([...savedBefore].some((id) => !ids.has(id))) justSaved.value = null;
+	savedBefore = ids;
 	// A session that is saved again stops being a kept row, so that a star elsewhere cannot bring the row back.
 	const kept = [...unsavedInDetails.peek()].filter((id) => !ids.has(id));
 	if (kept.length < unsavedInDetails.peek().size) {
@@ -417,6 +427,7 @@ const savedViewPlace: ReadonlySignal<string> = computed(() =>
 let comparedPlace = "";
 savedViewPlace.subscribe((place) => {
 	batch(() => {
+		justSaved.value = null;
 		keptInSaved.value = new Set();
 		savedViewUndo.value = null;
 		if (place !== comparedPlace) {
@@ -488,6 +499,18 @@ export function toggleSaved(id: string): void {
 	if (count) newClash.value = { id, count };
 }
 
+export function toggleSavedInList(id: string): void {
+	toggleSaved(id);
+	if (!saved.value.has(id)) return;
+	justSaved.value = id;
+	// The warning on screen says it, so the spoken notice would say it twice.
+	newClash.value = null;
+}
+
+export function dismissJustSaved(): void {
+	justSaved.value = null;
+}
+
 export function toggleSavedInDetails(id: string): void {
 	if (saved.value.has(id)) {
 		unsavedInDetails.value = new Set([...unsavedInDetails.value, id]);
@@ -530,7 +553,6 @@ export function undoInView(): void {
 	saved.value = new Set([...saved.value, ...(savedViewUndo.value?.ids ?? [])]);
 }
 
-/** @public */
 export function compareSaved(id: string): void {
 	batch(() => {
 		setView("list");
