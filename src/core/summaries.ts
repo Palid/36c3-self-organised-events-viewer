@@ -32,8 +32,9 @@ export const scopeLabel = (
 	searchKeys: string[],
 	available: FieldDef[],
 ): string => {
-	const searched = available.filter((f) => searchKeys.includes(f.key));
-	if (searched.length === available.length) return "In all fields";
+	const searchable = available.filter((f) => !f.usesSaved);
+	const searched = searchable.filter((f) => searchKeys.includes(f.key));
+	if (searched.length === searchable.length) return "In all fields";
 	const [only] = searched;
 	return only && searched.length === 1
 		? `In ${fieldNoun(only)}`
@@ -101,6 +102,7 @@ export interface FieldRow {
 	show: boolean;
 	search: boolean;
 	filter: boolean;
+	canSearch: boolean;
 	canFilter: boolean;
 	showName: string;
 	searchName: string;
@@ -111,14 +113,16 @@ export const fieldRows = (
 	available: FieldDef[],
 	state: FieldState,
 	daySessions: Session[],
+	saved?: Session[],
 ): { name: string; rows: FieldRow[] }[] => {
 	const row = (f: FieldDef): FieldRow => ({
 		key: f.key,
 		label: f.label,
-		note: emptyToday(f, daySessions) ? "empty today" : "",
+		note: emptyToday(f, daySessions, saved) ? "empty today" : "",
 		show: state.show.includes(f.key),
 		search: state.search.includes(f.key),
 		filter: state.filter.includes(f.key),
+		canSearch: !f.usesSaved,
 		canFilter: Boolean(f.values),
 		showName: `${f.label} as a table column`,
 		searchName: `Search in ${f.label}`,

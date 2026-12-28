@@ -35,7 +35,10 @@ const changed: Settings = {
 };
 
 const parse = (value: unknown): Settings =>
-	parseSettings(JSON.stringify(value), fallback);
+	parseSettings(
+		JSON.stringify(value && { overlapColumn: true, ...(value as object) }),
+		fallback,
+	);
 
 const partial = (parts: object): Settings => parse({ version: 1, ...parts });
 
@@ -167,7 +170,10 @@ describe("a malformed part takes the fallback's part and keeps the rest", () => 
 
 describe("a missing part takes the fallback's part", () => {
 	const read = (parts: object): Settings =>
-		parseSettings(JSON.stringify({ version: 1, ...parts }), changed);
+		parseSettings(
+			JSON.stringify({ version: 1, overlapColumn: true, ...parts }),
+			changed,
+		);
 
 	test("at the top", () => {
 		expect(read({})).toEqual(changed);

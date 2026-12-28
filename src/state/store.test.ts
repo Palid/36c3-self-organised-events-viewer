@@ -618,7 +618,9 @@ describe("fields", () => {
 	test("searchEveryField searches all fields with data and keeps the choices without", () => {
 		setFields({ search: ["title", "subtitle"] });
 		store.searchEveryField();
-		const withData = store.available.value.map((f) => f.key);
+		const withData = store.available.value
+			.filter((f) => !f.usesSaved)
+			.map((f) => f.key);
 		expect(store.activeFields.value.search).toEqual(withData);
 		expect(store.fields.value).toEqual({
 			...DEFAULT_FIELDS,

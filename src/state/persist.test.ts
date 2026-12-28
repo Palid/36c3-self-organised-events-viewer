@@ -149,10 +149,11 @@ describe("another tab", () => {
 		elsewhere(ticked(true, true, true));
 		announce(SETTINGS_KEY);
 		toggleSaved("b");
-		expect(inStorage()).toEqual({
+		expect<unknown>(inStorage()).toEqual({
 			...START,
 			...ticked(true, true, true),
 			saved: ["b"],
+			overlapColumn: true,
 		});
 	});
 
