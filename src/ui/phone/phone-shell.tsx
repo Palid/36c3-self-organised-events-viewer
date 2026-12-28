@@ -2,7 +2,6 @@ import type { ComponentType } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { View } from "../../core/types";
 import { dataStatus, view } from "../../state/store";
-import { ClashNotice } from "../shared/clash-notice";
 import { DataNotice } from "../shared/data-notice";
 import { EmptyState } from "../shared/empty-state";
 import { FieldsPanel } from "../shared/fields-panel";
@@ -53,12 +52,10 @@ export function PhoneShell() {
 			{!headerScrolls && <PhoneHeader />}
 			<PhoneViewBar />
 			{!noticeScrolls && <DataNotice />}
-			{!noticeScrolls && <ClashNotice />}
 			<ResultStatus />
 			<main class="phone-shell__list no-scrollbar" ref={setListElement}>
 				{headerScrolls && <PhoneHeader />}
 				{noticeScrolls && <DataNotice />}
-				{noticeScrolls && <ClashNotice />}
 				{dataStatus.value.phase === "ready" ? (
 					<>
 						<Sessions />

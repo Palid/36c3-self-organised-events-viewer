@@ -23,7 +23,12 @@ import {
 	emptyState,
 	type Outcome,
 } from "../core/messages";
-import { countOverlaps, type Overlap, overlapOf } from "../core/overlaps";
+import {
+	countOverlaps,
+	type Overlap,
+	overlapOf,
+	overlapZones,
+} from "../core/overlaps";
 import {
 	BY_TIME,
 	clearFilter,
@@ -339,6 +344,9 @@ export const detailsOpen: ReadonlySignal<boolean> = computed(
 export const savedSessions: ReadonlySignal<Session[]> = computed(() =>
 	sessions.value.filter((s) => saved.value.has(s.id)),
 );
+export const planZones = computed(() =>
+	overlapZones(daySessions.value.filter((s) => saved.value.has(s.id))),
+);
 export const savedOverlaps: ReadonlySignal<ReadonlyMap<string, Overlap>> =
 	computed(
 		() =>
@@ -360,18 +368,6 @@ export const detailsOverlaps: ReadonlySignal<Session[]> = computed(() => {
 });
 export const savedClashes: ReadonlySignal<ReadonlyMap<string, number>> =
 	computed(() => countOverlaps(savedSessions.value, savedSessions.value));
-// The desktop grid also shows the sessions that do not match, as outlines.
-const sessionsOnScreen = (): Session[] => {
-	if (view.value !== "plan") return query.value.visible;
-	return layout.value === "desktop"
-		? daySessions.value.filter((s) => planRooms.value.includes(s.room))
-		: planCardGroups.value.flatMap((group) => group.sessions);
-};
-export const shownClashes: ReadonlySignal<number> = computed(() =>
-	savedOnly.value
-		? sessionsOnScreen().filter((s) => savedClashes.value.has(s.id)).length
-		: 0,
-);
 // Belongs to one save in this tab, with the count at that moment.
 export const newClash: Signal<{ id: string; count: number } | null> =
 	signal(null);

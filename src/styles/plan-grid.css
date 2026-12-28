@@ -128,6 +128,76 @@
 	line-height: 1.625rem;
 }
 
+.plan-grid.has-lane .plan-grid__rooms,
+.plan-grid.has-lane .plan-grid__hours {
+	padding-left: 11rem;
+}
+
+.plan-grid__lane-name {
+	position: absolute;
+	left: var(--hours-width);
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	width: 6rem;
+	height: var(--names-height);
+	border-bottom: 3px solid var(--ink);
+	font-size: 0.9375rem;
+	font-weight: 700;
+}
+
+.plan-grid__lane-name svg {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+.plan-grid__band {
+	position: absolute;
+	right: 0;
+	left: 11rem;
+	background: var(--hover);
+}
+
+.plan-grid__zone {
+	position: absolute;
+	z-index: 2;
+	left: var(--hours-width);
+	box-sizing: border-box;
+	width: 6rem;
+	padding: 0 10px;
+	overflow: hidden;
+	background: var(--ink);
+	color: var(--bg);
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+}
+
+.plan-grid__length,
+.plan-grid__at-once {
+	display: block;
+}
+
+.plan-grid__zone.is-long .plan-grid__length {
+	padding-top: 6px;
+}
+
+.plan-grid__at-once {
+	line-height: 1.25;
+}
+
+.plan-grid__times {
+	padding-top: 2px;
+	line-height: 1.3;
+}
+
+.plan-grid__at-once + .plan-grid__times {
+	padding-top: 5px;
+}
+
+.plan-grid__times + .plan-grid__times {
+	padding-top: 2px;
+}
+
 .plan-grid__column {
 	position: relative;
 	flex: 1 1 0;
@@ -136,6 +206,7 @@
 
 /* The margin keeps a focused block clear of the sticky room names. */
 .plan-block {
+	container-type: inline-size;
 	position: absolute;
 	padding: 0 3px;
 	scroll-margin-top: var(--names-height);
@@ -344,6 +415,17 @@
 .plan-block__head .plan-block__overlap {
 	flex: 1;
 	min-width: 0;
+}
+
+.plan-block.can-wrap .plan-block__body > .plan-block__overlap {
+	white-space: normal;
+}
+
+/* Narrower than this, the overlap takes a second line, which the title gives up. */
+@container (max-width: 11rem) {
+	.plan-block.can-wrap .plan-block__title span {
+		-webkit-line-clamp: var(--narrow-lines);
+	}
 }
 
 [data-theme="dark"] .plan-block:not(.is-past, .is-dim) .plan-block__track {

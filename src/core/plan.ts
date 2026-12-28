@@ -11,6 +11,7 @@ import type { Block } from "./timeline";
 
 export const ROOM_WIDTH = 137;
 export const GUTTER = 87;
+const OVERLAP_LANE = 102;
 
 export interface BlockView {
 	className: string;
@@ -19,6 +20,7 @@ export interface BlockView {
 	showSpeakers: boolean;
 	showTrack: boolean;
 	overlapInHead: boolean;
+	narrowLines?: number | undefined;
 	head: string;
 }
 
@@ -26,8 +28,11 @@ export interface BlockView {
 const LONG_HEAD = 60;
 // The lowest block with room for the head, a line of the title and the overlap below them.
 const LOW_WITH_OVERLAP = 75;
+// The lowest block with room for the overlap on two lines.
+const LOW_WITH_WRAPPED_OVERLAP = 93;
 
-export const planWidth = (rooms: number): number => GUTTER + rooms * ROOM_WIDTH;
+export const planWidth = (rooms: number, hasLane = false): number =>
+	GUTTER + (hasLane ? OVERLAP_LANE : 0) + rooms * ROOM_WIDTH;
 
 export const blockView = (
 	block: Block,
@@ -47,6 +52,8 @@ export const blockView = (
 		(showSpeakers ? 20 : 0) -
 		(showTrack || state.overlapping ? 18 : 0) -
 		(isCut ? LONG_HEAD : 0);
+	const linesIn = (space: number) =>
+		Math.max(1, Math.min(6, Math.floor(space / 19)));
 	const classes = ["plan-block", colourClass(s, true)];
 	if (state.dimmed) classes.push("is-dim");
 	else if (status === "over") classes.push("is-past");
@@ -64,10 +71,14 @@ export const blockView = (
 			left: `${(100 / lanes) * lane}%`,
 			width: `${100 / lanes}%`,
 		},
-		lines: Math.max(1, Math.min(6, Math.floor(room / 19))),
+		lines: linesIn(room),
 		showSpeakers,
 		showTrack,
 		overlapInHead,
+		narrowLines:
+			state.overlapping && height >= LOW_WITH_WRAPPED_OVERLAP
+				? linesIn(room - 18)
+				: undefined,
 		head: isCut ? `${from} to ${to}` : `${formatTime(s.start)}, ${length}`,
 	};
 };

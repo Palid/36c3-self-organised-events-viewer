@@ -39,7 +39,7 @@ const layout = (...list: Session[]): Block[] =>
 describe("planWidth", () => {
 	it("adds a column for each room to the time gutter", () => {
 		expect([GUTTER, ROOM_WIDTH]).toEqual([87, 137]);
-		expect([0, 1, 5].map(planWidth)).toEqual([87, 224, 772]);
+		expect([0, 1, 5].map((rooms) => planWidth(rooms))).toEqual([87, 224, 772]);
 	});
 });
 

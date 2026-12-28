@@ -1428,34 +1428,6 @@ describe("overlaps with saved sessions", () => {
 		expect(count).toBe(0);
 	});
 
-	test("are summed up only for the saved sessions on screen", () => {
-		const hall = make("hall", { start: at("13:00"), room: "elsewhere" });
-		load([first, second, hall, touching]);
-		store.saved.value = new Set(["first", "second", "hall", "touching"]);
-		expect(store.shownClashes.value).toBe(0);
-		store.toggleSavedOnly();
-		expect(store.shownClashes.value).toBe(3);
-		store.setView("plan");
-		expect(store.shownClashes.value).toBe(2);
-		store.setView("list");
-		store.setSearch("second");
-		expect(store.shownClashes.value).toBe(1);
-		store.setSearch("touching");
-		expect(store.shownClashes.value).toBe(0);
-	});
-
-	test("count the outlined blocks of the grid, and only the cards on the phone", () => {
-		const other = make("german", { start: at("13:30"), languages: ["de"] });
-		load([first, other, make("late", { day: 2, start: first.start })]);
-		store.saved.value = new Set(["first", "german", "late"]);
-		store.toggleSavedOnly();
-		expect(store.shownClashes.value).toBe(1);
-		store.setView("plan");
-		expect(store.shownClashes.value).toBe(2);
-		store.layout.value = "phone";
-		expect(store.shownClashes.value).toBe(1);
-	});
-
 	test("are told once for the session just saved, with the count at that moment", () => {
 		store.saved.value = new Set(["first"]);
 		store.toggleSaved("second");
