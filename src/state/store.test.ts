@@ -839,6 +839,16 @@ describe("count of the sessions the view shows", () => {
 		store.toggleFacetValue("room", "Bar");
 		expect(store.shownCount.value).toBe(1);
 	});
+
+	test("includes finished matches in the grid but only visible cards on the phone", () => {
+		store.setView("plan");
+		store.now.value = at("13:00");
+		expect(store.shownCount.value).toBe(3);
+		store.layout.value = "phone";
+		expect(store.shownCount.value).toBe(0);
+		store.setShowFinished(true);
+		expect(store.shownCount.value).toBe(3);
+	});
 });
 
 describe("details", () => {
