@@ -535,6 +535,17 @@ test.describe("fahrplan", () => {
 		await expect(jumpButton(page, "11:00")).toBeVisible();
 	});
 
+	test("announces the matching blocks after the day is over", async ({
+		page,
+	}) => {
+		await page.goto(`${DEBUG_URL}/?debug=day-over&view=plan`);
+		const matches = page.locator(".plan-block:not(.is-dim)");
+		await expect(matches.first()).toBeVisible();
+		await expect(page.locator(".result-status")).toHaveText(
+			`${await matches.count()} sessions`,
+		);
+	});
+
 	test("while browsing outlines what the filters exclude and draws finished sessions pale", async ({
 		page,
 	}) => {

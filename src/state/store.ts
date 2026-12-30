@@ -213,6 +213,10 @@ export const gridMatches: ReadonlySignal<Session[]> = computed(() =>
 				passesFilters(s, activeFilters.value, savedSessions.value),
 			),
 );
+const gridCount: ReadonlySignal<number> = computed(
+	() =>
+		gridMatches.value.filter((s) => planRooms.value.includes(s.room)).length,
+);
 export const showsGrid: ReadonlySignal<boolean> = computed(
 	() => layout.value === "desktop" && view.value === "plan",
 );
@@ -300,9 +304,7 @@ export const emptyScreen: ReadonlySignal<EmptyState | null> = computed(() =>
 		hiddenByFilters: query.value.hiddenByFilters,
 		foundElsewhere: query.value.foundElsewhere,
 		gridHeight: timeline.value.height,
-		gridMatches: gridMatches.value.filter((s) =>
-			planRooms.value.includes(s.room),
-		).length,
+		gridMatches: gridCount.value,
 		matchesWithFinished: gridMatches.value.length > 0,
 		cardGroups:
 			layout.value === "phone" && view.value === "plan"
@@ -313,11 +315,12 @@ export const emptyScreen: ReadonlySignal<EmptyState | null> = computed(() =>
 		outcome: outcomeOf,
 	}),
 );
-export const shownCount: ReadonlySignal<number> = computed(() =>
-	view.value === "plan"
+export const shownCount: ReadonlySignal<number> = computed(() => {
+	if (showsGrid.value) return gridCount.value;
+	return view.value === "plan"
 		? planCardGroups.value.flatMap((group) => group.sessions).length
-		: query.value.visible.length,
-);
+		: query.value.visible.length;
+});
 // What the visitor chose to see, without the clock, the data and the saved sessions, which change by themselves.
 export const listChoices: ReadonlySignal<string> = computed(() =>
 	JSON.stringify([
